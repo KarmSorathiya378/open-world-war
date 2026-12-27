@@ -2,11 +2,13 @@ import { WebSocketServer } from 'ws'
 import { randomBytes } from 'node:crypto'
 import { expedition, person, crewInput, doJob } from './src/crew.js'
 import { world, actor, action, step, classes, fit } from './src/game.js'
+import { challenges, readyToLaunch, stepDuel } from './duel.js'
 import { distance, road } from './src/land.js'
 
 export function attachArena(server) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 768 })
   const rooms = new Map()
+  const board = challenges()
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/arena') return
     if (
@@ -50,6 +52,8 @@ export function attachArena(server) {
             target = [...rooms.values()].find(
               (r) =>
                 r.w.lobby?.open &&
+                !r.w.lobby.duelCode &&
+                !r.w.duel &&
                 r.w.lobby.mode === mode &&
                 r.w.actors[0].size === size &&
                 r.w.crew.length < r.w.lobby.capacity &&
@@ -76,6 +80,7 @@ export function attachArena(server) {
             rooms.set('crew:' + key, target)
           } else return ws.close(1008)
           const { w } = target
+          if (w.lobby.duelCode || w.duel) return fail('That crew is locked for a duel.')
           if (w.crew.length >= w.lobby.capacity) return fail('That house is full.')
           if (!w.actors[0].hp) return fail('That expedition has ended.')
           room = target
@@ -108,16 +113,23 @@ export function attachArena(server) {
         const w = room.w
         if (w.lobby) {
           const leader = w.crew[0] === player
-          if (m.launch && leader && w.crew.length >= 2 && w.crew.every((u) => u.ready)) {
-            w.lobby.launched = true
-            w.active = true
-          }
           if (!w.lobby.launched) {
-            if (m.ready && !leader) player.ready = !player.ready
+            if (leader && m.challenge) {
+              const issue = board.request(room, m.challenge)
+              if (issue) send({ notice: issue })
+              return
+            }
+            if (w.lobby.duelCode) return
+            if (m.launch && leader && readyToLaunch(room)) {
+              w.lobby.launched = true
+              w.active = true
+            } else if (m.ready && !leader) player.ready = !player.ready
             if (leader && typeof m.open === 'boolean') w.lobby.open = m.open
             return
           }
+          if (w.duel?.result) return
           if (m.action) doJob(w, player, m.action)
+          if (w.duel?.countdown) return
         } else if (m.action) action(w, player, m.action)
         if (m.input) {
           const { go, turn, fast, fire, x, y, z } = m.input
@@ -151,6 +163,7 @@ export function attachArena(server) {
       room.clients.delete(ws)
       delete room.inputs[player.id]
       if (room.w.crew) {
+        board.cancel(room)
         room.w.crew = room.w.crew.filter((u) => u !== player)
         const leader = room.w.crew[0]
         if (leader) {
@@ -166,10 +179,15 @@ export function attachArena(server) {
   let tick = 0
   const timer = setInterval(() => {
     tick++
-    for (const { w, clients, inputs } of rooms.values()) {
+    const duels = new Set()
+    for (const { w, inputs, duel } of rooms.values()) {
       for (const id in inputs) if (inputs[id].expires < w.time) delete inputs[id]
-      if (!w.lobby) step(w, inputs, 1 / 40)
+      if (duel) duels.add(duel)
+      else if (!w.lobby) step(w, inputs, 1 / 40)
       else if (w.lobby.launched) step(w, { 1: crewInput(w, inputs, 1 / 40) }, 1 / 40)
+    }
+    for (const duel of duels) stepDuel(duel, 1 / 40)
+    for (const { w, clients } of rooms.values()) {
       for (const p of w.actors) if (p.hp === 0 && !p.death) p.death = w.time
       if (tick % 2) continue
       // Cache positions never move. Only send active timers after a client's first full snapshot.

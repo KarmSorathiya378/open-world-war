@@ -172,6 +172,47 @@
   color: #291d0d;
   background: #ffe4a6;
 }
+#dispatch button.challenge {
+  width: 100%;
+  margin-top: 12px;
+  color: var(--gold);
+  border-color: #e5bf7775;
+  font-size: 17px;
+}
+#dispatch .rival {
+  margin-top: 34px;
+}
+#versus {
+  position: absolute;
+  top: calc(var(--pad) + 58px);
+  left: var(--pad);
+  min-width: 220px;
+  background: #0c1e24db;
+  padding: 9px 12px;
+  font: 600 15px Barlow;
+  border-radius: 4px;
+}
+#versus > div {
+  margin-top: 7px;
+  height: 5px;
+  background: #99706559;
+}
+#versus i {
+  display: block;
+  background: #ee7c60;
+  height: 100%;
+  transition: width 0.16s;
+}
+#countdown {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, #14242ce8 20%, #14242ce8 80%, transparent);
+  color: #ffdfa1;
+  padding: 14px 6vw;
+  font: 700 23px var(--title);
+}
 #dispatch .quiet {
   border: none;
   background: none;

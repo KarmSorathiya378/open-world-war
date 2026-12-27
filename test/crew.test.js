@@ -5,7 +5,8 @@ import { once } from 'node:events'
 import WebSocket from 'ws'
 import { attachArena } from '../arena.js'
 import { expedition, crewInput, doJob, nearby, person } from '../src/crew.js'
-import { classes, guns, step } from '../src/game.js'
+import { challenges, stepDuel } from '../duel.js'
+import { classes, guns, step, deck } from '../src/game.js'
 
 test('Each chassis has its own hull, cargo and usable stores', () => {
   for (const [size, c] of classes.entries()) {
@@ -133,5 +134,92 @@ test(
       assert.equal(member.data.crew.length, i + 1)
     }
     assert.ok((await join(find)).data.error)
+  },
+)
+test('A duel runs once per tick, shares hit events and freezes both houses on a kill', () => {
+  const teams = [0, 1].map((size) => {
+    const w = expedition(size)
+    w.lobby = {}
+    w.crew.push(person(2))
+    w.crew[1].ready = true
+    return { w, inputs: {} }
+  })
+  const [a, b] = teams,
+    board = challenges()
+  board.request(a, 'host')
+  board.request(b, a.w.lobby.duelCode)
+  const enemy = b.w.actors[0],
+    home = a.w.actors[0]
+  assert.equal(doJob(a.w, a.w.crew[1], ['seat', 'gun1']), true)
+  assert.equal(doJob(a.w, a.w.crew[0], ['slot', 1]), false)
+  a.inputs[1] = a.inputs[2] = { x: enemy.x, y: deck(enemy) + 1, z: enemy.z, fire: true }
+  for (let i = 0; i < 185; i++) stepDuel(a.duel, 1 / 40)
+  assert.equal(a.w.time, 0)
+  assert.deepEqual(home.ammo, [5, 60, 6])
+  for (let i = 0; i < 1300 && !a.duel.finished; i++) stepDuel(a.duel, 1 / 40)
+  assert.equal(a.w.duel.result, 'victory')
+  assert.equal(b.w.duel.result, 'defeat')
+  assert.equal(enemy.hp, 0)
+  assert.equal(home.kills, 1)
+  assert.notEqual(home.id, enemy.id)
+  assert.equal(home.hp, 1000)
+  assert.deepEqual(a.w.events, b.w.events)
+  assert.ok(
+    a.w.events.some((ev) => ev.type === 'hit' && ev.kill && ev.id === enemy.id && ev.by === home.id),
+  )
+  const end = a.w.time
+  stepDuel(b.duel, 1 / 40)
+  assert.equal(b.w.time, end)
+})
+
+test(
+  'Two crews lock separate rosters, replace a challenge, transfer the wheel and win by forfeit',
+  { timeout: 15000 },
+  async (t) => {
+    const join = await session(t)
+    async function team(size) {
+      const leader = await join({ operation: 'create', size, mode: 'team', visibility: 'open' })
+      const member = await join({ operation: 'join', code: leader.data.lobby.code })
+      member.post({ challenge: 'host' })
+      member.post({ ready: true })
+      await leader.until((w) => w.crew[1]?.ready)
+      assert.ok(!leader.data.lobby.duelCode)
+      return [leader, member]
+    }
+    const [a, b] = await team(1),
+      [c, d] = await team(2)
+    a.post({ challenge: 'host' })
+    await b.until((w) => w.lobby?.duelCode)
+    const old = b.data.lobby.duelCode
+    assert.match(old, /^D[A-F0-9]{6}$/)
+    assert.match((await join({ operation: 'join', code: b.data.lobby.code })).data.error, /locked/)
+    a.post({ challenge: 'cancel' })
+    await b.until((w) => !w.lobby.duelCode)
+    c.post({ challenge: old })
+    const notice = await c.until((w) => !!w.notice)
+    assert.match(notice.notice, /No crew/)
+    a.post({ challenge: 'host' })
+    await a.until((w) => w.lobby.duelCode)
+    c.post({ challenge: a.data.lobby.duelCode })
+    for (const player of [a, b, c, d]) {
+      await player.until((w) => w.duel?.countdown)
+      assert.equal(player.data.actors.length, 2)
+      assert.equal(player.data.crew.length, 2)
+      assert.equal(player.data.lobby.duelCode, undefined)
+    }
+    assert.equal(a.data.actors[0].id, d.data.actors[1].id)
+    assert.notEqual(c.data.lobby.code, b.data.lobby.code)
+    assert.equal(c.data.actors[0].size, 2)
+    assert.equal(b.data.actors[0].size, 1)
+    a.post({ action: ['meal'] })
+    await b.until((w) => w.actors[0].boost > 0)
+    assert.equal(c.data.actors[0].boost, 0)
+    a.close()
+    await b.until((w) => w.crew.length === 1)
+    assert.equal(b.data.crew[0].seat, 'helm')
+    assert.equal(b.data.duel.result, null)
+    b.close()
+    await c.until((w) => w.duel.result === 'victory')
+    assert.equal(c.data.duel.forfeit, true)
   },
 )

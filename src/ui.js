@@ -200,6 +200,7 @@ export function makeUI(api) {
  <section class="arsenal"><div id="title"></div><div id="slots"></div></section>
  <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Ammunition (I)" aria-label="Ammunition">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
+ <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
   const overlay = $('overlay')
@@ -355,6 +356,10 @@ export function makeUI(api) {
     if (['confirm', 'dead', 'won'].includes(panel)) {
       title = { confirm: 'Restart expedition?', dead: 'House destroyed', won: 'Valley secured' }[panel]
       html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged</p>`
+      if (w.duel) {
+        title = { victory: 'Duel won', defeat: 'Duel lost', draw: 'Duel drawn' }[w.duel.result] ?? title
+        html = `<p>${w.duel.forfeit ? 'The opposing crew left the battle.' : classes[w.actors[1].size].name + ' · ' + w.actors[1].hp + ' hull remaining'}</p><p>Your house · ${p.hp} / ${maxHP} hull　 ${Math.floor(w.time)} seconds</p>`
+      }
       if (w.lobby) html += button('leave', 'Return to selection', 'class="primary"')
       else if (w.multiplayer)
         html += button('respawn', 'Redeploy', 'class="primary"') + button('leave', 'Return to solo')
@@ -464,6 +469,15 @@ export function makeUI(api) {
             : p.z < -340
               ? 'Frostfall Pass'
               : 'Stonepine Valley'
+    $('versus').hidden = !w.duel
+    $('countdown').hidden = !w.duel?.countdown
+    if (w.duel) {
+      const enemy = w.actors[1]
+      $('rival').textContent =
+        'Rival · ' + classes[enemy.size].name + '　' + enemy.hp + ' / ' + hull(enemy)
+      $('rival-hp').style.width = (enemy.hp / hull(enemy)) * 100 + '%'
+      $('countdown').textContent = 'Crew duel begins in ' + w.duel.countdown
+    }
     $('location').textContent = loc
     $('mode').textContent = w.multiplayer
       ? w.crew

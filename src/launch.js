@@ -15,6 +15,7 @@ import {
   ShipWheel,
   Apple,
   Wrench,
+  Swords,
 } from 'lucide'
 import { classes, guns } from './game.js'
 
@@ -50,7 +51,7 @@ const seatName = (s) =>
 export function stationPanel(which, p, crew, you, w, room) {
   const leader = crew[0] === you
   if (which === 'online' && w.lobby)
-    return `<div class="manifest"><label>Invite code　 ${room}</label>${button('copy', icon(Copy, 15) + ' Copy code')}${crew.map((u, i) => `<article><b>${i ? 'Member' : 'Leader'} ${u.id === you.id ? ' · You' : ' · Pilot ' + u.id}</b><span>${seatName(u.seat)}</span></article>`).join('')}
+    return `<div class="manifest">${w.duel ? '<label>Crew duel · Roster locked</label>' : '<label>Invite code　 ' + room + '</label>' + button('copy', icon(Copy, 15) + ' Copy code')}${crew.map((u, i) => `<article><b>${i ? 'Member' : 'Leader'} ${u.id === you.id ? ' · You' : ' · Pilot ' + u.id}</b><span>${seatName(u.seat)}</span></article>`).join('')}
  <p>One house, shared supplies. The leader outfits the house. Any crew member can repair it or take a vacant station.</p>${button('leave', 'Leave crew', 'primary')}</div>`
   if (which === 'pantry')
     return `<article><strong>${icon(Apple)} Rations × ${p.food}</strong>${button('meal', p.boost ? 'Energized · ' + Math.ceil(p.boost) + 's' : 'Share a meal', '', !p.food || p.boost > 0)}</article><p>A meal gives the whole crew a 20% speed boost for one minute. Salvage crates contain food and ammunition.</p>
@@ -78,7 +79,9 @@ export function dispatchMenu(api) {
     cache = '',
     error = '',
     saved = false,
-    canBack = false
+    canBack = false,
+    duelSetup = false,
+    duelKey = ''
   const network = !(window.OWW_MAPS || location.protocol === 'file:')
   const tabs = (name, options, val) =>
     `<div class="deck-tabs">${options.map(([v, txt, ico]) => button(name + ' ' + v, (ico ? icon(ico, 17) : '') + txt, selected(v === val))).join('')}</div>`
@@ -90,16 +93,32 @@ export function dispatchMenu(api) {
     const { w, you } = api.state()
     if (w.lobby) {
       const l = w.lobby,
-        leader = w.crew[0] === you
+        leader = w.crew[0] === you,
+        waiting = w.crew.length < 2 || w.crew.some((u) => !u.ready)
       html = `<label>${classes[w.actors[0].size].name}　 /　 ${l.open ? 'Open crew' : 'By invitation'}</label><h1>Assemble crew</h1>
    <div class="crewcode"><b>${l.code}</b>${button('copy', icon(Copy, 17) + ' Copy code')}</div>
    <div class="roster">${Array.from({ length: l.capacity }, (_, i) => {
      const u = w.crew[i]
      return `<article>${icon(i === 0 ? ShipWheel : UserRound, 24)} <span>${u ? (u.id === you.id ? 'You' : 'Pilot ' + u.id) + ' · ' + (i === 0 ? 'Leader' : 'Member') : 'Vacant berth'}</span><small>${u ? (u.ready ? 'Ready' : 'Waiting') : '—'}</small></article>`
    }).join('')}</div>
-   <p>${w.crew.length < 2 ? 'Share this code with another pilot on the same server.' : 'The leader can depart when every member is ready.'}</p>
-   ${leader ? button('launch', 'Depart together ' + icon(ArrowRight), 'embark', w.crew.length < 2 || w.crew.some((u) => !u.ready)) : button('ready', you.ready ? 'Cancel ready' : 'Ready up', 'embark')}
-   ${button('leave', icon(ChevronLeft, 15) + ' Leave crew', 'quiet')}`
+   <p>${w.crew.length < 2 ? 'Share this code with another pilot on the same server.' : 'Ready up to hunt eight rival houses or challenge another crew.'}</p>
+   ${leader ? button('launch', 'Depart together ' + icon(ArrowRight), 'embark', waiting) + button('duels', icon(Swords) + ' Duel another crew', 'challenge', waiting) : button('ready', you.ready ? 'Cancel ready' : 'Ready up', 'embark')}`
+      if (l.duelCode) {
+        html = `<label>${c.name}　 /　 Crew duel</label><h1>Awaiting rival</h1>
+        <p>Give this challenge code to the opposing leader. Your roster is locked until the challenge is cancelled.</p>
+        <div class="crewcode"><b>${l.duelCode}</b>${button('copy', icon(Copy, 16) + ' Copy challenge')}</div>
+        <p>Waiting for the other crew to accept. The battle starts five seconds after both crews connect.</p>
+        ${leader ? button('cancel', 'Cancel challenge', 'challenge') : ''}`
+      } else if (duelSetup && leader && !waiting) {
+        html = `<label>${c.name}　 /　 ${w.crew.length} aboard</label><h1>Crew duel</h1>
+        <p>Face one other house in Stonepine Valley. Destroy its hull to win. Each side brings its own house and supplies.</p>
+        ${button('host', icon(Swords) + ' Create challenge', 'embark')}
+        <label class="rival">Have a challenge code?</label>
+        <div class="invite"><input aria-label="Challenge code" placeholder="D••••••" id="duel-key" maxlength="7" value="${duelKey}">${button('accept', 'Accept duel')}</div>
+        ${button('roster', icon(ChevronLeft, 15) + ' Back to crew', 'quiet')}`
+      }
+      if (!duelSetup || l.duelCode || waiting || !leader)
+        html += button('leave', icon(ChevronLeft, 15) + ' Leave crew', 'quiet')
     } else {
       html = `<label>01　 /　 Expedition</label>
     ${tabs(
@@ -139,6 +158,10 @@ export function dispatchMenu(api) {
       error || (pending && !w.lobby ? 'Connecting…' : '')
   }
   el.oninput = (e) => {
+    if (e.target.id === 'duel-key') {
+      duelKey = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+      e.target.value = duelKey
+    }
     if (e.target.id === 'invite') {
       key = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
       e.target.value = key
@@ -150,6 +173,14 @@ export function dispatchMenu(api) {
     const [cmd, a] = b.dataset.command.split(' ')
     error = ''
     if (pending) return
+    if (cmd === 'duels') duelSetup = true
+    if (cmd === 'roster') duelSetup = false
+    if (cmd === 'host' || cmd === 'cancel') return api.challenge(cmd)
+    if (cmd === 'accept') {
+      if (!/^D[A-F0-9]{6}$/.test(duelKey))
+        error = 'Enter the seven-character challenge code beginning with D.'
+      else return api.challenge(duelKey)
+    }
     if (cmd === 'mode') {
       mode = a
       role = 'lead'
@@ -187,6 +218,8 @@ export function dispatchMenu(api) {
   return {
     show(hasSave, back = false) {
       cache = ''
+      duelSetup = false
+      duelKey = ''
       saved = hasSave
       canBack = back
       size = api.state().p.size
@@ -211,6 +244,8 @@ export function dispatchMenu(api) {
       const k = JSON.stringify([w.crew, w.lobby])
       if (cache !== k) {
         cache = k
+        error = ''
+        if (w.lobby.duelCode || w.crew.some((u) => !u.ready) || w.crew.length < 2) duelSetup = false
         render()
       }
     },

@@ -1,4 +1,5 @@
 // Run two isolated desktop clients against the built application and the real arena server.
+import WebSocket from 'ws'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -57,6 +58,53 @@ async function open(low = false) {
   await tap(p, 'mode team')
   return p
 }
+async function checkDuel(a, b) {
+  const others = []
+  const pilot = async (crew) => {
+    const s = new WebSocket(url.replace('http:', 'ws:') + 'arena')
+    others.push(s)
+    const connected = once(s, 'open')
+    s.on('message', (message) => {
+      const m = JSON.parse(message)
+      if (m.lobby) s.state = m
+    })
+    s.post = (m) => s.send(JSON.stringify(m))
+    await connected
+    s.post({ crew: { size: 0, mode: 'duo', ...crew } })
+    while (!s.state) await once(s, 'message')
+    return s
+  }
+  try {
+    await tap(a, 'duels')
+    await snap(a, 'challenge')
+    await tap(a, 'host')
+    await wait(a, () => document.querySelector('.crewcode b')?.textContent.length === 7)
+    const duelCode = await a.locator('.crewcode b').textContent()
+    const c = await pilot({ operation: 'create' }),
+      d = await pilot({ operation: 'join', code: c.state.lobby.code })
+    d.post({ ready: true })
+    while (!c.state.crew[1]?.ready) await once(c, 'message')
+    c.post({ challenge: duelCode })
+    await wait(a, () => document.getElementById('dispatch').hidden)
+    await wait(b, () => document.getElementById('dispatch').hidden)
+    while (c.state.duel?.countdown !== 0) await once(c, 'message')
+    await frame(a)
+    assert.match(await a.locator('#rival').innerText(), /Kestrel/i)
+    await snap(a, 'duel')
+    c.close()
+    d.close()
+    await a.waitForTimeout(300)
+    await frame(a)
+    await a.waitForTimeout(1300)
+    await frame(a)
+    assert.match(await a.locator('#overlay h1').innerText(), /Duel won/i)
+    await a.locator('#overlay [data-do="leave"]').evaluate((el) => el.click())
+    await wait(a, () => !document.getElementById('dispatch').hidden)
+    console.log('Two crews launched a duel, saw the rival hull and recorded a win on disconnect')
+  } finally {
+    for (const c of others) c.terminate()
+  }
+}
 try {
   const a = await open()
   await tap(a, 'size 2')
@@ -79,34 +127,38 @@ try {
   await wait(a, () => document.querySelector('[data-command="launch"]')?.disabled === false)
   console.log('Member ready')
   await snap(a, 'lobby')
-  await tap(a, 'launch')
-  for (const p of [a, b]) {
-    await wait(p, () => document.getElementById('dispatch').hidden === true)
-    await frame(p)
+  if (process.argv.includes('--duel')) await checkDuel(a, b)
+  else {
+    await tap(a, 'launch')
+    for (const p of [a, b]) {
+      await wait(p, () => document.getElementById('dispatch').hidden === true)
+      await frame(p)
+    }
+    assert.match(await a.locator('#mode').innerText(), /Leader/i)
+    assert.match(await b.locator('#mode').innerText(), /Member/i)
+    assert.match(await b.locator('#station-walk').innerText(), /Take wheel/i)
+    console.log('Both clients boarded the same house')
+    await b.keyboard.press('2')
+    await wait(b, () => document.getElementById('hud').classList.contains('sight'))
+    await frame(b)
+    assert.match(await b.locator('#title').innerText(), /Rotary gun/i)
+    await b.keyboard.press('p')
+    await tap(b, 'meal')
+    await b.keyboard.press('Escape')
+    await a.keyboard.press('p')
+    await a.waitForTimeout(250)
+    await frame(a)
+    assert.match(await a.locator('.pantry').innerText(), /Energized/i)
+    await a.keyboard.press('Escape')
+    await a.close()
+    await wait(b, () => !document.getElementById('hud').classList.contains('sight'))
+    await frame(b)
+    assert.match(await b.locator('#mode').innerText(), /Leader/i)
+    assert.match(await b.locator('#station-view').innerText(), /Chase view/i)
+    assert.deepEqual(errors, [])
+    console.log('Gunner entered the sight, shared a meal and inherited the wheel on disconnect')
   }
-  assert.match(await a.locator('#mode').innerText(), /Leader/i)
-  assert.match(await b.locator('#mode').innerText(), /Member/i)
-  assert.match(await b.locator('#station-walk').innerText(), /Take wheel/i)
-  console.log('Both clients boarded the same house')
-  await b.keyboard.press('2')
-  await wait(b, () => document.getElementById('hud').classList.contains('sight'))
-  await frame(b)
-  assert.match(await b.locator('#title').innerText(), /Rotary gun/i)
-  await b.keyboard.press('p')
-  await tap(b, 'meal')
-  await b.keyboard.press('Escape')
-  await a.keyboard.press('p')
-  await a.waitForTimeout(250)
-  await frame(a)
-  assert.match(await a.locator('.pantry').innerText(), /Energized/i)
-  await a.keyboard.press('Escape')
-  await a.close()
-  await wait(b, () => !document.getElementById('hud').classList.contains('sight'))
-  await frame(b)
-  assert.match(await b.locator('#mode').innerText(), /Leader/i)
-  assert.match(await b.locator('#station-view').innerText(), /Chase view/i)
   assert.deepEqual(errors, [])
-  console.log('Gunner entered the sight, shared a meal and inherited the wheel on disconnect')
 } finally {
   await browser.close()
   server.close()

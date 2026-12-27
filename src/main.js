@@ -116,7 +116,14 @@ const ui = makeUI({
     save()
   },
 })
-const menu = dispatchMenu({ state, preview, connect, command, start })
+const menu = dispatchMenu({
+  state,
+  preview,
+  connect,
+  command,
+  start,
+  challenge: (challenge) => send({ challenge }),
+})
 function preview(size) {
   w = expedition(size)
   p = w.actors[0]
@@ -155,7 +162,7 @@ function enter() {
   finishAt = 0
   range = 32 + 5 * p.size
   orbit = 0.129
-  off = -0.48
+  off = w.duel ? 0 : -0.48
   view = me().seat === 'walk' ? 'person' : 'outside'
   sight = false
   look = me().look || 0
@@ -195,10 +202,15 @@ function command(op, el) {
   if (op === 'dispatch') return choose(true)
   if (op === 'leave') return reset('leave')
   if (op === 'copy') {
+    const code = w.lobby?.duelCode ?? room
+    if (!navigator.clipboard) {
+      el.textContent = code
+      return
+    }
     navigator.clipboard
-      ?.writeText(room)
+      .writeText(code)
       .then(() => (el.textContent = 'Copied'))
-      .catch(() => (el.textContent = room))
+      .catch(() => (el.textContent = code))
     return
   }
   if (op === 'launch' || op === 'ready') return send({ [op]: true })
@@ -238,6 +250,7 @@ function connect(payload) {
   ws.onmessage = (e) => {
     if (ws !== socket) return
     const data = JSON.parse(e.data)
+    if (data.notice) return menu.fail(data.notice)
     if (data.error) {
       socket = null
       ws.close()
