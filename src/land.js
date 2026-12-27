@@ -26,7 +26,7 @@ export function height(x,z){
  const crags=1-Math.abs(noise(x/97,z/102)*2-1)
  const rough=noise(x/16,z/16)*1.55+noise(x/6,z/6)*.42+noise(x/2,z/2)*.14
  const base=6+ease(6,60,d)*hills+rough*(.3+ease(3,9,Math.abs(x-road(z)))*.7)
- return mix(-3+rough*.3,Math.max(1.1,base),ease(-12,26,shore)) +ridge*(15+crags*43+rough*4)
+ return mix(-3+rough*.3,Math.max(1.1,base),ease(-12,26,shore)) +ridge*(10+crags*33+rough*4)
 }
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const heading=(a,b)=> Math.atan2(b.x-a.x,a.z-b.z)

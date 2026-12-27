@@ -18,8 +18,8 @@ function ground(scene){
   pos.setY(i,y);uv.setXY(i,x,z)
   const d=Math.abs(x-road(z)),forest=noise(.029*x+11,.029*z),v=noise(x*.093,z*.093)
   const path=1-ease(2.7,5.6,d+v*1.25)
-  const c=color('#c2bb52').lerp(color('#6f963f'),forest).lerp(color('#4b7734'),v*.55)
-  c.multiplyScalar(.65+.5*noise(x/14,z/14)+.16*v)
+  const c=color('#b2ad49').lerp(color('#649643'),forest).lerp(color('#3b7134'),v*.55)
+  c.multiplyScalar(.55+.5*noise(x/14,z/14)+.16*v)
   c.lerp(color('#c59d73'),Math.max(path,1-ease(.25,2.3,y)))
   colors.push(c.r,c.g,c.b)
  }
@@ -34,7 +34,7 @@ function ground(scene){
     vec3 stoneCol=texture2D(stone,st*.07).rgb;
     float path = smoothstep(.48,.84,vColor.r/(vColor.g+.01)-.43+grass.r*.85);
     float rocky = smoothstep(.15,.37,1.-(inverseTransformDirection(normalize(vNormal),viewMatrix).y)+earth.r*.7);
-    diffuseColor.rgb*=mix(vec3(.37+grass.g*5.3+texture2D(map,st*.37).r*1.7), vec3(.55+earth.r*2.5),path);
+    diffuseColor.rgb*=mix(vec3(.23+grass.g*5.3+texture2D(map,st*.37).r*1.7), vec3(.27+earth.r*3.15),path);
     `).replace('#include <color_fragment>',`
     diffuseColor.rgb*=vColor.rgb;
     diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.2,rocky);
@@ -50,9 +50,9 @@ function ranges(scene){
   const ridged=f=>1-Math.abs(2*noise(x/f+8,z/f)-1)
   const base=48+140*ridged(211)+73*noise(x/80,z/84)
   const scale=ease(0,24,j)
-  const y=-16+scale*(base*(.36+.58*ridged(79)) +ridged(21)*21+ridged(10)*7+Math.sin(a*18)*17) *(.65+j/k*.72)
+  const y=-16+scale*(base*(.36+.58*ridged(79)) +ridged(21)*21+ridged(10)*7+Math.sin(a*18)*17) *(.48+j/k*.41)
   verts.push(x,y,z)
-  const tint=color(0x455865).lerp(color(0x948b7a),ridged(36)).lerp(color(0xeaf4ff),ease(127,161,y+ridged(24)*41+ridged(9)*12))
+  const tint=color(0x455865).lerp(color(0x948b7a),ridged(36)).lerp(color(0xeaf4ff),ease(88,122,y+ridged(24)*31+ridged(9)*12))
   colors.push(...tint.toArray())
   if(i<n&&j<k){const h=i+(n+1)*j;indices.push(h,h+n+1,h+1,h+1,h+n+1,h+n+2)}
  }
@@ -68,13 +68,13 @@ function water(scene){
  uniform float time;uniform sampler2D sky;varying vec3 w;
  void main(){
  vec2 uv=w.xz;
- float wave=sin(uv.x*1.3+uv.y*3.+time)*.04+sin(uv.x*3.-uv.y*4.-time)*.032+sin(uv.x*6.+uv.y*13.+time*1.6)*.013;
+ float wave=sin(uv.x*1.3+uv.y*3.+sin(uv.x*12.+uv.y*4.)+time)*.04+sin(uv.x*3.-uv.y*4.-time)*.032+sin(uv.x*6.+uv.y*13.+time*1.6)*.013;
  vec3 v=normalize(w-cameraPosition);
  vec3 n=normalize(vec3(wave,1.,wave*1.7));
  vec3 r=reflect(v,n);
  vec3 hue=texture2D(sky,vec2(atan(r.z,r.x)/6.283+.5,.5+asin(r.y)/3.14159)).rgb;
  float f=pow(1.-max(0.,dot(-v,n)),4.);
- vec3 c=mix(vec3(.024,.224,.24),hue*vec3(.53,.83,1.),f*.77);
+ vec3 c=mix(vec3(.014,.164,.18),hue*vec3(.53,.83,1.),f*.77);
  c+=vec3(1.,.87,.6)*pow(max(dot(r,normalize(vec3(-.7,.26,-.6))),0.),400.);
  c=mix(c,vec3(.53,.70,.8),smoothstep(60.,410.,distance(w,cameraPosition)));
  gl_FragColor=vec4(c,1.);
@@ -241,10 +241,10 @@ function village(scene){
 }
 export function landscape(scene){
  const sky=new T.Mesh(new T.SphereGeometry(1360,48,36),new T.MeshBasicMaterial({map:maps.sky,side:T.BackSide,fog:false}))
- sky.rotation.y=.8;scene.add(sky)
- scene.fog=new T.FogExp2(0xb8d6e7,.0018)
- const hemi=new T.HemisphereLight(0xfffaff,0xdcc4ad,1.62)
- const sun=new T.DirectionalLight(0xffe0ac,2.3)
+ sky.rotation.y=2.2;scene.add(sky)
+ scene.fog=new T.FogExp2(0xaccfe5,.0022)
+ const hemi=new T.HemisphereLight(0xc1dcff,0xccab92,1.42)
+ const sun=new T.DirectionalLight(0xffe0ac,2.75)
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
  Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:2,far:220})
  sun.shadow.normalBias=.036;sun.shadow.bias=-.00023;sun.shadow.radius=2
@@ -253,14 +253,14 @@ export function landscape(scene){
  ranges(scene);plants(scene)
  const waves=water(scene),grass=meadow(scene),mills=village(scene)
  return {groundMesh,update(p,t,settings){
-  sun.position.set(p.x-65,66,p.z+42);sun.target.position.set(p.x,0,p.z)
+  sun.position.set(p.x-58,66,p.z+58);sun.target.position.set(p.x,0,p.z)
   sky.position.set(p.x,-30,p.z);waves.value=grass.time.value=t
   grass.mesh.visible=settings.quality!==0
   if(grass.mesh.visible)grass.place(p.x,p.z)
   for(const m of mills)m.rotation.z=t*.35
   const late=settings.sunset
   sun.color.set(late?0xff9f58:0xffe0ac);sun.position.y=late?25:66
-  hemi.intensity=late?1.05:1.62;hemi.color.set(late?0xd1bdfe:0xfffaff)
+  hemi.intensity=late?1.05:1.42;hemi.color.set(late?0xd1bdfe:0xc1dcff)
   scene.fog.color.set(late?0xf5b090:0xb8d6e7);sky.material.color.set(late?0xffad88:0xffffff)
  }}
 }

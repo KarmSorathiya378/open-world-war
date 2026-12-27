@@ -1,7 +1,7 @@
 {
   "name": "openworldwar",
   "version": "0.1.0",
-  "description": "",
+  "description": "Pilot an armed walking lodge in a procedural 3D valley.",
   "directories": {
     "test": "test"
   },
@@ -9,7 +9,8 @@
     "test": "node --test test/*.test.js",
     "dev": "vite",
     "build": "vite build",
-    "start": "node server.js"
+    "start": "node server.js",
+    "portable": "npm run build && node portable.js"
   },
   "repository": {
     "type": "git",

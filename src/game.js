@@ -32,7 +32,7 @@ export function actor(id,x=0,z=0,bot=false){
 export function world(multiplayer=false){
  const r=rng(947), chests=[]
  for(let i=0;i<63;i++){
-  const z=i===0?-42:i<11?(i-5.5)*62:(r()-.5)*680,x=i===0?road(z)+5:i<11?road(z)+(i%2?-5:5):(r()-.5)*640
+  const z=i===0?-42:i<11?(i-5.5)*62:(r()-.5)*680,x=i===0?road(z)+16:i<11?road(z)+(i%2?-5:5):(r()-.5)*640
   if(height(x,z)>.3 && Math.hypot(x,z)<radius) chests.push({x,z,ready:0})
  }
  const actors=[]
