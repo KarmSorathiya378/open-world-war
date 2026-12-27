@@ -1,14 +1,17 @@
 import * as T from 'three'
 import { landscape, V } from './environment.js'
 import { Rig, kit } from './rig.js'
-import { world, step, action, deck, materials, parts } from './game.js'
+import {step,deck,materials,parts,scale} from './game.js'
+import {expedition,person,crewInput,doJob,nearby} from './crew.js'
+import {dispatchMenu} from './launch.js'
+import {Cabin} from './cabin.js'
 import { height, clamp, wrap, distance, radius, blocked } from './land.js'
 import { makeUI } from './ui.js'
 import { effects } from './effects.js'
 
 const canvas = document.getElementById('world')
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.18, 1800)
+  camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3400)
 if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
   document.querySelector('#loading').textContent =
     'Enable browser hardware acceleration and WebGL 2, then reload.'
@@ -30,161 +33,153 @@ const keys = new Set(),
   cursor = new T.Vector2()
 const ray = new T.Raycaster(),
   hitBox = new T.Box3()
-const saveKey = 'oww:solo:1'
-let w = world(),
-  p = w.actors[0],
-  room = '',
-  socket = null,
-  pilot = 1
-let paused = false,
-  started = false,
-  drag = false,
-  fire = false,
-  sight = false,
-  off = -0.5,
-  dir = -0.5,
-  orbit = 0.12,
-  range = 25,
-  sightPitch = -0.075
-let last = performance.now(),
-  lastUI = 0,
-  lastSave = 0,
-  freeUntil = 0,
-  impact = 0,
-  lastSend = 0,
-  trigger = false,
-  finishAt = 0
-try {
-  Object.assign(settings, JSON.parse(localStorage.getItem('oww:settings') || '{}'))
-  const save = JSON.parse(localStorage.getItem(saveKey))
-  if (save?.version === 1 && save.world.actors[0].hp > 0 && save.world.actors.length === 6) {
-    w = save.world
-    p = w.actors[0]
-    w.active = false
+const saveKey = 'oww:solo:2'
+let w=expedition(),p=w.actors[0],room='',socket=null,pilot=1
+let paused=false,started=false,drag=false,fire=false,sight=false,off=-.5,dir=-.5,orbit=.12,range=31,sightPitch=-.075
+let last=performance.now(),lastUI=0,lastSave=0,freeUntil=0,impact=0,lastSend=0,trigger=false,finishAt=0
+let view='outside',look=0,pitch=0,choosing=true,hasSave=false,solo,roam=person(1,true)
+const cabin=new Cabin(scene)
+function me(){return w.crew?.find(m=>m.id===pilot)??roam}
+function state(){return {w,p,settings,room,view,you:me(),crew:w.crew??[roam]}}
+try{
+ Object.assign(settings,JSON.parse(localStorage.getItem('oww:settings')||'{}'))
+ const data=JSON.parse(localStorage.getItem(saveKey))
+ if(data?.version===2&&data.world.actors[0].hp>0&&data.world.crew?.length===1){
+  w=data.world;p=w.actors[0];w.active=false;hasSave=true
+ }
+}catch{}
+solo=w
+function save(){
+ try{
+  localStorage.setItem('oww:settings',JSON.stringify(settings))
+  if(!w.multiplayer&&!choosing){
+    hasSave=true;localStorage.setItem(saveKey,JSON.stringify({version:2,world:{...w,events:[],shots:[]}}))
   }
-} catch {
-  /* Storage is optional in private browsing. */
+ }catch{}
 }
-function save() {
-  try {
-    localStorage.setItem('oww:settings', JSON.stringify(settings))
-    if (!w.multiplayer)
-      localStorage.setItem(
-        saveKey,
-        JSON.stringify({ version: 1, world: { ...w, events: [], shots: [] } }),
-      )
-  } catch {
-    /* Continue in memory when storage is disabled. */
-  }
-}
-function apply() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.7, 1, 1.6][settings.quality]))
-  renderer.setSize(innerWidth, innerHeight)
-  renderer.shadowMap.enabled = settings.quality > 0
-  camera.aspect = innerWidth / innerHeight
-  camera.updateProjectionMatrix()
-  save()
+function apply(){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,[.7,1,1.6][settings.quality]))
+ renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=settings.quality>0
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+ save()
 }
 apply()
-addEventListener('resize', apply)
-const ui = makeUI({
-  state: () => ({ w, p, settings, room }),
-  apply,
-  act,
-  join,
-  reset,
-  pause: (on) => {
-    paused = on
-    clearInput()
-    save()
-  },
-})
-function clearInput() {
-  keys.clear()
-  drag = fire = trigger = false
+addEventListener('resize',apply)
+const ui=makeUI({state,apply,act,command,reset,pause(on){paused=on;clearInput();save()}})
+const menu=dispatchMenu({state,preview,connect,command,start})
+function preview(size){
+ w=expedition(size);p=w.actors[0];off=-.6;orbit=.116;range=26+size*5
 }
-function send(msg) {
-  if (socket?.readyState === 1) socket.send(JSON.stringify(msg))
+function choose(back=false){
+ if(!w.multiplayer&&!choosing){save();solo=w}
+ choosing=true
+ ui.open()
+ clearInput();view='outside';sight=false;cabin.root.visible=false
+ preview(solo.actors[0].size)
+ menu.show(hasSave,back)
 }
-function act(a) {
-  if (w.multiplayer) send({ action: a })
-  else action(w, p, a)
-  if (a[0] === 'sit') fx.sound('servo')
-  if (a[0] === 'buy') {
-    fx.sound('craft')
-    save()
-  }
+choose()
+function start(size){
+ fx.unlock()
+ if(size!==undefined)solo=expedition(size)
+ w=solo;p=w.actors[0];pilot=1;room=''
+ enter()
 }
-function resetCamera() {
-  clearInput()
-  sight = false
-  orbit = 0.12
-  range = 25
-  off = -0.5
-  finishAt = 0
-  document.getElementById('hud').className = ''
-  ui.open()
+function enter(){
+ choosing=false;menu.hide();clearInput();finishAt=0
+ range=32+5*p.size;orbit=.129;off=-.48
+ view=me().seat==='walk'?'person':'outside';sight=false;look=me().look||0;pitch=0
+ document.getElementById('hud').hidden=false
+ document.getElementById('hud').className=''
+ ui.open();save()
 }
-function reset(op) {
-  if (op === 'respawn') {
-    if (w.time - p.death <= 4) {
-      const el = document.querySelector('[data-do="respawn"]')
-      el.textContent = 'Redeploy in ' + Math.ceil(4 - (w.time - p.death)) + 's'
-      setTimeout(() => {
-        el.textContent = 'Redeploy'
-      }, 1000)
-    } else send({ respawn: true })
-    return
-  }
-  if (socket) {
-    const old = socket
-    socket = null
-    old.close()
-  }
-  pilot = 1
-  room = ''
-  if (op === 'leave' && solo) {
-    w = solo
-    solo = null
-  } else w = world()
-  p = w.actors[0]
-  resetCamera()
-  save()
+function clearInput(){keys.clear();drag=fire=trigger=false}
+function send(msg){if(socket?.readyState===1)socket.send(JSON.stringify(msg))}
+function act(a){
+ if(a[0]==='buy'&&w.lobby&&w.crew[0]!==me()&&a[1]!=='repair')return ui.toast('Only the leader can change the build')
+ if(w.multiplayer){
+  if(!w.crew&&a[0]==='seat'){roam.seat=a[1];if(roam.seat==='walk'){roam.x=0;roam.z=0}}
+  else send({action:a})
+ }else doJob(w,me(),a)
+ if(a[0]==='sit')fx.sound('servo')
+ if(['buy','supply','meal'].includes(a[0])){fx.sound('craft');save()}
 }
-let solo = null
-function join(code) {
-  if (socket) return
-  save()
-  const ws = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
-  )
-  socket = ws
-  ws.onopen = () => send({ join: code })
-  ws.onmessage = (e) => {
-    if (ws !== socket) return
-    const data = JSON.parse(e.data)
-    if (data.id) {
-      pilot = data.id
-      room = data.code
-      return
-    }
-    const player = data.actors.find((a) => a.id === pilot)
-    if (!player) return
-    const entering = !w.multiplayer
-    if (entering) solo = w
-    w = data
-    p = player
-    if (entering || (p.hp && ui.panel === 'dead')) resetCamera()
-    handleEvents()
-  }
-  ws.onclose = () => {
-    if (socket !== ws) return
-    socket = null
-    if (w.multiplayer) {
-      reset('leave')
-      ui.toast('Connection lost · Solo expedition restored')
-    } else ui.networkError('Could not join. Use a running arena server with an available slot.')
-  }
+function command(op,el){
+ if(op==='dispatch')return choose(true)
+ if(op==='leave')return reset('leave')
+ if(op==='copy'){
+   navigator.clipboard?.writeText(room).then(()=>el.textContent='Copied').catch(()=>el.textContent=room)
+   return
+ }
+ if(op==='launch'||op==='ready')return send({[op]:true})
+ if(op==='view')return switchView()
+ if(op==='walk')return walk()
+ if(op==='use')return use()
+ if(op==='repair')return act(['buy','repair'])
+ const [a,b]=op.split(' ');act([a,Number(b)])
+}
+function reset(op){
+ if(op==='respawn'){send({respawn:true});ui.toast('Redeploy after four seconds');return}
+ const ws=socket;socket=null;ws?.close()
+ pilot=1;room='';roam=person(1,true)
+ if(op==='restart')return start(p.size)
+ w=solo;p=w.actors[0];choosing=true;choose()
+}
+function connect(payload){
+ if(socket)return
+ const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/arena')
+ socket=ws
+ ws.onopen=()=>send(payload)
+ ws.onmessage=e=>{
+  if(ws!==socket)return
+  const data=JSON.parse(e.data)
+  if(data.error){socket=null;ws.close();menu.fail(data.error);return}
+  if(data.id){pilot=data.id;room=data.code;return}
+  const player=data.lobby?data.actors[0]:data.actors.find(a=>a.id===pilot)
+  if(!player)return
+  w=data;p=player
+  if(w.lobby&&!w.lobby.launched){range=26+p.size*5;menu.lobby();return}
+  if(choosing||p.hp&&ui.panel==='dead')enter()
+  handleEvents()
+ }
+ ws.onclose=()=>{
+  if(socket!==ws)return
+  const inGame=!choosing
+  socket=null
+  if(w.multiplayer)reset('leave')
+  menu.fail(inGame?'Connection lost. Solo progress is safe.':'Could not connect. Check the code or server.')
+ }
+}
+function switchView(){
+ if(me().seat==='walk')view=view==='person'?'eyes':'person'
+ else if(me().seat==='helm')view=view==='outside'?'helm':'outside'
+ else return toggleSight()
+ sight=false;look=0;pitch=0
+ document.getElementById('hud').classList.remove('sight')
+}
+function station(seat){
+ if(seat!=='walk'&&w.crew?.some(u=>u!==me()&&u.seat===seat))return ui.toast('Station occupied')
+ act(['seat',seat]);look=0;pitch=0;clearInput()
+ if(seat.startsWith('gun')){
+  view='outside'
+  if(!w.crew)act(['slot',+seat[3]])
+  if(!sight)toggleSight()
+ }else{
+  view=seat==='helm'?'helm':'person';sight=false
+  document.getElementById('hud').classList.remove('sight')
+ }
+}
+function walk(){
+ if(me().seat==='walk')station('helm')
+ else station('walk')
+}
+function use(){
+ const u=me()
+ if(u.seat!=='walk')return walk()
+ const target=nearby(u)
+ if(!target)return ui.toast('Approach the wheel, a gun or a supply rack')
+ if(['magazine','pantry'].includes(target.id))ui.open(target.id)
+ else station(target.id)
 }
 function toggle(which) {
   if (['dead', 'won'].includes(ui.panel)) return
@@ -192,13 +187,16 @@ function toggle(which) {
   else ui.open(ui.panel === which ? '' : which)
 }
 function toggleSight() {
+ if(me().seat==='walk')return ui.toast('Take the helm or a gun first')
+ view='outside'
   sight = !sight
   off = 0
   freeUntil = 0
   document.getElementById('hud').classList.toggle('sight', sight)
 }
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && !e.repeat) {
+  if(choosing)return
+ if (e.code === 'Escape' && !e.repeat) {
     if (sight && !paused) toggleSight()
     else toggle('settings')
     return
@@ -211,11 +209,22 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') return toggle('map')
   if (paused) return
   keys.add(e.code)
+ if(e.code==='KeyF')return walk()
+ if(e.code==='KeyV')return switchView()
+ if(e.code==='KeyE')return use()
+ if(e.code==='KeyI')return toggle('magazine')
+ if(e.code==='KeyP')return toggle('pantry')
   if (e.code === 'KeyH') document.getElementById('hud').hidden = !document.getElementById('hud').hidden
   if (e.code === 'Space') act(['sit'])
   if (e.code === 'KeyC') toggleSight()
   if (e.code === 'KeyR') act(['reload'])
-  if (/^Digit[123]$/.test(e.code)) act(['slot', Number(e.key) - 1])
+  if(/^Digit[123]$/.test(e.code)){
+   const i=Number(e.code.at(-1))-1
+   if(me().seat==='helm'){
+     if(w.crew?.some(u=>u.seat==='gun'+i))return ui.toast('Another gunner is using this mount')
+     act(['slot',i])
+   }else station('gun'+i)
+ }
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => {
@@ -228,7 +237,9 @@ canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
   fx.unlock()
   canvas.setPointerCapture(e.pointerId)
-  if (e.button === 2) drag = true
+  if(choosing||paused)return
+ if(view!=='outside'){drag=true;return}
+ if (e.button === 2) drag = true
   if (e.button === 0) {
     trigger = fire = true
     point(e)
@@ -241,6 +252,11 @@ canvas.onpointermove = (e) => {
   if (paused) return
   point(e)
   if (drag) {
+    if(view!=='outside'){
+      look=wrap(look+e.movementX*.005)
+      pitch=clamp(pitch-e.movementY*.004,-.86,.85)
+      return
+    }
     off = wrap(off + e.movementX * 0.005)
     freeUntil = performance.now() + 1600
     if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004, -0.93, 0.87)
@@ -248,13 +264,20 @@ canvas.onpointermove = (e) => {
   }
 }
 addEventListener('pointerup', (e) => {
-  if (e.button === 2) drag = false
+  if (e.button === 2||view!=='outside') drag = false
   if (e.button === 0) fire = false
 })
 canvas.onwheel = (e) => {
-  range = clamp(range + e.deltaY * 0.024, 14, 48)
+  if(!choosing)range = clamp(range + e.deltaY * 0.024, 16, 72)
 }
 function placeCamera(dt, now) {
+ camera.clearViewOffset()
+ cabin.root.visible=false
+ if(view!=='outside'&&p.hp){
+   dir=wrap(p.yaw+look)
+   cabin.show(camera,p,w.crew??[roam],me(),view,look,pitch,w.time,dt)
+   return
+ }
   if (!drag && !sight && now > freeUntil && (Math.abs(p.vel) > 0.1 || p.turn))
     off *= Math.exp(-dt * 2.6)
   dir = wrap(p.yaw + off)
@@ -280,6 +303,9 @@ function placeCamera(dt, now) {
     }
     camera.position.set(x, camY, z)
     camera.lookAt(p.x, h, p.z)
+ if(choosing){
+  camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.166,innerHeight*.041,innerWidth,innerHeight)
+ }
   }
   camera.updateProjectionMatrix()
   if (impact > 0.005) {
@@ -295,14 +321,15 @@ function input() {
     fast: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     fire: fire || trigger,
   }
-  if (!sight && !obj.fire) return obj
+  if(view!=='outside')return {...obj,fire:false,look}
+ if (!sight && !obj.fire) return obj
   ray.setFromCamera(sight ? new T.Vector2() : cursor, camera)
   let target = V(),
     limit = 510
   for (const a of w.actors) {
     if (a === p || !a.hp) continue
-    hitBox.min.set(a.x - 3.4, height(a.x, a.z), a.z - 3.4)
-    hitBox.max.set(a.x + 3.4, deck(a) + 5.9, a.z + 3.4)
+    hitBox.min.set(a.x - 3.4*scale(a), height(a.x, a.z), a.z - 3.4)
+    hitBox.max.set(a.x + 3.4*scale(a), deck(a) + 5.9, a.z + 3.4*scale(a))
     const hit = ray.ray.intersectBox(hitBox, V())
     if (hit && hit.distanceTo(camera.position) < limit) {
       limit = hit.distanceTo(camera.position)
@@ -369,17 +396,17 @@ function drawEntities(dt) {
   for (const [id, rig] of rigs)
     if (
       !w.actors.some((a) => a.id === id && a.hp && distance(p, a) < 230) ||
-      rig.enemy === (p.id === id)
+      rig.enemy === (p.id === id)||rig.size!==w.actors.find(a=>a.id===id)?.size
     ) {
       scene.remove(rig.root)
       rigs.delete(id)
     }
   for (const a of w.actors) {
     if (!a.hp || distance(p, a) >= 230) continue
-    if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p))
+    if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p,a.size))
     const rig = rigs.get(a.id)
     rig.update(a, w.time, dt, p === a ? fx.step : null)
-    if (a === p && sight) rig.root.visible = false
+    if (a === p && (sight||view!=='outside')||choosing&&a!==p) rig.root.visible = false
     if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
     if (w.time > (rig.puffAt || 0) && rig.root.visible) {
       rig.puffAt = w.time + 0.24
@@ -389,7 +416,7 @@ function drawEntities(dt) {
   for (const mesh of boxes) if (mesh) mesh.visible = false
   for (const [i, c] of w.chests.entries()) {
     const d = distance(p, c)
-    if (c.ready > w.time || d > 155) continue
+    if (choosing||c.ready > w.time || d > 155) continue
     if (!boxes[i]) {
       boxes[i] = chest.clone()
       scene.add(boxes[i])
@@ -405,6 +432,13 @@ function drawEntities(dt) {
 function loop(now) {
   const dt = clamp((now - last) / 1000, 0, 0.12)
   last = now
+  if(choosing){
+   placeCamera(dt,now);env.update(p,now*.001,settings)
+   drawEntities(dt);fx.update(dt,w)
+   renderer.render(scene,camera)
+   if(!started){started=true;document.getElementById('loading').remove()}
+   requestAnimationFrame(loop);return
+  }
   if (paused && !w.multiplayer) {
     if (ui.panel === 'map') ui.update(dir, '')
     requestAnimationFrame(loop)
@@ -413,7 +447,11 @@ function loop(now) {
   placeCamera(dt, now)
   const cmd = paused ? { go: 0, turn: 0 } : input()
   if (w.multiplayer) {
-    if (now - lastSend > 38 || trigger) {
+    if(!w.crew&&roam.seat==='walk'){
+   crewInput({actors:[p],crew:[roam]},{1:cmd},dt)
+   cmd.go=cmd.turn=0;cmd.fire=false
+  }
+  if (now - lastSend > 38 || trigger) {
       send({ input: cmd })
       lastSend = now
       trigger = false
@@ -421,7 +459,7 @@ function loop(now) {
   } else {
     if (cmd.go || cmd.fire || cmd.turn) w.active = true
     const frames = Math.max(1, Math.ceil(dt * 60))
-    for (let n = 0; n < frames; n++) step(w, { 1: cmd }, dt / frames)
+    for (let n = 0; n < frames; n++) step(w, { 1: crewInput(w,{1:cmd},dt/frames) }, dt / frames)
     trigger = false
     handleEvents()
     if (now - lastSave > 3500) {
@@ -429,14 +467,14 @@ function loop(now) {
       save()
     }
   }
-  if (p.hp && w.multiplayer) finishAt = 0
-  if (!p.hp || (!w.multiplayer && w.actors.slice(1).every((a) => !a.hp))) {
+  if (p.hp && w.multiplayer&&!w.lobby) finishAt = 0
+  if (!p.hp || ((!w.multiplayer||w.lobby) && w.actors.slice(1).every((a) => !a.hp))) {
     if (!finishAt) finishAt = now + 1100
     if (now > finishAt && !['dead', 'won'].includes(ui.panel)) ui.open(p.hp ? 'won' : 'dead')
   }
   if (Math.hypot(p.x, p.z) > radius - 6 && cmd.go) ui.toast('Valley boundary · Turn back')
   else if (p.sit && p.lift === 0 && cmd.go) ui.toast('Press Space to stand before driving')
-  else if (cmd.go && !p.vel && p.lift === 1) ui.toast('Path blocked · Reverse and turn')
+  else if (cmd.go && !p.vel && p.lift === 1&&me().seat==='helm') ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
   env.update(p, w.time, settings)
   const markers = drawEntities(dt)
