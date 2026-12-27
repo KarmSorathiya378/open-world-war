@@ -1,0 +1,36 @@
+export const clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const mix = (a,b,t)=>a+t*(b-a)
+export function ease(a,b,x) {
+ const t=clamp((x-a)/(b-a))
+ return t*t*(3-2*t)
+}
+export function rng(seed){
+ return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+}
+function hash(x,z){
+ let h=Math.imul(x,374761393)+Math.imul(z,668265263)
+ h=Math.imul(h^(h>>>13),1274126177)
+ return ((h^(h>>>16))>>>0)/4294967296
+}
+export function noise(x,z){
+ const i=Math.floor(x),j=Math.floor(z),a=ease(0,1,x-i),b=ease(0,1,z-j)
+ return mix(mix(hash(i,j),hash(i+1,j),a),mix(hash(i,j+1),hash(i+1,j+1),a),b)
+}
+export const radius=395
+export const road=z=>13*Math.sin(z/26)+17*Math.sin(z/84)-4*Math.sin(z/10)
+export const lake=(x,z)=> Math.hypot((x+112+16*Math.cos(z/37))/1.05,(z+58)*.67) - 86+noise(x/22,z/25)*9
+export function height(x,z){
+ const d=Math.hypot(x,z), shore=lake(x,z)
+ const w=ease(20,190,d), ridge=ease(330,520,d)
+ let hills=(noise(x/82+3,z/82+2)-.46)*(14+32*w)+(noise(x/38-4,z/38)-.45)*(4+9*w)
+ const crags=1-Math.abs(noise(x/97,z/102)*2-1)
+ const rough=noise(x/16,z/16)*1.55+noise(x/6,z/6)*.42+noise(x/2,z/2)*.14
+ const base=6+ease(6,60,d)*hills+rough*(.3+ease(3,9,Math.abs(x-road(z)))*.7)
+ return mix(-3+rough*.3,Math.max(1.1,base),ease(-12,26,shore)) +ridge*(15+crags*43+rough*4)
+}
+export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export const heading=(a,b)=> Math.atan2(b.x-a.x,a.z-b.z)
+export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
+export function offset(p,dx,dz){
+ return {x:p.x+Math.cos(p.yaw)*dx-Math.sin(p.yaw)*dz,z:p.z+Math.sin(p.yaw)*dx+Math.cos(p.yaw)*dz}
+}
