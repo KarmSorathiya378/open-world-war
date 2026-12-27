@@ -32,6 +32,8 @@ npm ci
 npm test
 npm run build
 npm run test:desktop
+npm run profile
+PROFILE_TARGET=1 npm run profile
 npm run portable
 HIGH_GRAPHICS=1 npm run test:browser
 npm run test:offline
@@ -76,8 +78,38 @@ High adds a sky capture, shadow-sampled shafts, lamp cones, a depth-based camera
 - Both x64 folders were packaged with Electron 45.8.2. The Linux and Windows ASARs matched byte for byte, including the same client assets. The Linux executable opened its local origin, created and left a Duo lobby on loopback, started solo, moved a magazine into and out of the pack, checked the stored checkpoint and displayed the [crown sight](desktop-sight.jpg). The container test used a separate X11 display, software rendering and a test-only sandbox override. The packaged configuration keeps sandboxing enabled.
 - The [winter launch scene](desktop-winter.jpg) rendered at 1440 × 900 on High in the portable regression harness. The longer browser pass exceeded its initial load timeout on software rendering. The targeted check completed with the extended timeout. This is a shader and composition check. Verify the Windows build on Windows, test a long drive with moving rivals on laptop hardware, and check file transfer between two profiles before release.
 
+## Field update · v0.11
+
+This pass continues work orders 06, 08 and 28 and starts the graphics measurements for stage 6. Play the same route on each chassis. Look for the piston stroke on uneven ground, the hands of a second crew member at the wheel, the camera passing a market roof, the gunner's sight at maximum zoom and a rival disappearing behind a ridge.
+
+### Combat and movement
+
+The sight and projectile simulation now test one oriented upper hull and four lower leg volumes. These volumes approximate the machinery, so a decorative rod does not have a separate damage zone. Check a line between the feet and another through a leg. Try both side mounts. A rejected traverse leaves the magazine alone. A valid shot can hit cover. The mint diamond predicts a moving center using the fitted weapon speed and holds for up to 0.7 seconds after leaving the hull. The player chooses the firing direction.
+
+The pilot's stride follows cabin velocity. Knee and elbow joints bend toward the deck and controls. The shoulder camera closes in near walls. The walker leans along the support slope, the gun counters the lean, and the chase camera trails the turn. Switching off camera shake removes chase banking, acceleration zoom and shot kick. Check motion comfort separately in the walking view.
+
+### Graphics measurements
+
+Build the production client, then run `npm run profile` in a fresh Chromium profile. The script uses Low by default and counts WebGL calls for the opening scene and three views of the same Kestrel. For the baseline, use the same script with the v0.10 bundle at `51cdb8b`. Both runs use Mesa software WebGL, a 1280 × 720 window and an 896 × 503 drawing buffer. Frame times are controlled for image comparison. These counts measure submitted work. Hardware frame rates remain open.
+
+| View | Draws v0.10 | Draws v0.11 | Triangles v0.10 | Triangles v0.11 |
+| --- | ---: | ---: | ---: | ---: |
+| Selection | 164 | 172 | 729,554 | 487,204 |
+| Chase | 293 | 267 | 848,380 | 557,840 |
+| Cabin | 277 | 256 | 819,890 | 529,828 |
+| Crown sight | 189 | 156 | 704,508 | 413,064 |
+
+The eight extra draws at selection animate four piston sleeves and rods. The largest savings come from reusing a coarser mountain index buffer, skipping terrain outside the visible area and simplifying distant lodges. Zooming in restores nearby detail. Smoke and flashes share two instanced batches. Auto res can reduce each dimension of the scene buffer by up to 25% under sustained load. The user interface stays at display resolution. Use F3 during an unthrottled drive and note the preset, resolution, FPS, p95 frame time and graphics adapter.
+
+### Verification
+
+- On Node 24.22.3, the v0.10 suite passed all 56 tests before changes. All 65 tests passed in v0.11. New cases cover collision indexing, gun alignment, swept hits, leg gaps, guide retention across snapshots, moving targets, steering around the mill, station release and adaptive resolution. A simulated rival ran for 60 seconds, with the target marked destroyed at 32 seconds. Other routes still need observation.
+- The Duo socket check exercises a driver and gunner contending for one broadside and a shot outside its arc. A test for cancelled duel codes now listens for the single rejection event directly. This prevents a subsequent world snapshot in the same socket read from hiding the result.
+- The rendered [crossing test](crossing.jpg) loads a staged checkpoint with an Ironcrest moving to the right. The sight identified its right panel and placed the guide ahead. Firing once reduced the crown magazine from five to four and [hit the right steel panel](impact.jpg) for 58 damage, taking the rival from 470 HP to 412. The High winter selection scene also rendered at 1440 × 900 in the portable Chromium harness.
+- The Linux and Windows x64 builds use Electron 45.8.2. Both application archives have the same SHA-256 and all packaged client files match the production build. The packaged Linux app created and left a real Duo room on loopback, started solo, took and stowed a magazine, entered the crown sight, fired one round and stored the new ammunition count. It also toggled F3 and saved Auto res in both states. This check ran on Mesa with a test-only sandbox override. The normal application keeps sandboxing enabled. Run the unsigned Windows build on Windows and repeat the test on physical laptop graphics before release.
+
 ## Next work orders
 
-1. Revisit 06, 08 and 28 together for camera behavior, gun traverse, clipping, body movement and sight alignment. Check the new sector limits with live crews and terrain cover on both sides.
-2. Complete 12 and 23–29 with a human drive and recorded graphics measurements. Resolve stuck rivals and unreadable routes before adding encounter variety. Camera shake can be switched off. Full motion accessibility and separate sound levels remain open.
+1. Observe two pilots trading stations in a live session. Check occlusion, the leading diamond and recoil while the other player steers across slopes. Test fast reversals at a wall, a stopped foot halfway up a bank and a moving target disappearing behind a building.
+2. Complete 12 and 23–29 with a human drive and recorded graphics measurements. Record where the new short-range probes still leave rivals stranded, especially on the shoreline and near village corners. Camera shake can be switched off. Full motion accessibility and separate sound levels remain open.
 3. Use 30–38 for keyboard-only audits, reconnect behavior, save recovery across real browsers, hosting, load, deployment tests and an independent full match. The desktop checkpoint is local to the app profile and can be transferred as JSON. Online matches are in memory. Recovery of a damaged record still requires a separate good copy.

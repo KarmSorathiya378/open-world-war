@@ -50,10 +50,14 @@ try {
           return raf(callback)
         }
         window.nextTick = () =>
-          new Promise((done) =>
+          new Promise((done, reject) =>
             raf((t) => {
-              callback(t)
-              done()
+              try {
+                callback(t)
+                done()
+              } catch (err) {
+                reject(err)
+              }
             }),
           )
         return 1
@@ -110,8 +114,27 @@ try {
     polling: 100,
   })
   await snap('sight')
+  assert.match(await win.locator('#fire-control').textContent(), /Crown.*\d+ m.*\d\.\d+ s/i)
+  await win.keyboard.press('F3')
+  assert.equal(await win.locator('#perf').evaluate((el) => el.hidden), false)
+  await win.keyboard.press('F3')
+  assert.equal(await win.locator('#perf').evaluate((el) => el.hidden), true)
+  const { x, y } = await win.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
+  await win.mouse.click(x, y)
+  await tick()
+  await win.keyboard.press('Escape')
+  await win.keyboard.press('Escape')
+  assert.equal((await save()).actors[0].ammo[0], 4)
+  await snap('settings')
+  const adaptive = () => win.evaluate(() => JSON.parse(localStorage.getItem('oww:settings')).adaptive)
+  for (const value of [false, true]) {
+    await tap('[data-do="adaptive"]')
+    assert.equal(await adaptive(), value)
+  }
   assert.deepEqual(errors, [])
-  console.log('Desktop launch, isolated renderer, solo checkpoint, chest and sight passed.')
+  console.log(
+    'Desktop launch, isolated renderer, solo checkpoint, chest, sight, firing, telemetry and render settings passed.',
+  )
 } finally {
   arena.close()
   await app.close()

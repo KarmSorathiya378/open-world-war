@@ -134,6 +134,7 @@ const controls = [
   ['Y', 'Hold to view nearby stalls'],
   ['M', 'Expand terrain map'],
   ['H', 'Hide or show HUD'],
+  ['F3', 'Performance readings'],
   ['Esc', 'Settings / resume'],
 ]
 export function makeUI(api) {
@@ -154,7 +155,10 @@ export function makeUI(api) {
  <button id="journal-key" data-do="journal" title="Courier journal">${ic(BookOpen, 18)}<span>Deliveries</span><kbd>J</kbd></button>
  <div id="storage-warning" role="alert" hidden>Saving unavailable · Check local storage</div>
  <div id="visit">Click a stall to trade　 ·　 Release <kbd>Y</kbd> to return</div>
- <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
+ <div id="markers"></div><div id="toast"></div><div id="reticle"><svg aria-hidden="true" width="210" height="58" viewBox="-105 -29 210 58">
+  <path d="M-98 0H-24M24 0H98M0-27V-18M0 18V27M-78 -4V4M-60 -7V7M-42 -4V4M42 -4V4M60 -7V7M78 -4V4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  <circle id="reload-ring" r="18" fill="none" stroke="#ffc352" stroke-width="2.5" pathLength="1" transform="rotate(-90)" stroke-dasharray="0 1"/>
+  </svg></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
   const overlay = $('overlay')
   const icons = {
@@ -415,7 +419,7 @@ export function makeUI(api) {
           })
           .join('')}</div></article>`
       }
-      html = `<article><strong>Graphics</strong><div class="segments">${['Low', 'Balanced', 'High'].map((x, i) => button('quality ' + i, x, settings.quality === i ? 'class="selected"' : '')).join('')}</div></article>
+      html = `<article><strong>Graphics</strong><div class="segments">${['Low', 'Balanced', 'High'].map((x, i) => button('quality ' + i, x, settings.quality === i ? 'class="selected"' : '')).join('')}${button('adaptive', settings.adaptive ? 'Auto res · On' : 'Auto res · Off', 'aria-pressed="' + settings.adaptive + '" title="Adjust 3D resolution with frame time"')}</div></article>
    <article><strong>Sound effects</strong>${button('sound', ic(settings.sound ? Volume2 : VolumeX) + (settings.sound ? ' On' : ' Off'))}</article>
    ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
    <article><strong>Look sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('sensitivity ' + v, ['Low', 'Normal', 'High'][i], 'aria-pressed="' + (v === settings.sensitivity) + '" class="' + (v === settings.sensitivity ? 'selected' : '') + '"')).join('')}</div></article>
@@ -523,10 +527,12 @@ export function makeUI(api) {
       api.act(['buy', a, +b, +c])
       render()
     } else if (op === 'slot') api.command('weapon ' + a)
-    else if (['quality', 'daytime', 'weather', 'sound', 'steady', 'sensitivity'].includes(op)) {
+    else if (
+      ['quality', 'daytime', 'weather', 'sound', 'steady', 'sensitivity', 'adaptive'].includes(op)
+    ) {
       settings[op] = ['quality', 'sensitivity'].includes(op)
         ? +a
-        : ['steady', 'sound'].includes(op)
+        : ['steady', 'sound', 'adaptive'].includes(op)
           ? !settings[op]
           : a
       api.apply()

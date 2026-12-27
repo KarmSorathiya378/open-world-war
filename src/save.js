@@ -18,6 +18,7 @@ export function preferences(raw) {
     weather: 'auto',
     sensitivity: 1,
     steady: false,
+    adaptive: true,
   }
   let data
   try {
@@ -31,7 +32,8 @@ export function preferences(raw) {
   if (dayModes.includes(data.daytime)) state.daytime = data.daytime
   if (data.sunset === true) state.daytime = 'sunset'
   if (weatherModes.includes(data.weather)) state.weather = data.weather
-  for (const key of ['sound', 'steady']) if (typeof data[key] === 'boolean') state[key] = data[key]
+  for (const key of ['sound', 'steady', 'adaptive'])
+    if (typeof data[key] === 'boolean') state[key] = data[key]
   return state
 }
 

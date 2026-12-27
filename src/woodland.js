@@ -192,7 +192,11 @@ export function woodland(scene, trees, shrubs, pines, shade, wind, focus) {
         vec3 p=barkPos*1.93;
         float dapple=texture2D(pattern,p.xy+vec2(.51,.23)*p.z).r
                     +texture2D(pattern,p.zy+vec2(.7,-.43)*p.x).r-1.;
-        diffuseColor.rgb*=1.+dapple*vec3(.81,.62,.49);
+        // Break up the flat faces of the canopy and cool the interior leaves.
+        float leaf=smoothstep(.1,.75,barkPos.y);
+        float crown=clamp(dot(normalize(vNormal),viewMatrix[1].xyz)*.31+.68,0.,1.);
+        diffuseColor.rgb*=mix(vec3(.65,.72,.86),vec3(1.14,1.09,.98),crown*leaf);
+        diffuseColor.rgb*=1.+dapple*vec3(.93,.74,.55);
         diffuseColor.rgb+=vec3(.007,.012,.021)+vec3(.056,.029,.0)*smoothstep(.2,.56,dapple);
       `,
       )

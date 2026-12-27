@@ -190,15 +190,26 @@ export function group(parent, x = 0, y = 0, z = 0) {
   return g
 }
 // Bake joints and panels separately. Each rigid assembly draws once per surface.
-export function kit() {
+const farTube = new T.CylinderGeometry(0.5, 0.5, 1, 6)
+const farBall = new T.IcosahedronGeometry(0.5, 0)
+export function kit(distant = false) {
   const batches = {}
   function add(geo, tint, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, key = 'base') {
-    if (key === 'base' && geo === boxGeo) {
+    // Keep the same silhouette, flag and articulated joints. Drop fittings
+    // smaller than a pixel and share the painted surfaces at distance.
+    if (distant) {
+      if (Math.max(w, h, d) < 0.34 || w * h * d < 0.006) return
+      if (geo === tubeGeo) geo = farTube
+      if (geo === ballGeo) geo = farBall
+      if (!['glass', 'glow'].includes(key)) key = 'base'
+    }
+    if (!distant && key === 'base' && geo === boxGeo) {
       if (metals.has(tint)) key = 'alloy'
       else if (timberColors.has(tint)) key = 'wood'
     }
     const isBox = geo === boxGeo
-    if (isBox && Math.min(w, h, d) > 0.195 && Math.max(w, h, d) < 4 && key !== 'glow') geo = bevelGeo
+    if (!distant && isBox && Math.min(w, h, d) > 0.195 && Math.max(w, h, d) < 4 && key !== 'glow')
+      geo = bevelGeo
     tmp.position.set(x, y, z)
     tmp.scale.set(w, h, d)
     tmp.rotation.set(rx, ry, rz, 'YXZ')
@@ -266,13 +277,14 @@ const prototypes = new Map()
 function prefab(key, build) {
   if (!prototypes.has(key)) {
     const g = new T.Group()
+    g.userData.distant = key.startsWith('distant:')
     build(g)
     prototypes.set(key, g)
   }
   return prototypes.get(key).clone()
 }
 function timber(g, paint, size) {
-  const { box, cyl, ball, finish } = kit()
+  const { box, cyl, ball, finish } = kit(g.userData.distant)
   // Riveted undercarriage and continuous balcony
   box(black, 0, -0.52, 0, 4.85, 0.8, 4.85)
   box(metal, 0, -0.19, 0, 6.85, 0.51, 6.54)
@@ -434,7 +446,7 @@ function timber(g, paint, size) {
 function side(g, i, mat, wear) {
   const damaged = wear === 2
   const end = i % 2 === 0
-  const { box, cyl, finish } = kit()
+  const { box, cyl, finish } = kit(g.userData.distant)
   const width = end ? 4.44 : 4.7,
     face = materials[mat],
     tint = new T.Color(face.color)
@@ -546,7 +558,7 @@ function side(g, i, mat, wear) {
   finish(g)
 }
 function dress(g, i, enemy) {
-  const { box, cyl, ball, finish } = kit()
+  const { box, cyl, ball, finish } = kit(g.userData.distant)
   for (const s of both) {
     if (i === 0)
       for (const f of both) {
@@ -585,7 +597,7 @@ function dress(g, i, enemy) {
 }
 // Gear is attached to the sprung body and follows the house through every fold.
 function fitting(g, id) {
-  const { box, ball, cyl, finish } = kit()
+  const { box, ball, cyl, finish } = kit(g.userData.distant)
   if (id === 'frame')
     for (const s of both) {
       box(brass, 0, -0.361, s * 3.358, 6.99, 0.139, 0.15)
@@ -656,7 +668,7 @@ function fitting(g, id) {
   finish(g)
 }
 function weapon(g, kind) {
-  const { box, cyl, finish } = kit()
+  const { box, cyl, finish } = kit(g.userData.distant)
   cyl(black, 0, -0.36, 0, 1.27, 0.25)
   cyl(brass, 0, -0.21, 0, 1.13, 0.096)
   box(metal, 0, 0.08, 0.07, 1.13, 0.82, 1.37)
@@ -693,7 +705,7 @@ function weapon(g, kind) {
 }
 
 function limb(g, lower) {
-  const { box, cyl, finish } = kit()
+  const { box, cyl, finish } = kit(g.userData.distant)
   // The long axis spans one unit and stretches between its two bearings.
   box(black, 0, 0, 0, 0.57, 0.94, 0.69)
   box(metal, 0, -0.02, 0, 0.74, 0.7, 0.81)
@@ -710,7 +722,7 @@ function limb(g, lower) {
   finish(g)
 }
 function joint(g) {
-  const { cyl, finish } = kit()
+  const { cyl, finish } = kit(g.userData.distant)
   cyl(black, 0, 0, 0, 1.25, 1.25, 'z')
   for (const s of both) {
     cyl(edge, 0, 0, s * 0.63, 1.14, 0.13, 'z')
@@ -724,12 +736,26 @@ function joint(g) {
   finish(g)
 }
 function pad(g) {
-  const { box, cyl, finish } = kit()
+  const { box, cyl, finish } = kit(g.userData.distant)
   box(black, 0, 0.19, 0, 1.46, 0.38, 1.87, 0, 0, 0, 'rubber')
   box(metal, 0, 0.45, 0, 1.32, 0.26, 1.62)
   cyl(edge, 0, 0.68, 0, 1.19, 0.38)
   cyl(brass, 0, 0.78, 0, 1.22, 0.1)
   for (let j = -2; j <= 2; j++) box(edge, 0, 0.2, j * 0.39, 1.56, 0.25, 0.21)
+  finish(g)
+}
+// A plated sleeve and sliding chrome rod meet between the shoulder
+// and the lower link. Keep the barrel length fixed until fully compressed.
+function actuator(g, rod) {
+  const { cyl, finish } = kit()
+  if (rod) {
+    cyl(silver, 0, 0, 0, 0.126, 1)
+    cyl(metal, 0, 0.46, 0, 0.21, 0.08)
+  } else {
+    cyl(black, 0, 0, 0, 0.248, 1)
+    cyl(brass, 0, -0.045, 0, 0.263, 0.65)
+    for (const y of [-0.4, 0.34, 0.44]) cyl(edge, 0, y, 0, 0.284, 0.064)
+  }
   finish(g)
 }
 const up = V(0, 1, 0)
@@ -739,7 +765,9 @@ function link(node, start, end) {
   node.quaternion.setFromUnitVectors(up, end.clone().sub(start).normalize())
 }
 export class Rig {
-  constructor(scene, enemy, size = 0) {
+  constructor(scene, enemy, size = 0, distant = false) {
+    this.distant = distant
+    this.part = (key, build) => prefab((distant ? 'distant:' : '') + key, build)
     this.root = group(scene)
     this.body = group(this.root)
     this.enemy = enemy
@@ -753,7 +781,7 @@ export class Rig {
     this.trim = []
     this.gear = new Map()
     for (let j = 0; j < 4; j++) {
-      this.trim.push(prefab('decor' + j + enemy, (g) => dress(g, j, enemy)))
+      this.trim.push(this.part('decor' + j + enemy, (g) => dress(g, j, enemy)))
       this.body.add(this.trim[j])
     }
     for (const s of both)
@@ -761,11 +789,16 @@ export class Rig {
         const k = {
           s,
           f,
-          hip: prefab('joint', joint),
-          knee: prefab('joint', joint),
-          a: prefab('upper', (g) => limb(g, false)),
-          b: prefab('lower', (g) => limb(g, true)),
-          pad: prefab('pad', pad),
+          hip: this.part('joint', joint),
+          knee: this.part('joint', joint),
+          a: this.part('upper', (g) => limb(g, false)),
+          b: this.part('lower', (g) => limb(g, true)),
+          pad: this.part('pad', pad),
+        }
+        if (!distant) {
+          k.sleeve = this.part('sleeve', (g) => actuator(g, false))
+          k.rod = this.part('rod', (g) => actuator(g, true))
+          this.root.add(k.sleeve, k.rod)
         }
         this.legs.push(k)
         this.root.add(k.hip, k.knee, k.a, k.b, k.pad)
@@ -776,7 +809,7 @@ export class Rig {
     if (color === this.color) return
     this.color = color
     this.house?.removeFromParent()
-    this.house = prefab('house-' + this.size + '-' + color, (g) => timber(g, color, this.size))
+    this.house = this.part('house-' + this.size + '-' + color, (g) => timber(g, color, this.size))
     this.body.add(this.house)
   }
   update(p, t, dt, stomp) {
@@ -785,19 +818,31 @@ export class Rig {
     if (!p.hp) return
     const lift = ease(0, 1, p.lift),
       pace = Math.min(1, Math.abs(p.vel) * 0.3 + Math.abs(p.turn))
-    this.phase += dt * (Math.abs(p.vel) * 0.18 + Math.abs(p.turn) * 0.92)
+    const cadence = Math.abs(p.vel) * 0.18 + Math.abs(p.turn) * 0.92
+    const nextStrike = Math.min(0.66, 0.71 / Math.max(0.01, cadence))
+    this.phase += dt * cadence
+    const lean = 1 - Math.exp(-dt * 6)
+    // Estimate the support plane from independent fore/aft and lateral spans.
+    const slope = (dx, dz) => {
+      const a = offset(p, dx, dz),
+        b = offset(p, -dx, -dz)
+      return Math.atan2(height(a.x, a.z) - height(b.x, b.z), 2 * Math.hypot(dx, dz))
+    }
+    this.bank = mix(this.bank ?? 0, slope(3 * scale(p), 0) * 0.37 * lift, lean)
+    this.rake = mix(this.rake ?? 0, slope(0, -3 * scale(p)) * 0.37 * lift, lean)
+    this.inertia = mix(this.inertia ?? p.vel, p.vel, lean)
     const bob = Math.sin(this.phase * 4 * Math.PI) * 0.083 * pace + 0.026 * Math.sin(t * 2) * lift
     this.body.position.set(p.x, deck(p) + bob, p.z)
     this.body.rotation.set(
-      0.017 * pace * Math.sin(this.phase * 2 * Math.PI),
+      this.rake + (this.inertia - p.vel) * 0.007 + 0.017 * pace * Math.sin(this.phase * 2 * Math.PI),
       -p.yaw,
-      -p.turn * 0.033,
+      this.bank - p.turn * 0.033,
       'YXZ',
     )
     for (const key of ['frame', 'winch', 'garden']) {
       const installed = !!p.fittings?.includes(key)
       if (installed && !this.gear.has(key)) {
-        const node = prefab('fitting:' + key, (g) => fitting(g, key))
+        const node = this.part('fitting:' + key, (g) => fitting(g, key))
         this.gear.set(key, node)
         this.body.add(node)
       }
@@ -809,7 +854,7 @@ export class Rig {
       const key = 'panel' + [j, p.armor[j], wear].join('-')
       if (this.faces[j]?.name !== key) {
         if (this.faces[j]) this.body.remove(this.faces[j])
-        const face = prefab(key, (g) => side(g, j, p.armor[j], wear))
+        const face = this.part(key, (g) => side(g, j, p.armor[j], wear))
         face.name = key
         face.rotation.y = Math.PI - (j * Math.PI) / 2
         face.position.set(
@@ -827,7 +872,7 @@ export class Rig {
         key = 'gun' + id
       if (this.turrets[i]?.name !== key) {
         if (this.turrets[i]) this.body.remove(this.turrets[i])
-        const gun = prefab(key, (g) => weapon(g, id))
+        const gun = this.part(key, (g) => weapon(g, id))
         gun.name = key
         const [x, z, y] = slots[i]
         gun.position.set(x, y + 0.15, z)
@@ -840,9 +885,17 @@ export class Rig {
         Math.max(0, 1 - elapsed / Math.min(0.32, guns[id].cycle)) ** 2 * (id === 1 ? 0.08 : 0.29)
       const [tx, tz, ty] = slots[i]
       this.turrets[i].position.set(tx, ty + 0.15, tz)
+      // Counter body roll and the unequal horizontal and vertical scale.
+      // The optical axis stays parallel to the projectile as the deck moves.
+      const bearing = p.bearings[i]
+      const yaw = bearing?.[0] ?? p.yaw + (i === 1 ? 0.56 : i === 2 ? -0.56 : 0)
+      const pitch = bearing?.[1] ?? 0
+      const aim = V(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+        .applyQuaternion(this.body.quaternion.clone().invert())
+        .divide(this.body.scale)
       this.turrets[i].rotation.set(
-        p.bearings[i]?.[1] ?? 0,
-        p.bearings[i] ? p.yaw - p.bearings[i][0] : i === 1 ? -0.56 : i === 2 ? 0.56 : 0,
+        Math.atan2(aim.y, Math.hypot(aim.x, aim.z)),
+        Math.atan2(-aim.x, -aim.z),
         0,
         'YXZ',
       )
@@ -860,14 +913,15 @@ export class Rig {
         if (!leg.start) {
           leg.start = foot.clone()
           const future = offset(
-            { ...p, yaw: p.yaw + p.turn * 0.31 },
+            { ...p, yaw: p.yaw + p.turn * nextStrike },
             scale(p) * s * 4.38,
-            scale(p) * f * 3.07 - p.vel * 0.31,
+            scale(p) * f * 3.07 - p.vel * nextStrike,
           )
           leg.goal = V(future.x, height(future.x, future.z), future.z)
         }
         foot.lerpVectors(leg.start, leg.goal, ease(0, 0.49, phase))
-        foot.y += Math.sin((phase * Math.PI) / 0.49) * 0.93
+        const arc = Math.sin((phase * Math.PI) / 0.49)
+        foot.y = Math.max(height(foot.x, foot.z), foot.y) + arc * (0.52 + 0.4 * pace)
       } else {
         if (leg.start) {
           leg.anchor.copy(leg.goal)
@@ -905,6 +959,13 @@ export class Rig {
       hip.rotation.y = knee.rotation.y = -p.yaw + s * 0.32
       link(leg.a, hip.position, knee.position)
       link(leg.b, knee.position, ankle)
+      if (leg.sleeve) {
+        const a = hip.position.clone().lerp(knee.position, 0.24)
+        const b = ankle.clone().lerp(knee.position, 0.42)
+        const join = a.clone().lerp(b, Math.min(0.76, 1.18 / Math.max(0.01, a.distanceTo(b))))
+        link(leg.sleeve, a, join)
+        link(leg.rod, join, b)
+      }
     }
   }
 }

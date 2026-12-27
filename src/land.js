@@ -182,8 +182,26 @@ for (const [x, z] of millSites) {
 }
 for (const v of villages) buildings.push(...plots(v))
 
+// Insert each cylinder in every cell touched by its padded bounds. Preserve
+// world order where two collision volumes overlap.
+const grid = new Map(),
+  empty = []
+const cellKey = (x, z) => x * 4096 + z
+for (const o of buildings) {
+  const r = o.r + 8
+  for (let x = Math.floor((o.x - r) / 32); x <= Math.floor((o.x + r) / 32); x++)
+    for (let z = Math.floor((o.z - r) / 32); z <= Math.floor((o.z + r) / 32); z++) {
+      const key = cellKey(x, z)
+      if (!grid.has(key)) grid.set(key, [])
+      grid.get(key).push(o)
+    }
+}
 export function blocked(point, padding = 0) {
-  for (const o of buildings) {
+  const nearby =
+    padding > 8
+      ? buildings
+      : (grid.get(cellKey(Math.floor(point.x / 32), Math.floor(point.z / 32))) ?? empty)
+  for (const o of nearby) {
     if (Math.abs(o.x - point.x) > o.r + padding || point.y > o.top) continue
     if ((point.x - o.x) ** 2 + (point.z - o.z) ** 2 < (o.r + padding) ** 2) return o
   }

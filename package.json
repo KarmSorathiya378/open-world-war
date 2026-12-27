@@ -1,6 +1,6 @@
 {
   "name": "openworldwar",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "main": "desktop/main.cjs",
   "productName": "Open World War",
   "description": "Pilot an armed walking lodge in a procedural 3D valley.",
@@ -18,6 +18,7 @@
     "test:browser": "node test/browser.mjs",
     "test:crew": "node test/crew-browser.mjs",
     "test:duel": "node test/crew-browser.mjs --duel",
+    "profile": "node test/profile.mjs",
     "test:desktop": "node test/desktop.mjs",
     "test:offline": "node test/offline.mjs"
   },

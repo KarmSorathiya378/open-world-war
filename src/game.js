@@ -13,6 +13,7 @@ import {
   offset,
 } from './land.js'
 
+import { clearPath, crossHull } from './aim.js'
 import { paints, unlocked, dispatch, arrive } from './dispatch.js'
 import { trade, owned, gold } from './trade.js'
 import { villages } from './routes.js'
@@ -362,20 +363,103 @@ export function reload(p, slot) {
   }
   return false
 }
-function ai(w, p) {
-  const u = w.actors.filter((a) => !a.bot && a.hp).sort((a, b) => distance(p, a) - distance(p, b))[0]
-  if (!u) return {}
-  const d = distance(p, u)
-  if (!w.active || u.hp <= 0 || (!p.attacker && d > 85)) return {}
+// Keep route probes out of save data and network snapshots. Replicate just
+// the warning so the local HUD and other crew see the same wind-up.
+const pilots = new WeakMap()
+function passable(w, p, angle, range) {
+  const dx = Math.sin(angle),
+    dz = -Math.cos(angle)
+  for (let r = 2; r <= range; r += 2) {
+    const q = { x: p.x + dx * r, z: p.z + dz * r }
+    if (Math.hypot(q.x, q.z) > radius - 1 || height(q.x, q.z) < -0.42 || blocked(q, 3.05 * scale(p)))
+      return false
+    if (
+      w.actors.some(
+        (o) =>
+          o !== p &&
+          o.hp &&
+          distance(q, o) < 3.48 * (scale(p) + scale(o)) &&
+          distance(q, o) < distance(p, o),
+      )
+    )
+      return false
+  }
+  return true
+}
+function ai(w, p, dt) {
+  let u,
+    d = Infinity
+  p.warning = 0
+  for (const a of w.actors)
+    if (!a.bot && a.hp && distance(p, a) < d) {
+      d = distance(p, a)
+      u = a
+    }
+  if (!u || !w.active || (!p.attacker && d > 85)) {
+    pilots.delete(p)
+    return {}
+  }
+  let state = pilots.get(p)
+  if (!state || state.target !== u.id) {
+    state = {
+      target: u.id,
+      probe: 0,
+      clear: false,
+      toward: 0,
+      charge: 0,
+      side: p.id % 2 ? 1 : -1,
+      retry: 0,
+      back: 0,
+    }
+    pilots.set(p, state)
+  }
   const t = heading(p, u),
     phase = w.time * 0.72 + p.id
-  return {
-    turn: clamp(wrap(t - p.yaw) * 2, -1, 1),
-    go: d > 46 ? 0.52 : 0,
+  const aim = {
     x: u.x + Math.sin(phase) * 3.9,
     z: u.z + Math.cos(phase) * 4,
-    y: deck(u) + 0.5 + 2 * Math.sin(phase * 1.5),
-    fire: d < 130 && Math.sin(phase * 0.83) > 0.1,
+    y: deck(u) + 0.85 + 1.75 * Math.sin(phase * 1.5),
+  }
+  const { origin, blockedArc } = firingSolution(p, p.slot, aim)
+  if (w.time >= state.probe) {
+    state.probe = w.time + 0.2
+    state.clear = d < 130 && clearPath(origin, aim)
+    // Take one side of a stall or shoreline until the direct path opens.
+    const bearing = t + (!state.clear && d < 45 ? state.side * 1.12 : 0)
+    let route = null
+    for (const delta of [0, 0.58, 1.08, 1.58, -0.58, -1.08, -1.58, 2.12, -2.12]) {
+      const test = bearing + delta * state.side
+      if (passable(w, p, test, 12)) {
+        route = test
+        break
+      }
+    }
+    if (route === null && w.time >= state.retry) {
+      state.side *= -1
+      state.retry = w.time + 1.9
+      if (passable(w, p, p.yaw + Math.PI, 4)) state.back = w.time + 0.72
+    }
+    state.toward = route ?? t + state.side * 2.42
+  }
+  const moving = d > 46 || !state.clear
+  // Present the fitted broadside when in range instead of driving straight
+  // into its mechanical stop at close quarters.
+  const bias = p.slot === 0 ? 0 : (p.slot === 1 ? -1 : 1) * 0.39
+  const turn = wrap((moving ? state.toward : t + bias) - p.yaw)
+  const ready =
+    state.clear &&
+    !blockedArc &&
+    !p.reload[p.slot] &&
+    p.ammo[p.slot] > 0 &&
+    Math.sin(phase * 0.83) > 0.1
+  state.charge = ready ? Math.min(0.68, state.charge + dt) : 0
+  p.warning = state.charge / 0.68
+  const fire = state.charge >= 0.68 && !p.delays[p.slot] && clearPath(origin, aim)
+  return {
+    ...aim,
+    turn: clamp(turn * 2, -1, 1),
+    go: w.time < state.back ? -0.46 : moving ? Math.max(0, Math.cos(turn)) * 0.56 : 0,
+    fire,
   }
 }
 function updateWalker(w, p, input, dt) {
@@ -518,24 +602,30 @@ function advance(w, b, dt) {
   b.life -= dt
   // Substep fast rounds so even a low frame rate can't skip through a wall.
   const n = Math.ceil((dt * guns[b.kind].speed) / 1.15)
+  const velocity = Math.hypot(b.vx, b.vy, b.vz)
+  const length = (velocity * dt) / n
+  const ray = { x: b.vx / (velocity || 1), y: b.vy / (velocity || 1), z: b.vz / (velocity || 1) }
   for (let i = 0; i < n; i++) {
+    let first = Infinity,
+      victim
+    for (const p of w.actors) {
+      if (!p.hp || p.id === b.owner || distance(p, b) > 5.55 * scale(p) + length) continue
+      const t = crossHull(b, ray, p, deck(p), scale(p), length)
+      if (t < first) {
+        first = t
+        victim = p
+      }
+    }
+    if (victim) {
+      b.x += ray.x * first
+      b.y += ray.y * first
+      b.z += ray.z * first
+      impact(w, b, victim)
+      return false
+    }
     b.x += (b.vx * dt) / n
     b.y += (b.vy * dt) / n
     b.z += (b.vz * dt) / n
-    for (const p of w.actors) {
-      if (!p.hp || p.id === b.owner || distance(p, b) > 5.2 * scale(p)) continue
-      const h = b.y - deck(p)
-      if (h < -0.5 - p.lift * 3.65 || h > 5.95) continue
-      const dx = b.x - p.x,
-        dz = b.z - p.z,
-        c = Math.cos(p.yaw),
-        s = Math.sin(p.yaw)
-      const x = Math.abs(dx * c + dz * s) / scale(p),
-        z = Math.abs(dz * c - dx * s) / scale(p)
-      if (h < -0.48 ? x < 1.75 || z < 0.9 || x > 4.2 || z > 3.6 : x > 3.32 || z > 3.3) continue
-      impact(w, b, p)
-      return false
-    }
     if (b.y <= Math.max(0, height(b.x, b.z)) || blocked(b)) {
       impact(w, b)
       return false
@@ -545,6 +635,6 @@ function advance(w, b, dt) {
 }
 export function step(w, inputs, dt) {
   w.time += dt
-  for (const p of w.actors) if (p.hp) updateWalker(w, p, p.bot ? ai(w, p) : inputs[p.id] || {}, dt)
+  for (const p of w.actors) if (p.hp) updateWalker(w, p, p.bot ? ai(w, p, dt) : inputs[p.id] || {}, dt)
   w.shots = w.shots.filter((b) => advance(w, b, dt))
 }

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { clearPath, crossHull, intercept, obstruction, sightTrack } from './aim.js'
+import { bufferRatio, diagnostics, governor } from './performance.js'
 import { film } from './film.js'
 import { landscape, V } from './environment.js'
 import { Rig, kit, weatherSurfaces } from './rig.js'
@@ -9,6 +11,8 @@ import {
   mounts,
   muzzle,
   firingSolution,
+  hitPart,
+  reloadTime,
   step,
   deck,
   materials,
@@ -35,7 +39,9 @@ import { MotionBuffer } from './motion.js'
 const canvas = document.getElementById('world')
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3700)
-if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
+if (
+  !canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+) {
   document.querySelector('#loading').textContent =
     'WebGL 2 unavailable. Update the graphics driver and restart the game.'
   throw Error('WebGL 2 unavailable')
@@ -63,7 +69,16 @@ const rigs = new Map(),
 const keys = new Set(),
   cursor = new T.Vector2()
 const ray = new T.Raycaster(),
-  hitBox = new T.Box3()
+  center = new T.Vector2()
+const monitor = diagnostics(renderer),
+  budget = governor()
+let factor = 1,
+  lastQuality = -1,
+  lastAdaptive,
+  orbitGoal = 0,
+  roll = 0,
+  kick = 0,
+  chaseYaw = 0
 let damaged = false,
   storageWarning = false
 let w = expedition(),
@@ -82,6 +97,7 @@ let paused = false,
   orbit = 0.12,
   range = 31,
   targetRange = 31,
+  cameraReach = 1,
   cameraFloor = null,
   sightZoom = 43,
   sightPitch = -0.075
@@ -146,9 +162,23 @@ function save() {
   }
   document.getElementById('storage-warning')?.toggleAttribute('hidden', !storageWarning)
 }
+function resizeBuffer() {
+  renderer.setDrawingBufferSize(
+    innerWidth,
+    innerHeight,
+    bufferRatio(innerWidth, innerHeight, devicePixelRatio, settings.quality, factor),
+  )
+  canvas.style.width = '100%'
+  canvas.style.height = '100%'
+}
 function apply() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, [0.7, 1, 1.6][settings.quality]))
-  renderer.setSize(innerWidth, innerHeight)
+  if (lastQuality !== settings.quality || lastAdaptive !== settings.adaptive) {
+    lastQuality = settings.quality
+    lastAdaptive = settings.adaptive
+    factor = 1
+    budget.reset()
+  }
+  resizeBuffer()
   renderer.shadowMap.enabled = settings.quality > 0
   camera.aspect = innerWidth / innerHeight
   camera.updateProjectionMatrix()
@@ -209,8 +239,10 @@ function preview(size) {
   w = expedition(size)
   p = w.actors[0]
   off = -0.6
-  orbit = 0.028
+  roll = chaseYaw = kick = 0
+  orbit = orbitGoal = 0.028
   cameraFloor = null
+  cameraReach = 1
   range = targetRange = 26 + size * 5
 }
 function choose(back = false) {
@@ -254,8 +286,10 @@ function enter() {
   clearInput()
   finishAt = 0
   cameraFloor = null
+  cameraReach = 1
   range = targetRange = 32 + 5 * p.size
-  orbit = w.duel ? 0.39 : 0.076
+  roll = chaseYaw = kick = 0
+  orbit = orbitGoal = w.duel ? 0.39 : 0.076
   off = w.duel ? -0.29 : -0.48
   view = me().seat === 'walk' ? 'person' : 'outside'
   sight = false
@@ -272,6 +306,7 @@ function clearInput() {
   if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
   pointer = null
   drag = fire = trigger = false
+  orbitGoal = orbit
 }
 function send(msg) {
   if (socket?.readyState === 1) socket.send(JSON.stringify(msg))
@@ -489,17 +524,26 @@ function toggle(which) {
   else ui.open(ui.panel === which ? '' : which)
 }
 function toggleSight() {
+  track(w, null, false)
   if (me().seat === 'walk') return ui.toast('Take the helm or a gun first')
   view = 'outside'
   sight = !sight
   const s = slotFor(p, me())
   off = !sight || s === 0 ? 0 : ((s === 1 ? 1 : -1) * Math.PI) / 2
   sightZoom = 43
+  sightPitch = -0.075
+  kick = chaseYaw = roll = 0
   cameraFloor = null
+  cameraReach = 1
   freeUntil = 0
   document.getElementById('hud').classList.toggle('sight', sight)
 }
 addEventListener('keydown', (e) => {
+  if (e.code === 'F3' && !e.repeat) {
+    e.preventDefault()
+    monitor.toggle()
+    return
+  }
   if (choosing) return
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
   if (!paused && e.code.startsWith('Arrow')) e.preventDefault()
@@ -591,7 +635,7 @@ canvas.onpointermove = (e) => {
     off = wrap(off + e.movementX * 0.005 * sensitivity)
     freeUntil = performance.now() + 1600
     if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004 * sensitivity, -0.93, 0.87)
-    else orbit = clamp(orbit + e.movementY * 0.004 * settings.sensitivity, -0.06, 0.91)
+    else orbitGoal = clamp(orbitGoal + e.movementY * 0.004 * settings.sensitivity, -0.06, 0.91)
   }
 }
 addEventListener('pointerup', (e) => {
@@ -641,7 +685,12 @@ function placeCamera(dt, now) {
   }
   if (!drag && !sight && now > freeUntil && (Math.abs(p.vel) > 0.1 || p.turn))
     off *= Math.exp(-dt * 2.6)
-  dir = wrap(p.yaw + off)
+  const easing = 1 - Math.exp(-dt * 14)
+  const follow = !sight && !choosing && !drag && !settings.steady && now > freeUntil
+  chaseYaw = follow ? chaseYaw + (-0.085 * p.turn - chaseYaw) * easing : 0
+  roll = follow ? roll + (-0.012 * p.turn - roll) * easing : 0
+  orbit = settings.steady ? orbitGoal : orbit + (orbitGoal - orbit) * easing
+  dir = wrap(p.yaw + off + chaseYaw)
   const y = deck(p)
   if (sight) {
     const m = muzzle(p, slotFor(p, me()))
@@ -655,19 +704,31 @@ function placeCamera(dt, now) {
     const x = p.x - Math.sin(dir) * range * Math.cos(orbit),
       z = p.z + Math.cos(dir) * range * Math.cos(orbit)
     let camY = Math.max(height(x, z) + 2, h + range * Math.sin(orbit))
-    for (let i = 3; i <= 20; i++) {
-      const f = i / 20,
-        tx = p.x + (x - p.x) * f,
+    // Preserve lens clearance on the edge of a market roof. Shorten the
+    // boom before pitching the camera steeply over a distant obstruction.
+    let fraction = 1
+    const samples = Math.max(16, Math.ceil(range / 1.45))
+    for (let i = 1; i <= samples; i++) {
+      const f = i / samples
+      if (f * range < 4) continue
+      const tx = p.x + (x - p.x) * f,
         tz = p.z + (z - p.z) * f
       const base = height(tx, tz),
-        building = blocked({ x: tx, z: tz, y: base })
+        building = blocked({ x: tx, z: tz, y: base }, 0.55)
       const minY = building ? building.top + 1 : base + 1.2
+      if (building && minY > h + f * (camY - h) + 1 && range * f > 17) {
+        fraction = Math.max(16 / range, f - 1.6 / range)
+        break
+      }
       camY = Math.max(camY, h + (minY - h) / f)
     }
+    cameraReach = Math.min(fraction, cameraReach + (fraction - cameraReach) * (1 - Math.exp(-dt * 6)))
+    camY = h + (camY - h) * cameraReach
     // Clear a roof immediately, then settle back without snapping down its far side.
     cameraFloor = Math.max(camY, camY + ((cameraFloor ?? camY) - camY) * Math.exp(-8 * dt))
-    camera.position.set(x, cameraFloor, z)
+    camera.position.set(p.x + (x - p.x) * cameraReach, cameraFloor, p.z + (z - p.z) * cameraReach)
     camera.lookAt(p.x, h, p.z)
+    if (roll) camera.rotateZ(roll)
     if (choosing) {
       camera.setViewOffset(
         innerWidth,
@@ -680,16 +741,25 @@ function placeCamera(dt, now) {
     }
   }
   camera.updateProjectionMatrix()
-  impact = settings.steady ? 0 : impact * Math.exp(-dt * 13)
-  // Apply recoil to the presentation only, after computing the stable aim ray.
-  if (dt === 0 && impact > 0.005) {
-    camera.position.y += impact * (Math.random() - 0.5)
+  // Damped recoil acts on the rendered pose only. The next firing ray is
+  // rebuilt from clean controls, regardless of kick or incoming damage.
+  impact = settings.steady ? 0 : impact * Math.exp(-dt * 14)
+  kick = settings.steady ? 0 : kick * Math.exp(-dt * 17)
+  if (dt === 0 && (impact > 0.001 || kick > 0.001)) {
+    camera.rotateX((kick * 0.034 + impact * 0.018) * (sight ? sightZoom / 55 : 1))
+    camera.rotateZ(impact * 0.03)
+    camera.translateZ(kick * (sight ? 0.11 : 0.65))
   }
   camera.updateMatrixWorld()
 }
 const fireControl = document.createElement('div')
 fireControl.id = 'fire-control'
 document.getElementById('hud').append(fireControl)
+const lead = document.createElement('div')
+lead.id = 'lead'
+lead.hidden = true
+document.getElementById('hud').append(lead)
+const track = sightTrack()
 let hitUntil = 0
 function input() {
   fireControl.hidden = true
@@ -707,48 +777,74 @@ function input() {
   }
   if (view !== 'outside') return { ...obj, fire: false, look }
   if (!sight && !obj.fire) return obj
-  ray.setFromCamera(sight ? new T.Vector2() : cursor, camera)
-  let target = V(),
-    limit = 510
+  ray.setFromCamera(sight ? center : cursor, camera)
+  const { origin: eye, direction } = ray.ray
+  let limit = 510,
+    victim = null
   for (const a of w.actors) {
-    if (a === p || !a.hp) continue
-    hitBox.min.set(a.x - 3.4 * scale(a), height(a.x, a.z), a.z - 3.4 * scale(a))
-    hitBox.max.set(a.x + 3.4 * scale(a), deck(a) + 5.9, a.z + 3.4 * scale(a))
-    const hit = ray.ray.intersectBox(hitBox, V())
-    if (hit && hit.distanceTo(camera.position) < limit) {
-      limit = hit.distanceTo(camera.position)
-      target = ray.ray.at(limit + 1, V())
+    if (a === p || !a.hp || distance(a, eye) > limit + 12) continue
+    const d = crossHull(eye, direction, a, deck(a), scale(a), limit)
+    if (d < limit) {
+      limit = d
+      victim = a
     }
   }
-  // Sample terrain along the view ray instead of traversing every ground triangle.
-  const projected = V()
-  if (limit === 510) ray.ray.at(limit, target)
-  for (let d = 1; d < limit; d += 0.8) {
-    ray.ray.at(d, projected)
-    if (projected.y <= Math.max(0, height(projected.x, projected.z)) || blocked(projected)) {
-      target.copy(projected)
-      break
-    }
+  const cover = obstruction(eye, direction, limit)
+  if (cover < limit) {
+    limit = cover
+    victim = null
   }
+  const target = ray.ray.at(limit, V())
   const s = slotFor(p, me())
   const { origin, blockedArc } = firingSolution(p, s, target)
   const occupied = me().seat === 'helm' && w.crew?.some((u) => u.seat === 'gun' + s)
   const d = target.distanceTo(origin),
     travel = d / guns[p.weapons[s]].speed
+  const coverAtGun = victim && !clearPath(origin, target)
+  let rangeText = Math.round(d) + ' m  ·  ' + travel.toFixed(2) + ' s'
+  if (victim && !coverAtGun && !blockedArc)
+    rangeText = parts[hitPart(victim, target)] + '  ·  ' + rangeText
+  // Aim the guide at the middle of the moving lodge. Using the point under
+  // the cursor would push the mark further away as the player aims ahead.
+  const tracked = track(w, victim, sight && !occupied && !blockedArc && !coverAtGun)
+  if (tracked && Math.abs(tracked.vel) > 0.35) {
+    const center = { x: tracked.x, y: deck(tracked) + 1.6, z: tracked.z }
+    const guide = intercept(origin, center, tracked, guns[p.weapons[s]].speed)
+    if (
+      guide &&
+      !firingSolution(p, s, guide).blockedArc &&
+      clearPath(origin, center) &&
+      clearPath(origin, guide)
+    ) {
+      const v = V(guide.x, guide.y, guide.z).project(camera)
+      if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.85 && v.z >= 0 && v.z < 1) {
+        lead.hidden = false
+        lead.style.left = (v.x + 1) * 50 + '%'
+        lead.style.top = (1 - v.y) * 50 + '%'
+      }
+    }
+  }
   const status = occupied
     ? 'Gunner aboard'
     : blockedArc
       ? 'Outside arc'
-      : p.reload[s]
-        ? 'Reload ' + p.reload[s].toFixed(1) + ' s'
-        : !p.ammo[s]
-          ? 'Empty'
-          : travel > 3.6
-            ? 'Beyond range'
-            : Math.round(d) + ' m  ·  ' + travel.toFixed(2) + ' s'
-  if (sight || blockedArc || occupied || !p.ammo[s]) {
+      : coverAtGun
+        ? 'Cover at muzzle'
+        : p.reload[s]
+          ? 'Reload ' + p.reload[s].toFixed(1) + ' s'
+          : !p.ammo[s]
+            ? 'Empty'
+            : travel > 3.6
+              ? 'Beyond range'
+              : rangeText
+  if (sight || blockedArc || occupied || coverAtGun || !p.ammo[s]) {
+    const remaining = p.reload[s] / reloadTime(p, guns[p.weapons[s]])
+    document
+      .getElementById('reload-ring')
+      .setAttribute('stroke-dasharray', (remaining ? 1 - remaining : 0) + ' 1')
     fireControl.hidden = false
-    fireControl.className = blockedArc || occupied || !p.ammo[s] ? 'blocked' : ''
+    fireControl.className =
+      blockedArc || occupied || coverAtGun || !p.ammo[s] ? 'blocked' : victim ? 'targeted' : ''
     fireControl.textContent = mounts[s] + '   /   ' + status
   }
   return { ...obj, x: target.x, y: target.y, z: target.z }
@@ -756,7 +852,7 @@ function input() {
 function handleEvents() {
   for (const ev of w.events) {
     if (ev.type === 'fire') {
-      if (ev.owner === p.id && ev.slot === slotFor(p, me())) impact = ev.kind === 1 ? 0.08 : 0.35
+      if (ev.owner === p.id && ev.slot === slotFor(p, me())) kick = [1, 0.19, 0.65, 1.22][ev.kind]
       fx.blast(ev, p)
     }
     if (ev.type === 'burst') {
@@ -827,8 +923,9 @@ function pin(a, y, icon) {
   if (pt.z > 1 || pt.z < 0 || Math.abs(pt.x) > 0.94 || Math.abs(pt.y) > 0.74) return ''
   const x = (pt.x + 1) * 50,
     h = (1 - pt.y) * 50
-  if (!w.duel && !sight && Math.abs(x - 50) < 12 && h > 24 && h < 82) return ''
-  return `<div class="${icon}" style="left:${x}%;top:${h}%;--v:${a.hp ? (100 * a.hp) / (a.bot ? 470 : hull(a)) : 0}%">${Math.floor(distance(a, p))} m<i></i></div>`
+  if (!a.warning && !w.duel && !sight && Math.abs(x - 50) < 12 && h > 24 && h < 82) return ''
+  const warning = a.bot && a.warning > 0
+  return `<div class="${icon}${warning ? ' warned' : ''}" style="left:${x}%;top:${h}%;--v:${a.hp ? (100 * a.hp) / (a.bot ? 470 : hull(a)) : 0}%">${Math.floor(distance(a, p))} m<i></i></div>`
 }
 const chest = crate()
 function stepEffect(foot, actor) {
@@ -855,6 +952,7 @@ function drawEntities(dt, time) {
   let markers = ''
   for (const [id, rig] of rigs)
     if (
+      (choosing && id !== p.id) ||
       !w.actors.some((a) => a.id === id && a.hp && distance(p, a) < 230) ||
       rig.enemy === (p.id === id) ||
       rig.size !== w.actors.find((a) => a.id === id)?.size
@@ -864,12 +962,26 @@ function drawEntities(dt, time) {
     }
   for (const a of w.actors) {
     if (!a.hp || distance(p, a) >= 230) continue
-    if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p, a.size))
+    if (choosing && a !== p) continue
+    const previous = rigs.get(a.id)
+    const threshold = [85, 138, 210][settings.quality] * (sight ? 55 / sightZoom : 1)
+    const far = a !== p && distance(a, p) > threshold + (previous?.distant ? -8 : 0)
+    if (!previous || far !== previous.distant) {
+      previous?.root.removeFromParent()
+      const next = new Rig(scene, a !== p, a.size, far)
+      if (previous) {
+        next.phase = previous.phase
+        previous.legs.forEach((leg, i) => {
+          for (const key of ['anchor', 'start', 'goal']) next.legs[i][key] = leg[key]
+        })
+      }
+      rigs.set(a.id, next)
+    }
     const rig = rigs.get(a.id)
     rig.update(a, w.time, dt, (foot) => stepEffect(foot, a))
     if ((a === p && (sight || inspecting() || view !== 'outside')) || (choosing && a !== p))
       rig.root.visible = false
-    if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
+    if (a !== p && !choosing) markers += pin(a, deck(a) + 8, 'hostile')
     if (w.time > (rig.puffAt || 0) && rig.root.visible) {
       rig.puffAt = w.time + 0.24
       fx.smoke(rig.body.localToWorld(V(-1.39, 7.3, 0.57)), a.hp < 200, climate.wind)
@@ -894,6 +1006,18 @@ function drawEntities(dt, time) {
 }
 
 function loop(now) {
+  const ms = now - last
+  if (!paused && !document.hidden && started) {
+    monitor.update(now, ms)
+    if (settings.adaptive && !choosing) {
+      const ratio = budget.sample(ms, settings.quality)
+      if (ratio !== factor) {
+        factor = ratio
+        resizeBuffer()
+      }
+    }
+  }
+  renderer.info.reset()
   const dt = clamp((now - last) / 1000, 0, 0.12)
   last = now
   if (choosing) {
@@ -915,7 +1039,7 @@ function loop(now) {
   }
   if (w.multiplayer) motion.draw(w, now)
   placeCamera(dt, now)
-  fireControl.hidden = true
+  fireControl.hidden = lead.hidden = true
   document.getElementById('reticle').classList.toggle('confirmed', now < hitUntil)
   const cmd = paused ? { go: 0, turn: 0 } : input()
   if (w.multiplayer) {

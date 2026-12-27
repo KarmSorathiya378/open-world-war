@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+Version 0.11 adds slope response, working pistons, jointed pilot movement and a rangefinder. The shared simulation uses the same hull and leg volumes as the sight. Rivals probe routes and warn crews before a volley. See [the field test record](docs/PRODUCTION.md#field-update--v011) for measurements and remaining checks. The game still accepts v2 checkpoints.
+
 Version 0.10 puts the game in a standalone Electron window. See [desktop builds and save migration](README.md#desktop-build-and-multiplayer). The dedicated service runs with `npm run server`. Keep the app and server on the same revision. Development and browser tests opt in to serving the client.
 
 Version 0.9 adds [courier jobs, paint and helm changes](README.md), transaction acknowledgments, checkpoint validation and a [production plan](docs/PRODUCTION.md). Build the offline prompt library with `npm run portable`. Each prompt in [PROMPTS.md](docs/PROMPTS.md) is a proposed work order. The plan records evidence for this version.
@@ -57,6 +59,8 @@ The current client opts into order receipts with `orders: true` on join. The ser
 | `src/wildlife.js` | Animated gulls above seven lakes in a shared vertex buffer |
 | `src/villages.js` and `src/pennant.js` | Mill and cottage templates, sail motion and the shared deforming flag mesh |
 | `src/rig.js` | Geometry baking, modular panels, turrets, ornaments, alternating foot placement and telescoping knee joints |
+| `src/aim.js` | Oriented hull and leg tests, terrain and building clearance, constant-velocity lead guide |
+| `src/performance.js` | Internal pixel budgets, adaptive resolution and the F3 readout |
 | `src/game.js` | Shared movement, 3.4-second deployment, bots, salvage, purchases, armor, wear, hits, reloads and damage |
 | `src/cabin.js` | Interior, wheel, instruments, pilot models and local cameras |
 | `src/crew.js` | Cabin movement, station ownership, permission checks and gun inputs |
@@ -73,7 +77,7 @@ The current client opts into order receipts with `orders: true` on join. The ser
 | `server.js` and `vite.config.js` | Production and development servers |
 | `portable.js` | Embeds scripts, fonts, styles, textures and notices in the portable solo HTML |
 
-World units are metres. Positive Y is up and a heading of zero travels toward negative Z. The playable boundary has a radius of 1,320 m. The 22 by 22 terrain tiles retain the previous vertex spacing of 3.47 m. Every run uses the same layout. The initial world contains 252 salvage caches on land. They respawn after 95 seconds of simulation time. All eight rivals use simplified pursuit and timed fire. Tuning constants are in `src/game.js`.
+World units are metres. Positive Y is up and a heading of zero travels toward negative Z. The playable boundary has a radius of 1,320 m. The 22 by 22 terrain tiles retain the previous vertex spacing of 3.47 m. Every run uses the same layout. The initial world contains 252 salvage caches on land. They respawn after 95 seconds of simulation time. Rivals probe short routes at 5 Hz and recheck muzzle clearance when ready to fire. Probe state is local to the simulation. Clients receive a warning value for the HUD. Tuning constants are in `src/game.js`.
 
 Outpost coordinates, orientation, trade range and collision volumes are in `src/land.js`. Each site adds local roof details to the shared arcade. All use the same catalogue. Trading starts at 240 crowns, with +40 from a crate and +100 for a kill. Multiplayer purchases run through the authoritative simulation. Crews share purchases and only the leader may spend. The server returns a receipt with the item ID or a declined sale. Clients update the balance and gear from the next snapshot. The portable client runs these checks locally. Upgrades persist for the lifetime of the current house.
 
@@ -97,6 +101,7 @@ The renderer tilts each planted foot to the local slope. Damage changes panels a
 
 ## What has been checked
 
+- In v0.11, 65 Node tests passed. Run `npm run build` followed by `npm run profile` to count actual WebGL draws and triangles. Use `CHROMIUM_PATH` to select Chromium, `PROFILE_QUALITY=0`, `1` or `2` to choose detail, and `CAPTURES` for a directory of test frames. The script controls frame timing. Use F3 during normal play to measure frame pacing.
 - In v0.9, 50 Node tests passed. New tests cover steering and braking, module swaps and ammo conservation, all eight courier rewards, denied orders, malformed saves and HTTP service health. An Ironcrest drove to each village using simulated helm inputs with rivals and salvage disabled.
 - The offline check loads the two built documents from disk through Playwright with networking disabled. It checks playbook search and copy, driving across the Snowbell delivery boundary, painting the house, checkpoint reload, a write failure and 1280 × 720 panel fit. The two-browser crew check includes captain-only refits and synchronized cargo and paint.
 

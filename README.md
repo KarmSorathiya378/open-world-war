@@ -2,7 +2,17 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
-## Version 0.10 · Desktop expedition
+## Version 0.11 · Gunners and crew
+
+- **Drive over a ridge.** Watch the suspension lean into the grade and the pistons extend as each foot reaches for the ground. The chase camera follows turns and moves closer near rooftops. Set **Esc → Camera shake → Off** for a steady view.
+- **Walk the cabin.** Press **F** and steer with **WASD**. The shoulder camera follows the pilot’s stride. Crew members brace at the controls and follow the wheel with their hands. Use **E** near a free station.
+- **Line up a shot.** Press **C** and right-drag onto a moving lodge. A mint diamond estimates where its center will be when the round arrives. Aim ahead toward the diamond. It assumes a constant speed and direction, so watch for turns. The reticle reports the facing under the crosshair and shows reload progress.
+- **Watch for AIMING.** Rivals try to flank cover. Break their line of fire with buildings or hills. A round can pass between a walker’s legs.
+- **Tune a laptop.** Start with **Low** and leave **Auto res** on. It lowers the resolution of the 3D view under sustained load and raises it again when frame times recover. Text stays at display resolution. Try **Balanced** if your machine has headroom. **F3** shows recent FPS, the 95th percentile frame time, 3D resolution and rendering counts.
+
+![A pilot approaching the wheel on foot](docs/crew-motion.jpg)
+
+## Desktop quick start
 
 ![Kestrel in Stonepine Valley at winter sunset](docs/desktop-winter.jpg)
 
@@ -10,7 +20,7 @@ Extract the **entire** x64 ZIP to a writable folder. On Windows, open **OpenWorl
 
 - Press **F** to walk inside. Hold **Shift** to sprint. The camera shortens its distance near cabin walls and eases back as the pilot moves away.
 - Press **I** for the lodge chest. Take a ration or a full magazine into either pack slot. Reload, share a meal or return it for another pilot. The shared store gets your supplies back when you disconnect. Personal packs are available in solo and shared houses.
-- At the wheel, choose a mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if the shot is blocked. A blocked shot costs no ammunition.
+- At the wheel, choose a mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if you see **Outside arc**. A gun outside its arc cannot fire. **Cover at muzzle** warns that a shot can strike an obstacle and still use a round.
 - For the winter scene, start **Solo** and choose **Esc → Sunset + Snow**. Try **High** for the live sky reflections, frost on the lake, warm lantern beams and film effects. Look behind the lodge for the stamped tread of each moving foot. The normal expedition still starts at 15:00. Return to **Cycle + Auto** for the moving sky.
 
 ![The lodge chest and two-slot pack](docs/lodge-chest.jpg)
@@ -31,7 +41,7 @@ Open **B → Paint** to rotate the house and preview all eight roof and trim cho
 
 For a steady approach, ease off the throttle and use **X** to stop and center the steering. Turning now builds gradually, so a short press makes a fine correction. Use **Esc** to adjust look sensitivity and camera shake. When refitting guns, the ammunition, reload and firing cooldown travel with the module. A gun moved into storage returns its loaded rounds to reserve.
 
-Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.10 is a desktop test build.
+Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.11 is a desktop test build.
 
 ## The painted valley
 
@@ -185,15 +195,20 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | B | Workshop |
 | M | Valley map and village waypoints |
 | H | Hide or show the HUD |
+| F3 | Show frame times and rendering statistics |
 | Esc | Settings, controls or back |
 
 ![Armor fitting and material costs](docs/workshop.jpg)
 
 ## Combat and construction
 
-![Crown gun pointing at terrain in front of a rival](docs/desktop-sight.jpg)
+![Crown gun pointing at terrain in front of a rival](docs/rangefinder.jpg)
 
 The reticle reads **56 m** to the hill while the marker reads **105 m** to the rival. Raise your aim to clear the ridge. The crown gun can turn all the way around. Each side gun swings about 98 degrees either way from its side of the lodge.
+
+![A crossing Ironcrest with the mint lead diamond ahead of the right wall](docs/crossing.jpg)
+
+The rival marker reads **42 m** between lodge centers. The rangefinder reads **34 m** from the crown gun to the right wall, with **0.29 seconds** of estimated flight. The mint diamond to the right shows the predicted center of the moving lodge. Your gun fires along your aim.
 
 The four wall directions and the leg assembly each have an armor material and wear value. Pine, hardwood, steel and titanium absorb 0%, 23%, 55% and 72% of base damage before weapon penetration. A worn-out section loses much of its protection. Destroyed leg armor cuts walking speed until repaired. Windows break, timber splinters and steel plates bend as wear builds up. Replacing a panel restores that section. Repairs restore up to 320 hull points and reduce wear across the house.
 

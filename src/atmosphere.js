@@ -162,12 +162,14 @@ export function atmosphere(scene, maps) {
   sun.shadow.bias = -0.00023
   sun.shadow.radius = 2
   scene.add(hemi, sun, sun.target)
-  scene.add(mountains(maps.stone, uniforms))
+  const rim = mountains(maps.stone, uniforms)
+  scene.add(rim)
   return {
     uniforms,
     sun,
     sky,
-    update(center, time, climate) {
+    update(center, time, climate, quality = 2) {
+      rim.userData.detail(quality)
       const { phase, day, dusk, mist, cloud, wind } = climate
       for (const key of ['day', 'dusk', 'cloud', 'rain', 'wet', 'frost'])
         uniforms[key].value = climate[key]
@@ -293,5 +295,23 @@ function mountains(map, uniforms) {
       `,
         )
   }
-  return new T.Mesh(geo, stone)
+  // Only change the index buffer. All levels use identical ridge positions,
+  // normals and snow values at their shared vertices.
+  const rim = new T.Mesh(geo, stone),
+    levels = [null, null, geo.index]
+  rim.userData.detail = (quality) => {
+    if (!levels[quality]) {
+      const ids = [],
+        step = quality === 0 ? 4 : 2
+      for (let j = 0; j < k; j += step)
+        for (let i = 0; i < n; i += 2) {
+          const a = i + j * (n + 1),
+            b = a + step * (n + 1)
+          ids.push(a, b, a + 2, b, b + 2, a + 2)
+        }
+      levels[quality] = new T.Uint32BufferAttribute(ids, 1)
+    }
+    if (geo.index !== levels[quality]) geo.setIndex(levels[quality])
+  }
+  return rim
 }

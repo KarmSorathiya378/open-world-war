@@ -66,6 +66,7 @@ async function session(t) {
       const data = JSON.parse(raw)
       // A receipt can share one socket read with the next state snapshot.
       if ('receipt' in data) c.emit('purchase', data.receipt)
+      if (data.notice) return c.emit('notice', data.notice)
       if (data.id) c.id = data.id
       else c.data = data
     })
@@ -134,7 +135,17 @@ test(
     assert.equal(a.data.lobby.launched, false)
     a.post({ launch: true })
     await b.until((w) => w.lobby.launched)
+    a.post({ action: ['slot', 1] })
+    await b.until((w) => w.actors[0].slot === 1)
     b.post({ action: ['seat', 'gun1'] })
+    await a.until((w) => w.crew[1].seat === 'gun1')
+    // A driver cannot fire an occupied mount, and the gunner cannot shoot through the cabin.
+    a.post({ input: { go: 0, turn: 0, fire: true, x: 85, y: 12, z: 0 } })
+    b.post({ input: { go: 0, turn: 0, fire: true, x: -90, y: 12, z: 0 } })
+    await a.until((w) => Math.abs(w.actors[0].bearings[1]?.[0] ?? 0) > 0.1)
+    assert.equal(a.data.actors[0].ammo[1], 60)
+    a.post({ input: { go: 0, turn: 0 } })
+    a.post({ action: ['slot', 0] })
     b.post({ action: ['meal'] })
     b.post({ input: { go: 0, turn: 0, fire: true, x: 100, y: 10, z: 0 } })
     a.post({ input: { go: 1, turn: 0, fire: true, x: 0, y: 10, z: -100 } })
@@ -235,9 +246,10 @@ test(
     assert.match((await join({ operation: 'join', code: b.data.lobby.code })).data.error, /locked/)
     a.post({ challenge: 'cancel' })
     await b.until((w) => !w.lobby.duelCode)
+    // A one-shot notice and the next tick can arrive in the same socket read.
+    const notice = once(c, 'notice')
     c.post({ challenge: old })
-    const notice = await c.until((w) => !!w.notice)
-    assert.match(notice.notice, /No crew/)
+    assert.match((await notice)[0], /No crew/)
     a.post({ challenge: 'host' })
     await a.until((w) => w.lobby.duelCode)
     c.post({ challenge: a.data.lobby.duelCode })

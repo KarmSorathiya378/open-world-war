@@ -241,6 +241,7 @@ function ground(scene, light, atlas) {
     shade *= 1.-(.2+.17*cloud)*smoothstep(.39,.71,clouds);
     diffuseColor.rgb *= shade*mix(vec3(.18,.25,.37),vec3(1.),vShade);
     // Local contact occlusion follows the suspension, even beyond the shadow map.
+    float contactShade=0.;
     vec2 center = st-hull.xy;
     if (hull.z>0. && dot(center,center)<225.) {
       float under = exp(-dot(center,center)*.083/hull.z);
@@ -250,7 +251,13 @@ function ground(scene, light, atlas) {
         float r2=dot(delta,delta);
         occlusion += feet[i].z*(.38*exp(-r2*.59)+.38*exp(-r2*1.65));
       }
-      diffuseColor.rgb *= mix(vec3(1.),vec3(.14,.25,.44),min(1.,occlusion));
+      // Project the low-cost cabin shadow away from the sun on unshadowed hardware.
+      #ifndef USE_SHADOWMAP
+        vec2 penumbra=center+sunlight.xz*min(10.,4./max(.3,sunlight.y));
+        occlusion+=.50*day*(1.-cloud)*exp(-dot(penumbra,penumbra)*.046/hull.z);
+      #endif
+      contactShade=min(1.,occlusion);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.17,.29,.50),contactShade);
     }
     `,
         )
@@ -277,6 +284,7 @@ function ground(scene, light, atlas) {
         .replace(
           '#include <opaque_fragment>',
           `
+      outgoingLight *= mix(vec3(1.),vec3(.52,.65,.84),contactShade);
       float wrap=smoothstep(-.4,.36,dot(slope,sunlight));
       float back=smoothstep(-.35,.85,dot(normalize(world-cameraPosition),sunlight));
       outgoingLight+=vec3(1.,.23,.14)*driftTop*(.07+.5*dusk)*day*(.35+wrap)*(.18+back);
@@ -343,14 +351,27 @@ function ground(scene, light, atlas) {
   }
   let lastX = Infinity,
     lastZ = Infinity
-  g.userData.focus = (x, z) => {
-    if (Math.hypot(x - lastX, z - lastZ) < 28) return
+  let lastReach = 0,
+    lastHeading
+  const view = new T.Vector3()
+  g.userData.focus = (x, z, camera, fog) => {
+    camera.getWorldDirection(view)
+    const heading = Math.round((Math.atan2(view.x, view.z) * 8) / Math.PI)
+    // Include the full corner of a tile, the boom and the distance between
+    // updates. The remaining terrain is over 99% fogged or behind the lens.
+    const reach = Math.ceil(2.25 / fog / 100) * 100 + 210
+    if (Math.hypot(x - lastX, z - lastZ) < 28 && lastReach === reach && lastHeading === heading) return
+    lastReach = reach
+    lastHeading = heading
     lastX = x
     lastZ = z
     let n = 0
     for (let j = 0; j < count; j++)
       for (let i = 0; i < count; i++) {
-        const r = Math.hypot((i + 0.5 - count / 2) * tile - x, (j + 0.5 - count / 2) * tile - z)
+        const dx = (i + 0.5 - count / 2) * tile - x,
+          dz = (j + 0.5 - count / 2) * tile - z
+        const r = Math.hypot(dx, dz)
+        if (r > reach || dx * view.x + dz * view.z < -235 - 0.39 * r) continue
         const ids = tiles[r < 192 ? 0 : r < 336 ? 1 : r < 583 ? 2 : 3],
           base = (i + j * row) * 40
         for (const id of ids) index.array[n++] = base + id
@@ -850,7 +871,7 @@ export function landscape(scene) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
         g.position.y = 82 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
       }
-      light.update(treeFocus.set(p.x, height(p.x, p.z) + 4, p.z), t, climate)
+      light.update(treeFocus.set(p.x, height(p.x, p.z) + 4, p.z), t, climate, settings.quality)
       for (const batch of groves) {
         const { center, radius } = batch.boundingSphere
         const distance = Math.hypot(center.x - p.x, center.z - p.z) - radius
@@ -859,7 +880,7 @@ export function landscape(scene) {
         if (lod && batch.visible)
           batch.geometry = distance < [0, 100, 170][settings.quality] ? lod.near : lod.far
       }
-      groundMesh.userData.focus(p.x, p.z)
+      groundMesh.userData.focus(p.x, p.z, camera, scene.fog.density)
       birds(t, climate, settings.quality)
       showers(camera, p, inside, t, settings.quality, climate)
       prints.update(p, t, climate, settings.quality)

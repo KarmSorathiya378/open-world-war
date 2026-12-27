@@ -44,6 +44,7 @@ export function effects(scene, settings) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) ambience(null)
   })
+  const noiseBuffers = new Map()
   function sound(type, vol = 1) {
     if (!settings.sound || !audio) return
     const [hz, life, v] = {
@@ -67,13 +68,16 @@ export function effects(scene, settings) {
     src.stop(t + life)
     if (type === 'craft') return
     const size = Math.floor(audio.sampleRate * life)
-    const buf = audio.createBuffer(1, size, audio.sampleRate),
-      data = buf.getChannelData(0)
-    for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1
+    if (!noiseBuffers.has(size)) {
+      const buf = audio.createBuffer(1, size, audio.sampleRate)
+      const data = buf.getChannelData(0)
+      for (let i = 0; i < size; i++) data[i] = Math.random() * 2 - 1
+      noiseBuffers.set(size, buf)
+    }
     const noise = audio.createBufferSource(),
       filter = audio.createBiquadFilter()
     filter.frequency.value = hz * 9
-    noise.buffer = buf
+    noise.buffer = noiseBuffers.get(size)
     noise.connect(filter).connect(amp)
     noise.start(t)
   }
@@ -108,20 +112,47 @@ export function effects(scene, settings) {
   }
   paint.fill()
   const plumes = new T.CanvasTexture(smokeCanvas)
+  // Two billboard batches for the entire encounter, including rocket wakes.
+  // Store radius and opacity in the unused basis of each instance matrix.
+  const limit = 170
+  function cloud(texture, glow) {
+    const material = new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: glow ? T.AdditiveBlending : T.NormalBlending,
+      uniforms: { sprite: { value: texture } },
+      vertexShader: `
+        varying vec2 st; varying vec4 tint;
+        void main(){
+          st=uv;
+          vec4 eye=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+          eye.xy+=position.xy*instanceMatrix[0].x;
+          tint=vec4(instanceColor,instanceMatrix[1].y);
+          gl_Position=projectionMatrix*eye;
+        }`,
+      fragmentShader: `
+        uniform sampler2D sprite; varying vec2 st; varying vec4 tint;
+        void main(){
+          gl_FragColor=texture2D(sprite,st)*tint;
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    })
+    const mesh = new T.InstancedMesh(new T.PlaneGeometry(), material, limit)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.setColorAt(0, new T.Color())
+    mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    mesh.count = 0
+    mesh.frustumCulled = false
+    scene.add(mesh)
+    return mesh
+  }
+  const clouds = [cloud(plumes, false), cloud(map, true)],
+    pose = new T.Matrix4(),
+    tint = new T.Color()
   function puff(pos, velocity, color, life, size, alpha, glow = false) {
-    if (particles.length > 170) return
-    const m = new T.Sprite(
-      new T.SpriteMaterial({
-        map: glow ? map : plumes,
-        color,
-        transparent: true,
-        depthWrite: false,
-        blending: glow ? T.AdditiveBlending : T.NormalBlending,
-      }),
-    )
-    m.position.copy(pos)
-    scene.add(m)
-    particles.push({ m, velocity, life, size, alpha, t: 0, glow })
+    if (particles.length >= limit) return
+    particles.push({ pos: V(pos.x, pos.y, pos.z), velocity, color, life, size, alpha, t: 0, glow })
   }
   function smoke(pos, dark, breeze) {
     puff(
@@ -237,19 +268,24 @@ export function effects(scene, settings) {
     mat = new T.MeshBasicMaterial({ color: 0xffde60 })
   function update(dt, w) {
     updateFragments(dt)
+    for (const mesh of clouds) mesh.count = 0
     for (let i = particles.length - 1; i >= 0; i--) {
       const f = particles[i]
       f.t += dt
       if (f.t >= f.life) {
-        scene.remove(f.m)
-        f.m.material.dispose()
         particles.splice(i, 1)
         continue
       }
-      const u = f.t / f.life
-      f.m.position.addScaledVector(f.velocity, dt)
-      f.m.scale.setScalar(f.size * (f.glow ? 1 - u : 0.24 + u))
-      f.m.material.opacity = f.alpha * (1 - u)
+      const u = f.t / f.life,
+        mesh = clouds[Number(f.glow)]
+      f.pos.addScaledVector(f.velocity, dt)
+      pose.makeScale(f.size * (f.glow ? 1 - u : 0.24 + u), f.alpha * (1 - u), 1).setPosition(f.pos)
+      mesh.setMatrixAt(mesh.count, pose)
+      mesh.setColorAt(mesh.count++, tint.set(f.color))
+    }
+    for (const mesh of clouds) {
+      mesh.visible = mesh.count > 0
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
     }
     for (let i = 0; i < Math.max(rounds.length, w.shots.length); i++) {
       const b = w.shots[i]

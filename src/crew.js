@@ -80,8 +80,10 @@ export function doJob(w, u, a) {
     if (id === 'walk') {
       if (u.seat === 'helm') {
         u.x = 0.38
-        u.z = -0.45
+        u.z = -0.61
       }
+      u.x = clamp(u.x, -1.45, 1.45)
+      u.z = clamp(u.z, -1.45, 1.45)
       u.dx = u.dz = 0
       u.seat = 'walk'
       return true
@@ -93,9 +95,10 @@ export function doJob(w, u, a) {
       w.crew.some((m) => m !== u && m.seat === id)
     )
       return false
-    u.x = target.x * 0.6
-    u.z = id === 'helm' ? -1.55 + 0.86 / classes[p.size].scale : target.z * 0.6
-    u.look = id === 'gun1' ? 1.57 : id === 'gun2' ? -1.57 : 0
+    const size = classes[p.size].scale
+    u.x = Math.sign(target.x) * (2.18 - 0.91 / size)
+    u.z = id === 'helm' ? -1.55 + 0.86 / size : id === 'gun0' ? 2.31 - 0.9 / size : target.z
+    u.look = id === 'gun1' ? Math.PI / 2 : id === 'gun2' ? -Math.PI / 2 : id === 'gun0' ? Math.PI : 0
     u.walking = false
     u.dx = u.dz = 0
     u.seat = id
@@ -137,8 +140,13 @@ export function crewInput(w, inputs, dt) {
       if (Math.abs(u.x) < 1.55 / size) u.z = Math.max(u.z, -1.55 + 0.54 / size)
       if (Math.abs(u.z - 0.62) < 0.24 / size) u.x = clamp(u.x, -2.18 + 1.14 / size, 2.18 - 1.14 / size)
       if (dt > 0) {
-        u.dx = (u.x - x) / dt
-        u.dz = (u.z - z) / dt
+        // A wall may push us sideways. Do not convert that correction into
+        // momentum or amplify a collision during a very short frame.
+        const constrained = (velocity, displacement) =>
+          Math.sign(velocity) *
+          Math.min(Math.abs(velocity), Math.max(0, (Math.sign(velocity) * displacement) / dt))
+        u.dx = constrained(u.dx, u.x - x)
+        u.dz = constrained(u.dz, u.z - z)
       }
       u.walking = Math.hypot(u.dx, u.dz) * size > 0.05
     } else if (u.seat.startsWith('gun')) weapons[slotFor(p, u)] = input

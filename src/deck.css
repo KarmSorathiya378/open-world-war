@@ -651,3 +651,73 @@
   box-shadow: 0 0 0 5px #ffbe4877;
   transform: translate(-50%, -50%) scale(1.16);
 }
+
+#perf {
+  position: fixed;
+  top: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 6px 12px;
+  white-space: pre;
+  pointer-events: none;
+  font: 12px/1.45 monospace;
+  color: #94ffde;
+  background: #07162df2;
+  border-radius: 5px;
+}
+#lead {
+  position: absolute;
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #8effde;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 4px #00223c;
+}
+#fire-control.targeted {
+  color: #98ffdd;
+}
+#markers .warned::before {
+  content: 'AIMING';
+  display: block;
+  color: #ffdb7c;
+  background: #6a1623e8;
+  border: 1px solid #ffb676;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+#markers .warned i {
+  background: #ffd474;
+  box-shadow: 0 0 8px #ff7338;
+}
+
+#reticle svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff6da;
+  filter: drop-shadow(0 1px 2px #04132a);
+  pointer-events: none;
+}
+.sight:has(#fire-control.targeted) #reticle,
+.sight:has(#fire-control.targeted) #reticle svg {
+  color: #88ffcf;
+  border-color: #88ffcf;
+}
+.sight:has(#fire-control.blocked) #reticle,
+.sight:has(#fire-control.blocked) #reticle svg {
+  color: #ff9277;
+  border-color: #ff9277;
+}
+.sight .fade {
+  background: radial-gradient(ellipse, transparent 44%, #07142e59 88%, #07142e9c 108%);
+}
+.settings [data-do='adaptive'] {
+  font-size: 13px;
+  white-space: nowrap;
+  padding-inline: 6px;
+}
