@@ -1,6 +1,6 @@
 {
   "name": "openworldwar",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Pilot an armed walking lodge in a procedural 3D valley.",
   "directories": {
     "test": "test"
@@ -17,15 +17,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/KarmSorathiya378/OpenWorldWar.git"
+    "url": "git+https://github.com/KarmSorathiya378/open-world-war.git"
   },
   "keywords": [],
   "author": "",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/KarmSorathiya378/OpenWorldWar/issues"
+    "url": "https://github.com/KarmSorathiya378/open-world-war/issues"
   },
-  "homepage": "https://github.com/KarmSorathiya378/OpenWorldWar#readme",
+  "homepage": "https://github.com/KarmSorathiya378/open-world-war#readme",
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
     "@fontsource/barlow-condensed": "^6.0.1",

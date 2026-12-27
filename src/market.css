@@ -1,0 +1,235 @@
+#visit {
+  display: none;
+}
+#hud.at-stalls #visit {
+  display: block;
+  position: absolute;
+  bottom: 7%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 600 17px Barlow;
+  color: #ffdf9b;
+  background: #0b1c1cee;
+  border: 1px solid #dfbc7799;
+  padding: 14px 21px;
+  border-radius: 5px;
+}
+.at-stalls :is(.arsenal, .actions, .stations, #nav, #prompts, .lowerleft) {
+  display: none !important;
+}
+#market-key {
+  position: absolute;
+  top: calc(var(--pad) + 63px);
+  left: var(--pad);
+  color: #b5fbe0;
+  border-color: #83d3b672;
+  background: #082d2be8;
+  gap: 10px;
+  font: 600 15px Barlow;
+}
+#market-key.battle {
+  top: calc(var(--pad) + 122px);
+}
+#market-key[hidden] {
+  display: none;
+}
+#market-key:hover {
+  background: #174b40;
+}
+.bazaar {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  max-height: 94vh;
+  overflow: auto;
+  width: min(980px, 93vw);
+  border-radius: 8px;
+  color: #fff3de;
+  border: 1px solid #c9a36790;
+  box-shadow: 0 26px 80px #01090fb3;
+  background: radial-gradient(circle at 66% 0%, #263c3f, #0e1e20 70%);
+  scrollbar-width: thin;
+}
+.bazaar .portrait {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: end;
+  border-right: 1px solid #d09f6554;
+}
+.portrait img {
+  position: absolute;
+  top: 0;
+  width: 300%;
+  height: 100%;
+  z-index: -2;
+  max-width: none;
+  object-fit: fill;
+}
+.portrait:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 45%, #060f1140 60%, #0b191afa 98%);
+  z-index: -1;
+}
+.portrait > div {
+  padding: 28px;
+  width: 100%;
+  text-shadow: 0 2px 8px #080e0f;
+}
+.bazaar h2 {
+  font: 600 29px/1.2 var(--title);
+  margin: 6px 0 12px;
+}
+.bazaar p {
+  font:
+    italic 17px/1.4 Georgia,
+    serif;
+  margin: 0;
+  color: #f9e4c6;
+}
+.bazaar header {
+  margin: 0 0 24px;
+}
+.bazaar label {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 2px;
+}
+.bazaar h1 {
+  font: 700 clamp(21px, 2.25vw, 32px)/1.2 var(--title);
+  text-transform: none;
+  margin: 7px 0 0;
+}
+.bazaar .wallet {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 21px Barlow;
+  color: #ffdc8b;
+}
+.bazaar header button {
+  padding: 7px;
+  border: none;
+  background: transparent;
+}
+.shop-body {
+  padding: 32px 36px 26px;
+}
+.bazaar nav {
+  border: 1px solid #e3c28b45;
+  padding: 0;
+  gap: 0;
+  margin-bottom: 8px;
+}
+.bazaar nav button {
+  flex: 1;
+  min-height: 46px;
+  font-size: 15px;
+  background: #0002;
+  border: none;
+  border-right: 1px solid #fff1;
+  gap: 7px;
+  border-radius: 0;
+}
+.bazaar nav button[aria-pressed='true'] {
+  background: #dfb36b29;
+  color: #ffdb94;
+  box-shadow: inset 0 -2px #ffc86a;
+}
+.bazaar article {
+  justify-content: start;
+  padding: 17px 0;
+  gap: 16px;
+}
+.etch {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 5px;
+  background: radial-gradient(#76543295, #2d281e);
+  color: #f1cb87;
+  box-shadow:
+    inset 0 0 0 1px #dbbf793b,
+    inset 0 0 0 5px #17191759;
+  flex-shrink: 0;
+}
+.bazaar strong {
+  font: 600 18px Barlow;
+}
+.bazaar small {
+  display: block;
+  color: #b8cac5;
+  line-height: 1.4;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.bazaar article button {
+  margin-left: auto;
+  background: #f1c985;
+  border: 1px solid #ffe6a6;
+  color: #1a221e;
+  min-width: 88px;
+  min-height: 37px;
+  font: 600 16px Barlow;
+  padding: 8px;
+  border-radius: 4px;
+  gap: 7px;
+}
+.bazaar article button:hover:not(:disabled) {
+  background: #ffe6b0;
+  transform: translateY(-1px);
+}
+.bazaar article button:disabled {
+  color: #f2dba9;
+  background: #ba965514;
+  border-color: #d1ac6e42;
+  opacity: 0.63;
+}
+.bazaar footer {
+  color: #b4c8c5;
+  font-size: 14px;
+  min-height: 38px;
+}
+.bazaar footer.bought {
+  color: #acf7ce;
+}
+@media (max-height: 690px), (max-width: 940px) {
+  .shop-body {
+    padding: 20px;
+  }
+  .bazaar article {
+    padding: 11px 0;
+    gap: 10px;
+  }
+  .bazaar header {
+    margin-bottom: 17px;
+  }
+  .etch {
+    width: 41px;
+    height: 44px;
+  }
+  .bazaar nav button {
+    padding: 6px;
+    font-size: 14px;
+  }
+  .portrait > div {
+    padding: 15px;
+  }
+  .bazaar h2 {
+    font-size: 24px;
+  }
+}
+@media (max-width: 780px) {
+  .bazaar {
+    grid-template-columns: 1fr;
+  }
+  .bazaar .portrait {
+    display: none;
+  }
+}

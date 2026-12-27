@@ -17,7 +17,7 @@ import {
   Wrench,
   Swords,
 } from 'lucide'
-import { classes, guns } from './game.js'
+import { classes, guns, hull } from './game.js'
 
 const icon = (def, n = 20) =>
   `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${def
@@ -56,7 +56,7 @@ export function stationPanel(which, p, crew, you, w, room) {
   if (which === 'pantry')
     return `<article><strong>${icon(Apple)} Rations × ${p.food}</strong>${button('meal', p.boost ? 'Energized · ' + Math.ceil(p.boost) + 's' : 'Share a meal', '', !p.food || p.boost > 0)}</article><p>A meal gives the whole crew a 20% speed boost for one minute. Salvage crates contain food and ammunition.</p>
  ${['Timber', 'Metal', 'Gears'].map((n, i) => `<article><strong>${n}</strong><b>${p.stash[i]}</b></article>`).join('')}
- <p>Repair supplies · 18 timber and 8 metal</p>${button('repair', icon(Wrench) + ' Repair house', 'primary', (p.hp >= classes[p.size].hull && !p.wear.some(Boolean)) || p.stash[0] < 18 || p.stash[1] < 8)}`
+ <p>Repair supplies · 18 timber and 8 metal</p>${button('repair', icon(Wrench) + ' Repair house', 'primary', (p.hp >= hull(p) && !p.wear.some(Boolean)) || p.stash[0] < 18 || p.stash[1] < 8)}`
   if (which === 'magazine')
     return `<p>${p.stash[1]} metal in storage. Craft two magazines for 6 metal. Reload any mounted weapon from here.</p>${guns
       .map((g, i) => {

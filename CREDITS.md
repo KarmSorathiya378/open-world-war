@@ -1,6 +1,6 @@
 # Sources and notices
 
-The walking lodge, animated machinery, procedural scenery, combat rules, interface and sound effects were built for this project. The sky and surface photos below are external assets.
+The walking lodge, animated machinery, procedural scenery, combat rules, interface and sound effects were built for this project. The sky and surface photos below are external assets. The three original merchant portraits in `public/guild.jpg` were created with OpenAI image generation for this project. The shops, signs, counters, 3D merchants and dashboard dials are drawn from project code.
 
 ## Reference research
 
@@ -10,7 +10,7 @@ The walking lodge, animated machinery, procedural scenery, combat rules, interfa
 
 ## Poly Haven
 
-[Poly Haven's asset license](https://polyhaven.com/license) makes its assets available under CC0. The terrain uses the following photographic sources.
+[Poly Haven's asset license](https://polyhaven.com/license) makes its assets available under CC0. The renderer uses these photographic sources. The five ground, timber and slate files are accompanied by matching 1K OpenGL normal maps with the suffix `_nor_gl.jpg`. The water shader also uses the Dirt Aerial 02 normals.
 
 | Local file under `public/` | Asset |
 | --- | --- |
@@ -20,6 +20,7 @@ The walking lodge, animated machinery, procedural scenery, combat rules, interfa
 | `rock_wall_08.jpg` | [Rock Wall 08](https://polyhaven.com/a/rock_wall_08) |
 | `brown_planks_04.jpg` | [Brown Planks 04](https://polyhaven.com/a/brown_planks_04) |
 | `red_slate_roof_tiles_01.jpg` | [Red Slate Roof Tiles 01](https://polyhaven.com/a/red_slate_roof_tiles_01) |
+| `metal_plate_diff.jpg`, `metal_plate_rough.jpg`, `metal_plate_nor_gl.jpg` | [Metal Plate](https://polyhaven.com/a/metal_plate), diffuse, roughness and OpenGL normals |
 
 ## Software and typography
 

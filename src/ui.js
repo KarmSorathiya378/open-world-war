@@ -15,12 +15,40 @@ import {
   House,
   Sunset,
   ArrowUp,
+  Store,
+  Coins,
+  Anvil,
+  ShieldPlus,
+  Magnet,
+  Flower2,
+  Wrench,
+  Timer,
+  Flame,
+  Target,
+  PackageOpen,
+  Trees,
+  Layers,
+  Check,
+  ShoppingBasket,
 } from 'lucide'
-import { parts, materials, guns, mounts, decor, prices, hull, classes } from './game'
+import {
+  parts,
+  materials,
+  guns,
+  mounts,
+  decor,
+  prices,
+  hull,
+  classes,
+  reloadTime,
+  powerFor,
+} from './game'
 import { nearby, slotFor } from './crew'
 import { stationPanel } from './launch'
 import { ShipWheel, Backpack, Apple } from 'lucide'
-import { height, road, radius, noise, clamp } from './land'
+import { goods, merchants, gold, unavailable } from './trade.js'
+import './market.css'
+import { height, road, radius, noise, clamp, markets, marketNear } from './land'
 import './ui.css'
 import './deck.css'
 const $ = (id) => document.getElementById(id)
@@ -79,6 +107,8 @@ const controls = [
   ['1 / 2 / 3', 'Select mount'],
   ['R', 'Reload weapon'],
   ['B', 'Workshop'],
+  ['T', 'Trade at a market'],
+  ['Y', 'Hold to view nearby stalls'],
   ['M', 'Expand terrain map'],
   ['H', 'Hide or show HUD'],
   ['Esc', 'Settings / resume'],
@@ -153,6 +183,37 @@ function radar(canvas, map, w, p, dir, full) {
     ctx.strokeRect(-d / 2, -d / 2, d, d)
     ctx.restore()
   }
+  for (const m of markets) {
+    ctx.save()
+    ctx.translate(m.x, m.z)
+    ctx.scale(1 / scale, 1 / scale)
+    if (!full) ctx.rotate(dir)
+    ctx.fillStyle = '#0a3436'
+    ctx.strokeStyle = '#86ffe0'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(-13, -5)
+    ctx.lineTo(0, -15)
+    ctx.lineTo(13, -5)
+    ctx.lineTo(11, 10)
+    ctx.lineTo(-11, 10)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#9cffec'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 18px sans-serif'
+    ctx.fillText('¤', 0, 4)
+    if (full) {
+      ctx.font = 'bold 16px sans-serif'
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#0a2023'
+      ctx.strokeText(m.name, 0, -22)
+      ctx.fillStyle = '#cafff2'
+      ctx.fillText(m.name, 0, -22)
+    }
+    ctx.restore()
+  }
   for (const a of w.actors)
     if (p !== a && a.hp > 0) {
       ctx.fillStyle = '#fb5b48'
@@ -201,6 +262,8 @@ export function makeUI(api) {
  <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Ammunition (I)" aria-label="Ammunition">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
+ <button id="market-key" title="Trade here · Hold Y in chase view to see the stalls" data-do="market" hidden>${ic(Store, 19)}<span></span><kbd>T</kbd></button>
+ <div id="visit">Click a stall to trade　 ·　 Release <kbd>Y</kbd> to return</div>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
   const overlay = $('overlay')
@@ -209,6 +272,8 @@ export function makeUI(api) {
     selected = 0,
     cache = '',
     nextToast = 0,
+    merchant = 0,
+    lastReceipt = '',
     prevSlots = '',
     prevKey = '',
     prevStock = '',
@@ -219,6 +284,8 @@ export function makeUI(api) {
     $('toast').className = 'on'
   }
   function open(which = '') {
+    if (which === 'market' && !marketNear(api.state().p)) return
+    if (which === 'market') lastReceipt = ''
     panel = which
     overlay.hidden = !panel
     overlay.innerHTML = ''
@@ -233,6 +300,55 @@ export function makeUI(api) {
       label = 'Stonepine Valley',
       html = ''
     const button = (a, text, extra = '') => `<button data-do="${a}" ${extra}>${text}</button>`
+    if (panel === 'market') {
+      const m = marketNear(p)
+      if (!m) {
+        open()
+        return
+      }
+      const who = merchants[merchant],
+        allowed = !w.lobby || crew[0] === you
+      const parts = [
+        ShieldPlus,
+        Magnet,
+        Flower2,
+        Wrench,
+        Timer,
+        Flame,
+        Target,
+        PackageOpen,
+        ShoppingBasket,
+        Trees,
+        Layers,
+        Cog,
+      ]
+      const sellerImage = window.OWW_MAPS?.guild ?? './guild.jpg'
+      overlay.innerHTML = `<div class="bazaar" role="dialog" aria-label="${m.name} Market">
+        <div class="portrait"><img src="${sellerImage}" style="left:-${merchant * 100}%" alt=""><div><label>${who.job}</label><h2>${who.name}</h2><p>“${who.quote}”</p></div></div>
+        <div class="shop-body">
+        <header><div><label>${ic(Store, 15)} Stonepine Trading Co.</label><h1>${m.name} Market</h1></div>
+        <div class="wallet" title="Crowns">${ic(Coins, 23)} ${gold(p)}</div>${button('close', ic(X, 21), 'aria-label="Close market"')}</header>
+        <nav>${merchants.map((v, i) => button('seller ' + i, ic([Hammer, Anvil, Apple][i], 18) + v.job, i === merchant ? 'aria-pressed="true"' : '')).join('')}</nav>
+        <div class="wares">${goods
+          .map((item, i) => {
+            if (item.merchant !== merchant) return ''
+            const reason = unavailable(p, item, hull(p)),
+              locked = reason || !allowed
+            const buy =
+              reason === 'Owned'
+                ? ic(Check, 16) + ' Owned'
+                : reason === 'Intact'
+                  ? reason
+                  : ic(Coins, 17) + ' ' + item.price
+            return `<article><div class="etch">${ic(parts[i], 28)}</div><div><strong>${item.name}</strong><small>${item.detail}</small></div>
+          ${button('trade ' + item.id, buy, `aria-label="Buy ${item.name} for ${item.price} crowns" title="${reason || (!allowed ? 'Leader only' : 'Buy ' + item.name)}" ${locked ? 'disabled' : ''}`)}
+          </article>`
+          })
+          .join('')}</div>
+        <footer role="status" class="${lastReceipt ? 'bought' : ''}">${lastReceipt || (!allowed ? 'Only the crew leader can spend the shared crowns.' : 'Earn 40 crowns per salvage crate and 100 per defeated rival.')}</footer>
+       </div></div>`
+      return
+    }
     if (panel === 'workshop') {
       title = 'Workshop'
       label = 'Mobile stronghold'
@@ -265,11 +381,11 @@ export function makeUI(api) {
               active = a === selected
             return row(
               art(i) + v.name + ' · Lv ' + (p.levels[i] + 1),
-              Math.round(v.power * (1 + 0.22 * p.levels[i])) +
+              Math.round(powerFor(p, i)) +
                 ' damage · ' +
                 v.clip +
                 ' rounds · ' +
-                v.reload +
+                +reloadTime(p, v).toFixed(2) +
                 's reload',
               active ? '' : 'buy mount ' + selected + ' ' + i,
               locked ? prices.rail : null,
@@ -345,7 +461,7 @@ export function makeUI(api) {
     if (panel === 'map') {
       title = 'Valley map'
       html =
-        '<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Gold diamonds are salvage　 •　 Red dots are rivals</footer>'
+        '<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Mint houses are markets　 •　 Gold is salvage　 •　 Red is hostile</footer>'
     }
     if (['magazine', 'pantry', 'online'].includes(panel)) {
       title = { magazine: 'Ammunition', pantry: 'Pantry & stores', online: 'Your crew' }[panel]
@@ -386,6 +502,11 @@ export function makeUI(api) {
     if (op === 'online' && !api.state().w.multiplayer) api.command('dispatch')
     else if (op === 'view' || op === 'walk') api.command(op)
     else if (op === 'close') open()
+    else if (op === 'seller') {
+      merchant = +a
+      lastReceipt = ''
+      render()
+    } else if (op === 'trade') api.act(['trade', a])
     else if (op === 'tab') {
       tab = +a
       selected = 0
@@ -417,14 +538,26 @@ export function makeUI(api) {
       maxHP = hull(p)
     const slot = slotFor(p, you)
     if (performance.now() > nextToast) $('toast').className = ''
+    const outpost = marketNear(p)
+    $('market-key').hidden = !outpost
+    $('market-key').classList.toggle('battle', !!w.duel)
+    if (outpost) $('market-key').querySelector('span').textContent = outpost.name + ' Market'
+    if (!outpost && panel === 'market') {
+      open()
+      toast('Out of trading range')
+    }
     if (panel === 'map') radar($('bigmap'), map, w, p, 0, true)
     if (
+      panel === 'market' ||
       panel === 'workshop' ||
       panel === 'magazine' ||
       panel === 'pantry' ||
       (panel === 'online' && w.multiplayer)
     ) {
       const id = JSON.stringify([
+        gold(p),
+        p.fittings,
+        crew[0]?.id,
         p.stash,
         p.weapons,
         p.decor,
@@ -552,6 +685,15 @@ export function makeUI(api) {
   }
   return {
     update,
+    shop(index) {
+      merchant = index
+      open('market')
+    },
+    receipt(message) {
+      lastReceipt = message
+      if (panel === 'market') render()
+      else toast(message)
+    },
     open,
     toast,
     hurt,

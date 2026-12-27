@@ -138,6 +138,16 @@ try {
     assert.match(await b.locator('#mode').innerText(), /Member/i)
     assert.match(await b.locator('#station-walk').innerText(), /Take wheel/i)
     console.log('Both clients boarded the same house')
+    await a.keyboard.press('t')
+    await a.locator('[data-do="trade frame"]').evaluate((el) => el.click())
+    await wait(a, () =>
+      document.querySelector('.bazaar footer.bought')?.textContent.includes('purchased'),
+    )
+    await a.keyboard.press('Escape')
+    await a.waitForTimeout(350)
+    await frame(b)
+    assert.match(await b.locator('#hp').textContent(), /1950/)
+    console.log('Leader bought a frame, member received the upgraded hull')
     await b.keyboard.press('2')
     await wait(b, () => document.getElementById('hud').classList.contains('sight'))
     await frame(b)

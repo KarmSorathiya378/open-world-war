@@ -5,7 +5,9 @@ import { step, deck, materials, parts, scale, hull } from './game.js'
 import { expedition, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
-import { height, clamp, wrap, distance, radius, blocked } from './land.js'
+import { createMarkets } from './market-scene.js'
+import { goods } from './trade.js'
+import { height, clamp, wrap, distance, radius, blocked, marketNear, markets } from './land.js'
 import { makeUI } from './ui.js'
 import { effects } from './effects.js'
 import { MotionBuffer } from './motion.js'
@@ -25,7 +27,10 @@ const renderer = new T.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 renderer.shadowMap.type = T.PCFShadowMap
+renderer.toneMapping = T.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.06
 const env = landscape(scene)
+const updateMarkets = createMarkets(scene)
 const settings = { quality: 1, sound: true, sunset: false }
 const fx = effects(scene, settings)
 const rigs = new Map(),
@@ -182,7 +187,24 @@ function clearInput() {
 function send(msg) {
   if (socket?.readyState === 1) socket.send(JSON.stringify(msg))
 }
+function receipt(id) {
+  const item = goods.find((i) => i.id === id)
+  ui.receipt(
+    item
+      ? item.name + ' purchased · −' + item.price + ' crowns'
+      : 'Purchase declined. Check funds, range and crew role.',
+  )
+  if (item) fx.sound('craft')
+}
 function act(a) {
+  if (a[0] === 'trade') {
+    if (w.multiplayer) send({ action: a })
+    else {
+      receipt(doJob(w, me(), a) ? a[1] : false)
+      save()
+    }
+    return
+  }
   if (a[0] === 'buy' && w.lobby && w.crew[0] !== me() && a[1] !== 'repair')
     return ui.toast('Only the leader can change the build')
   if (w.multiplayer) {
@@ -253,6 +275,7 @@ function connect(payload) {
   ws.onmessage = (e) => {
     if (ws !== socket) return
     const data = JSON.parse(e.data)
+    if ('receipt' in data) return receipt(data.receipt)
     if (data.notice) return menu.fail(data.notice)
     if (data.error) {
       socket = null
@@ -331,7 +354,15 @@ function walk() {
   if (me().seat === 'walk') station('helm')
   else station('walk')
 }
+function tradeHere() {
+  if (marketNear(p)) return toggle('market')
+  const target = markets.reduce((a, b) => (distance(p, a) < distance(p, b) ? a : b))
+  return ui.toast(
+    target.name + ' Market · ' + Math.round(distance(p, target)) + ' m · Press M for the map',
+  )
+}
 function use() {
+  if (me().seat === 'helm' && marketNear(p)) return tradeHere()
   const u = me()
   if (u.seat !== 'walk') return walk()
   const target = nearby(u)
@@ -364,6 +395,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') e.preventDefault()
   if (e.repeat) return
   fx.unlock()
+  if (e.code === 'KeyT') return tradeHere()
   if (e.code === 'KeyB') return toggle('workshop')
   if (e.code === 'KeyM') return toggle('map')
   if (paused) return
@@ -396,6 +428,14 @@ canvas.onpointerdown = (e) => {
   fx.unlock()
   canvas.setPointerCapture(e.pointerId)
   if (choosing || paused) return
+  if (inspecting()) {
+    if (e.button === 0) {
+      point(e)
+      const section = stallAtCursor()
+      if (section >= 0) ui.shop(section)
+    }
+    return
+  }
   if (view !== 'outside') {
     drag = true
     return
@@ -412,6 +452,10 @@ function point(e) {
 canvas.onpointermove = (e) => {
   if (paused) return
   point(e)
+  if (inspecting()) {
+    canvas.style.cursor = stallAtCursor() >= 0 ? 'pointer' : 'default'
+    return
+  }
   if (drag) {
     if (view !== 'outside') {
       look = wrap(look + e.movementX * 0.005)
@@ -431,9 +475,37 @@ addEventListener('pointerup', (e) => {
 canvas.onwheel = (e) => {
   if (!choosing) range = clamp(range + e.deltaY * 0.024, 16, 72)
 }
+function stallAtCursor() {
+  const m = inspecting()
+  if (!m) return -1
+  // Intersect the sign and counter plane in stall-local coordinates.
+  ray.setFromCamera(cursor, camera)
+  const start = ray.ray.origin
+    .clone()
+    .sub(V(m.x, m.y, m.z))
+    .applyAxisAngle(V(0, 1, 0), -m.angle)
+  const forward = ray.ray.direction.clone().applyAxisAngle(V(0, 1, 0), -m.angle)
+  if (forward.z >= -0.001) return -1
+  const hit = start.addScaledVector(forward, (2 - start.z) / forward.z)
+  return hit.y < 0.69 || hit.y > 7.51 || Math.abs(hit.x) >= 9 ? -1 : Math.floor((hit.x + 9) / 6)
+}
+function inspecting() {
+  return !choosing && !sight && view === 'outside' && keys.has('KeyY') && marketNear(p)
+}
 function placeCamera(dt, now) {
   camera.clearViewOffset()
   cabin.root.visible = false
+  const m = inspecting()
+  document.getElementById('hud').classList.toggle('at-stalls', !!m)
+  canvas.style.cursor = m ? (stallAtCursor() >= 0 ? 'pointer' : 'default') : ''
+  if (m) {
+    camera.fov = Math.max(49, (Math.atan(10.7 / (15 * camera.aspect)) * 360) / Math.PI)
+    camera.position.set(m.x + Math.sin(m.angle) * 17, m.y + 4.35, m.z + Math.cos(m.angle) * 17)
+    camera.lookAt(m.x, m.y + 3.53, m.z)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    return
+  }
   if (view !== 'outside' && p.hp) {
     dir = wrap(p.yaw + look)
     cabin.show(camera, p, w.crew ?? [roam], me(), view, look, pitch, w.time, dt)
@@ -483,6 +555,7 @@ function placeCamera(dt, now) {
   camera.updateMatrixWorld()
 }
 function input() {
+  if (inspecting()) return { go: 0, turn: 0, fast: false, fire: false }
   const obj = {
     go: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
     turn: Number(keys.has('KeyD')) - Number(keys.has('KeyA')),
@@ -520,7 +593,7 @@ function handleEvents() {
     }
     if (ev.type === 'burst') fx.burst(ev, p)
     if (ev.type === 'loot' && ev.id === p.id) {
-      ui.toast('+45 timber　 +32 metal　 +7 gears')
+      ui.toast('+40 crowns　 +45 timber　 +32 metal　 +7 gears')
       fx.sound('craft')
     }
     if (ev.type === 'hit') {
@@ -533,7 +606,7 @@ function handleEvents() {
       if (ev.by === p.id) {
         ui.toast(
           ev.kill
-            ? 'Rival destroyed · +65 timber  +55 metal  +12 gears'
+            ? 'Rival destroyed · +100 crowns · +65 timber  +55 metal  +12 gears'
             : `−${ev.hit} HP　 ${materials[ev.mat].name} · ${parts[ev.part]}`,
         )
       }
@@ -562,6 +635,7 @@ function pin(a, y, icon) {
 }
 const chest = crate()
 function drawEntities(dt) {
+  updateMarkets(p)
   let markers = ''
   for (const [id, rig] of rigs)
     if (
@@ -577,7 +651,8 @@ function drawEntities(dt) {
     if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p, a.size))
     const rig = rigs.get(a.id)
     rig.update(a, w.time, dt, p === a ? fx.step : null)
-    if ((a === p && (sight || view !== 'outside')) || (choosing && a !== p)) rig.root.visible = false
+    if ((a === p && (sight || inspecting() || view !== 'outside')) || (choosing && a !== p))
+      rig.root.visible = false
     if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
     if (w.time > (rig.puffAt || 0) && rig.root.visible) {
       rig.puffAt = w.time + 0.24
@@ -597,7 +672,7 @@ function drawEntities(dt) {
     mesh.position.set(c.x, height(c.x, c.z), c.z)
     if (d < 67) markers += pin(c, mesh.position.y + 3, 'salvage')
   }
-  return markers
+  return inspecting() ? '' : markers
 }
 
 function loop(now) {
