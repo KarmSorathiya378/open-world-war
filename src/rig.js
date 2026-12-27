@@ -1,348 +1,466 @@
 import * as T from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {maps,V} from './environment.js'
-import {noise,height,offset,ease,mix,clamp} from './land.js'
-import {slots,deck,materials} from './game.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { maps, V } from './environment.js'
+import { height, offset, ease, mix } from './land.js'
+import { slots, deck, materials } from './game.js'
 
-const metal=0x303941,black=0x1d2124,edge=0x667278,brass=0xd09345,gold=0xffbf54,beam=0x543221,trim=0x351f18,cream=0xffdf99,silver=0xb1bdbb
-const boxGeo=new T.BoxGeometry(),tubeGeo=new T.CylinderGeometry(.5,.5,1,12),ballGeo=new T.IcosahedronGeometry(.5,1)
-const mats={
- base:new T.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.13}),
- alloy:new T.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.52}),
- wood:new T.MeshLambertMaterial({map:maps.wood,vertexColors:true}),
- roof:new T.MeshLambertMaterial({map:maps.roof,vertexColors:true}),
- glow:new T.MeshBasicMaterial({vertexColors:true})
+const metal = 0x303941,
+  black = 0x1d2124,
+  edge = 0x667278,
+  brass = 0xd09345,
+  gold = 0xffbf54,
+  beam = 0x543221,
+  trim = 0x351f18,
+  cream = 0xffdf99,
+  silver = 0xb1bdbb
+const boxGeo = new T.BoxGeometry(),
+  tubeGeo = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  ballGeo = new T.IcosahedronGeometry(0.5, 1)
+const mats = {
+  base: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0.13 }),
+  alloy: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.52 }),
+  wood: new T.MeshLambertMaterial({ map: maps.wood, vertexColors: true }),
+  roof: new T.MeshLambertMaterial({ map: maps.roof, vertexColors: true }),
+  glow: new T.MeshBasicMaterial({ vertexColors: true }),
 }
-const tmp=new T.Object3D()
-export function group(parent,x=0,y=0,z=0){
- const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g
+const tmp = new T.Object3D()
+export function group(parent, x = 0, y = 0, z = 0) {
+  const g = new T.Group()
+  g.position.set(x, y, z)
+  parent.add(g)
+  return g
 }
 // Bake joints and panels separately. Each rigid assembly draws once per surface.
-export function kit(){
- const batches={}
- function add(geo,tint,x,y,z,w,h,d,rx=0,ry=0,rz=0,key='base'){
-  tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(rx,ry,rz,'YXZ');tmp.updateMatrix()
-  const g=geo.index?geo.toNonIndexed():geo.clone()
-  g.applyMatrix4(tmp.matrix)
-  const c=new T.Color(tint),arr=new Float32Array(g.attributes.position.count*3)
-  for(let i=0;i<arr.length;i+=3){arr[i]=c.r;arr[i+1]=c.g;arr[i+2]=c.b}
-  g.setAttribute('color',new T.BufferAttribute(arr,3))
-  ;(batches[key]??=[]).push(g)
- }
- function box(...a){add(boxGeo,...a)}
- function cyl(c,x,y,z,d,h,axis='y',k='alloy'){add(tubeGeo,c,x,y,z,d,h,d,axis==='z'?Math.PI/2:0,0,axis==='x'?Math.PI/2:0,k)}
- function ball(c,x,y,z,w,h=w,d=w){add(ballGeo,c,x,y,z,w,h,d)}
- function finish(parent){
-  for(const [key,b] of Object.entries(batches)){
-   const m=new T.Mesh(mergeGeometries(b),mats[key])
-   m.castShadow=m.receiveShadow=key!=='glow';parent.add(m)
+export function kit() {
+  const batches = {}
+  function add(geo, tint, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, key = 'base') {
+    tmp.position.set(x, y, z)
+    tmp.scale.set(w, h, d)
+    tmp.rotation.set(rx, ry, rz, 'YXZ')
+    tmp.updateMatrix()
+    const g = geo.index ? geo.toNonIndexed() : geo.clone()
+    g.applyMatrix4(tmp.matrix)
+    const c = new T.Color(tint),
+      arr = new Float32Array(g.attributes.position.count * 3)
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i] = c.r
+      arr[i + 1] = c.g
+      arr[i + 2] = c.b
+    }
+    g.setAttribute('color', new T.BufferAttribute(arr, 3))
+    ;(batches[key] ??= []).push(g)
   }
-  return parent
- }
- return {box,ball,cyl,finish}
+  function box(...a) {
+    add(boxGeo, ...a)
+  }
+  function cyl(c, x, y, z, d, h, axis = 'y', k = 'alloy') {
+    add(
+      tubeGeo,
+      c,
+      x,
+      y,
+      z,
+      d,
+      h,
+      d,
+      axis === 'z' ? Math.PI / 2 : 0,
+      0,
+      axis === 'x' ? Math.PI / 2 : 0,
+      k,
+    )
+  }
+  function ball(c, x, y, z, w, h = w, d = w) {
+    add(ballGeo, c, x, y, z, w, h, d)
+  }
+  function finish(parent) {
+    for (const [key, b] of Object.entries(batches)) {
+      const m = new T.Mesh(mergeGeometries(b), mats[key])
+      m.castShadow = m.receiveShadow = key !== 'glow'
+      parent.add(m)
+    }
+    return parent
+  }
+  return { box, ball, cyl, finish }
 }
-const both=[-1,1]
-const prototypes=new Map()
-function prefab(key,build){
- if(!prototypes.has(key)){
-  const g=new T.Group();build(g);prototypes.set(key,g)
- }
- return prototypes.get(key).clone()
+const both = [-1, 1]
+const prototypes = new Map()
+function prefab(key, build) {
+  if (!prototypes.has(key)) {
+    const g = new T.Group()
+    build(g)
+    prototypes.set(key, g)
+  }
+  return prototypes.get(key).clone()
 }
-function timber(g,enemy){
- const {box,cyl,finish}=kit()
- // Riveted undercarriage and continuous balcony
- box(black,0,-.52,0,4.85,.8,4.85)
- box(metal,0,-.19,0,6.85,.51,6.54)
- box(edge,0,-.32,0,6.99,.09,6.68)
- box(beam,0,.06,0,6.85,.16,6.52)
- for(let j=-12;j<=12;j++)box(j%2?0x966339:0xa77747,j*.274,.16,0,.264,.12,6.6)
- for(const s of both){
-  for(let i=-5;i<=5;i++){
-   box(metal,i*.6,-.16,3.33*s,.48,.31,.1)
-   cyl(silver,i*.6,-.13,s*3.4,.07,.04,'z')
-   cyl(brass,s*3.49,-.16,i*.56,.09,.07,'x')
+function timber(g, enemy) {
+  const { box, cyl, finish } = kit()
+  // Riveted undercarriage and continuous balcony
+  box(black, 0, -0.52, 0, 4.85, 0.8, 4.85)
+  box(metal, 0, -0.19, 0, 6.85, 0.51, 6.54)
+  box(edge, 0, -0.32, 0, 6.99, 0.09, 6.68)
+  box(beam, 0, 0.06, 0, 6.85, 0.16, 6.52)
+  for (let j = -12; j <= 12; j++) box(j % 2 ? 0x966339 : 0xa77747, j * 0.274, 0.16, 0, 0.264, 0.12, 6.6)
+  for (const s of both) {
+    for (let i = -5; i <= 5; i++) {
+      box(metal, i * 0.6, -0.16, 3.33 * s, 0.48, 0.31, 0.1)
+      cyl(silver, i * 0.6, -0.13, s * 3.4, 0.07, 0.04, 'z')
+      cyl(brass, s * 3.49, -0.16, i * 0.56, 0.09, 0.07, 'x')
+    }
+    for (const f of both) {
+      box(trim, s * 2.22, 1.81, f * 2.31, 0.28, 3.55, 0.27)
+      box(beam, s * 2.23, 3.46, f * 2.35, 0.38, 0.31, 0.33)
+      box(metal, s * 2.26, 0.52, f * 2.37, 0.38, 0.65, 0.36)
+      for (let i = 0; i < 3; i++) cyl(brass, s * 2.26, 0.39 + 0.17 * i, f * 2.575, 0.07, 0.06, 'z')
+    }
+    // Gable inset and contrasting beams
+    for (let j = 0; j < 13; j++)
+      box(j % 2 ? 0xb6612e : 0xc57234, 0, 3.43 + j * 0.14, s * 2.32, 4.59 - j * 0.34, 0.138, 0.13)
+    box(beam, 0, 3.46, s * 2.41, 5.27, 0.22, 0.22)
+    box(trim, 0, 4.33, s * 2.47, 0.18, 1.72, 0.16)
+    for (const side of both) {
+      box(beam, side * 1.24, 4.27, s * 2.46, 0.16, 1.95, 0.13, 0, 0, side * 0.65)
+      box(beam, side * 1.31, 4.32, s * 2.76, 3.51, 0.23, 0.24, 0, 0, -side * 0.664)
+      box(brass, side * 1.31, 4.46, s * 2.78, 3.49, 0.065, 0.21, 0, 0, -side * 0.664)
+    }
+    cyl(trim, 0, 4.23, s * 2.57, 1.06, 0.18, 'z')
+    cyl(brass, 0, 4.23, s * 2.69, 0.89, 0.11, 'z')
+    cyl(0xffce6c, 0, 4.23, s * 2.77, 0.7, 0.1, 'z', 'glow')
+    box(trim, 0, 4.23, s * 2.84, 0.055, 0.73, 0.05)
+    box(trim, 0, 4.23, s * 2.84, 0.73, 0.055, 0.05)
+    const red = enemy ? 0x66768a : 0xe25837
+    box(red, s * 1.35, 4.38, 0, 3.53, 0.24, 5.65, 0, 0, -s * 0.664, 'roof')
+    for (let k = -5; k <= 5; k++)
+      box(enemy ? metal : 0x8a3021, s * 1.37, 4.48, k * 0.54, 3.47, 0.06, 0.05, 0, 0, -s * 0.664)
+    box(beam, s * 2.71, 3.28, 0, 0.19, 0.24, 5.83)
+    box(brass, s * 2.79, 3.3, 0, 0.06, 0.09, 5.86)
+    // Wooden balustrades
+    for (let j = -4; j <= 4; j++) {
+      const x = j * 0.76
+      if (j !== 0) box(beam, x, 0.75, s * 3.18, 0.115, 1.1, 0.115)
+      if (Math.abs(j) > 1) box(metal, x - 0.32, 0.69, s * 3.18, 0.054, 0.94, 0.054)
+      box(beam, s * 3.3, 0.74, x, 0.11, 1.12, 0.11)
+    }
+    for (const a of both) {
+      box(beam, a * 2, 1.28, s * 3.18, 2.53, 0.15, 0.17)
+      box(brass, a * 2, 1.36, s * 3.18, 2.54, 0.048, 0.17)
+      box(metal, a * 2, 0.62, s * 3.18, 2.49, 0.09, 0.09)
+    }
+    box(beam, s * 3.3, 1.28, 0, 0.17, 0.16, 6.52)
+    box(brass, s * 3.3, 1.38, 0, 0.17, 0.04, 6.49)
+    // Exterior air bottles, straps and pipework
+    for (let j = 0; j < 2; j++) {
+      const z = 1.48 + j * 0.46
+      cyl(j ? 0x984432 : edge, s * 2.77, 1.06, z, 0.415, 1.55)
+      for (const v of [0.44, 1.58, 1.83]) cyl(brass, s * 2.77, v, z, 0.46, 0.104)
+      cyl(metal, s * 2.77, 1.98, z, 0.15, 0.28)
+    }
   }
-  for(const f of both){
-   box(trim,s*2.22,1.81,f*2.31,.28,3.55,.27)
-   box(beam,s*2.23,3.46,f*2.35,.38,.31,.33)
-   box(metal,s*2.26,.52,f*2.37,.38,.65,.36)
-   for(let i=0;i<3;i++)cyl(brass,s*2.26,.39+.17*i,f*2.575,.07,.06,'z')
-  }
-  // Gable inset and contrasting beams
-  for(let j=0;j<13;j++)box(j%2?0xb6612e:0xc57234,0,3.43+j*.14,s*2.32,4.59-j*.34,.138,.13)
-  box(beam,0,3.46,s*2.41,5.27,.22,.22)
-  box(trim,0,4.33,s*2.47,.18,1.72,.16)
-  for(const side of both){
-   box(beam,side*1.24,4.27,s*2.46,.16,1.95,.13,0,0,side*.65)
-   box(beam,side*1.31,4.32,s*2.76,3.51,.23,.24,0,0,-side*.664)
-   box(brass,side*1.31,4.46,s*2.78,3.49,.065,.21,0,0,-side*.664)
-  }
-  cyl(trim,0,4.23,s*2.57,1.06,.18,'z')
-  cyl(brass,0,4.23,s*2.69,.89,.11,'z')
-  cyl(0xffce6c,0,4.23,s*2.77,.7,.1,'z','glow')
-  box(trim,0,4.23,s*2.84,.055,.73,.05)
-  box(trim,0,4.23,s*2.84,.73,.055,.05)
-  const red=enemy?0x66768a:0xe25837
-  box(red,s*1.35,4.38,0,3.53,.24,5.65,0,0,-s*.664,'roof')
-  for(let k=-5;k<=5;k++)box(enemy?metal:0x8a3021,s*1.37,4.48,k*.54,3.47,.06,.05,0,0,-s*.664)
-  box(beam,s*2.71,3.28,0,.19,.24,5.83)
-  box(brass,s*2.79,3.3,0,.06,.09,5.86)
-  // Wooden balustrades
-  for(let j=-4;j<=4;j++){
-   const x=j*.76
-   if(j!==0)box(beam,x,.75,s*3.18,.115,1.1,.115)
-   if(Math.abs(j)>1)box(metal,x-.32,.69,s*3.18,.054,.94,.054)
-   box(beam,s*3.3,.74,x,.11,1.12,.11)
-  }
-  for(const a of both){
-   box(beam,a*2,1.28,s*3.18,2.53,.15,.17)
-   box(brass,a*2,1.36,s*3.18,2.54,.048,.17)
-   box(metal,a*2,.62,s*3.18,2.49,.09,.09)
-  }
-  box(beam,s*3.3,1.28,0,.17,.16,6.52)
-  box(brass,s*3.3,1.38,0,.17,.04,6.49)
-  // Exterior air bottles, straps and pipework
-  for(let j=0;j<2;j++){
-   const z=1.48+j*.46
-   cyl(j?0x984432:edge,s*2.77,1.06,z,.415,1.55)
-   for(const v of [.44,1.58,1.83])cyl(brass,s*2.77,v,z,.46,.104)
-   cyl(metal,s*2.77,1.98,z,.15,.28)
-  }
- }
- cyl(enemy?metal:0x944026,0,5.48,0,.34,5.94,'z','base')
- // Chimney and flared rain cap
- box(metal,-1.39,4.51,.57,.95,.18,.94)
- box(0x874332,-1.39,5.55,.57,.66,2.4,.68)
- for(let i=0;i<9;i++)box(0x62332b,-1.39,4.72+i*.245,.57,.69,.046,.7)
- box(black,-1.39,6.75,.57,.88,.18,.9)
- cyl(metal,-1.39,7,.57,.61,.46)
- cyl(brass,-1.39,7.19,.57,.73,.14)
- finish(g)
+  cyl(enemy ? metal : 0x944026, 0, 5.48, 0, 0.34, 5.94, 'z', 'base')
+  // Chimney and flared rain cap
+  box(metal, -1.39, 4.51, 0.57, 0.95, 0.18, 0.94)
+  box(0x874332, -1.39, 5.55, 0.57, 0.66, 2.4, 0.68)
+  for (let i = 0; i < 9; i++) box(0x62332b, -1.39, 4.72 + i * 0.245, 0.57, 0.69, 0.046, 0.7)
+  box(black, -1.39, 6.75, 0.57, 0.88, 0.18, 0.9)
+  cyl(metal, -1.39, 7, 0.57, 0.61, 0.46)
+  cyl(brass, -1.39, 7.19, 0.57, 0.73, 0.14)
+  finish(g)
 }
-function side(g,i,mat,damaged){
- const end=i%2===0
- const {box,cyl,finish}=kit()
- const width=end?4.44:4.7,face=materials[mat],tint=new T.Color(face.color)
- if(damaged)tint.multiplyScalar(.33)
- if(mat<2)box(tint.clone().multiplyScalar(2.85),0,1.81,0,width,3.25,.21,0,0,0,'wood')
- else {
-  box(black,0,1.8,0,width,3.21,.16)
-  for(let j=0;j<5;j++)for(let k=0;k<4;k++){
-   const x=(j-2)*width/5,y=.64+.79*k
-   box(tint,x,y,.05,width/5-.026,.765,.17,0,0,0,'alloy')
-   for(const f of both)cyl(edge,x+.31*f,y+.27,.15,.065,.07,'z')
+function side(g, i, mat, damaged) {
+  const end = i % 2 === 0
+  const { box, cyl, finish } = kit()
+  const width = end ? 4.44 : 4.7,
+    face = materials[mat],
+    tint = new T.Color(face.color)
+  if (damaged) tint.multiplyScalar(0.33)
+  if (mat < 2) box(tint.clone().multiplyScalar(2.85), 0, 1.81, 0, width, 3.25, 0.21, 0, 0, 0, 'wood')
+  else {
+    box(black, 0, 1.8, 0, width, 3.21, 0.16)
+    for (let j = 0; j < 5; j++)
+      for (let k = 0; k < 4; k++) {
+        const x = ((j - 2) * width) / 5,
+          y = 0.64 + 0.79 * k
+        box(tint, x, y, 0.05, width / 5 - 0.026, 0.765, 0.17, 0, 0, 0, 'alloy')
+        for (const f of both) cyl(edge, x + 0.31 * f, y + 0.27, 0.15, 0.065, 0.07, 'z')
+      }
   }
- }
- if(end){
-  box(trim,0,1.47,.155,1.31,2.6,.19)
-  for(let j=-2;j<=2;j++)box(0x8d4d2a,.213*j,1.42,.267,.205,2.35,.09)
-  for(const h of [.54,1.34,2.43])box(beam,0,h,.33,1.04,.125,.083)
-  cyl(gold,.35,1.19,.41,.146,.13,'z')
-  box(0xffac47,0,1.96,.321,.68,.62,.076,0,0,0,'glow')
-  box(trim,0,1.96,.367,.052,.68,.07)
- }
- for(const s of both){
-  const x=s*(end?1.45:1.15),w=end?.89:1.35
-  box(trim,x,2,.17,w+.22,1.6,.21)
-  box(0xffcb71,x,2,.285,w,1.35,.06,0,0,0,'glow')
-  for(const h of [1.32,2.06,2.67])box(beam,x,h,.34,w+.08,.07,.07)
-  box(beam,x,2,.34,.077,1.39,.07)
-  box(cream,x,1.26,.29,w+.27,.09,.34)
-  box(beam,x,2.83,.32,w+.31,.12,.38)
- }
- if(damaged)for(let k=0;k<7;k++)box(black,Math.cos(k),.7+k*.32,.42,.092,.63,.035,0,0,Math.sin(k))
- finish(g)
+  if (end) {
+    box(trim, 0, 1.47, 0.155, 1.31, 2.6, 0.19)
+    for (let j = -2; j <= 2; j++) box(0x8d4d2a, 0.213 * j, 1.42, 0.267, 0.205, 2.35, 0.09)
+    for (const h of [0.54, 1.34, 2.43]) box(beam, 0, h, 0.33, 1.04, 0.125, 0.083)
+    cyl(gold, 0.35, 1.19, 0.41, 0.146, 0.13, 'z')
+    box(0xffac47, 0, 1.96, 0.321, 0.68, 0.62, 0.076, 0, 0, 0, 'glow')
+    box(trim, 0, 1.96, 0.367, 0.052, 0.68, 0.07)
+  }
+  for (const s of both) {
+    const x = s * (end ? 1.45 : 1.15),
+      w = end ? 0.89 : 1.35
+    box(trim, x, 2, 0.17, w + 0.22, 1.6, 0.21)
+    box(0xffcb71, x, 2, 0.285, w, 1.35, 0.06, 0, 0, 0, 'glow')
+    for (const h of [1.32, 2.06, 2.67]) box(beam, x, h, 0.34, w + 0.08, 0.07, 0.07)
+    box(beam, x, 2, 0.34, 0.077, 1.39, 0.07)
+    box(cream, x, 1.26, 0.29, w + 0.27, 0.09, 0.34)
+    box(beam, x, 2.83, 0.32, w + 0.31, 0.12, 0.38)
+  }
+  if (damaged)
+    for (let k = 0; k < 7; k++)
+      box(black, Math.cos(k), 0.7 + k * 0.32, 0.42, 0.092, 0.63, 0.035, 0, 0, Math.sin(k))
+  finish(g)
 }
-function dress(g,i,enemy){
- const {box,cyl,ball,finish}=kit()
- for(const s of both){
-  if(i===0)for(const f of both){
-   const x=s*1.5,z=f*2.94
-   box(0xab4629,x,1.21,z,1.16,.33,.4)
-   box(0xd47743,x,1.37,z,1.26,.09,.48)
-   for(let j=0;j<13;j++){
-    const dx=x+Math.cos(j*5)*.52,dz=z+Math.sin(j*2)*.16
-    ball(0x609633,dx,1.46+.08*Math.sin(j),dz,.31,.22,.3)
-    ball([0xff5145,0xffdf31,0xffeac0][j%3],dx,1.58+.11*Math.sin(j),dz,.165)
-   }
+function dress(g, i, enemy) {
+  const { box, cyl, ball, finish } = kit()
+  for (const s of both) {
+    if (i === 0)
+      for (const f of both) {
+        const x = s * 1.5,
+          z = f * 2.94
+        box(0xab4629, x, 1.21, z, 1.16, 0.33, 0.4)
+        box(0xd47743, x, 1.37, z, 1.26, 0.09, 0.48)
+        for (let j = 0; j < 13; j++) {
+          const dx = x + Math.cos(j * 5) * 0.52,
+            dz = z + Math.sin(j * 2) * 0.16
+          ball(0x609633, dx, 1.46 + 0.08 * Math.sin(j), dz, 0.31, 0.22, 0.3)
+          ball([0xff5145, 0xffdf31, 0xffeac0][j % 3], dx, 1.58 + 0.11 * Math.sin(j), dz, 0.165)
+        }
+      }
+    if (i === 1)
+      for (const f of both) {
+        const x = s * 3.28,
+          z = f * 3.18
+        box(black, x, 1.52, z, 0.29, 0.38, 0.29)
+        box(0xffbd41, x, 1.55, z, 0.31, 0.29, 0.31, 0, 0, 0, 'glow')
+        box(brass, x, 1.78, z, 0.39, 0.11, 0.39)
+        cyl(brass, x, 1.88, z, 0.12, 0.15)
+      }
+    if (i === 3) {
+      box(beam, 2.78, 1.04, s * 2.66, 0.79, 1.62, 0.74)
+      for (let j = 0; j < 6; j++) box(0xa75c2a, 2.78, 0.37 + 0.27 * j, s * 2.66, 0.85, 0.2, 0.81)
+      for (const f of both) box(metal, 2.78 + 0.27 * f, 1.09, s * 2.66, 0.09, 1.71, 0.84)
+    }
   }
-  if(i===1)for(const f of both){
-   const x=s*3.28,z=f*3.18
-   box(black,x,1.52,z,.29,.38,.29)
-   box(0xffbd41,x,1.55,z,.31,.29,.31,0,0,0,'glow')
-   box(brass,x,1.78,z,.39,.11,.39)
-   cyl(brass,x,1.88,z,.12,.15)
+  if (i === 2) {
+    cyl(brass, 1.43, 5.97, 1.68, 0.096, 3.62)
+    ball(gold, 1.43, 7.86, 1.68, 0.21)
+    for (let j = 0; j < 20; j++) {
+      const x = 1.5 + 0.101 * j,
+        y = 7.1 + 0.095 * Math.sin(j * 0.32)
+      box(
+        enemy ? 0xc32a25 : 0xffac19,
+        x,
+        y,
+        1.68 + 0.19 * Math.sin(j * 0.38),
+        0.127,
+        1.05 - Math.max(0, j - 13) * 0.081,
+        0.045,
+        0,
+        0.2 * Math.cos(j * 0.38),
+        0,
+      )
+    }
+    box(0x4e3829, 2.08, 7.19, 1.94, 0.44, 0.44, 0.035, 0, 0, 0.785)
+    box(0xffce55, 2.08, 7.19, 1.97, 0.22, 0.22, 0.04, 0, 0, 0.785)
   }
-  if(i===3){
-   box(beam,2.78,1.04,s*2.66,.79,1.62,.74)
-   for(let j=0;j<6;j++)box(0xa75c2a,2.78,.37+.27*j,s*2.66,.85,.2,.81)
-   for(const f of both)box(metal,2.78+.27*f,1.09,s*2.66,.09,1.71,.84)
-  }
- }
- if(i===2){
-  cyl(brass,1.43,5.97,1.68,.096,3.62);ball(gold,1.43,7.86,1.68,.21)
-  for(let j=0;j<20;j++){
-   const x=1.5+.101*j,y=7.1+.095*Math.sin(j*.32)
-   box(enemy?0xc32a25:0xffac19,x,y,1.68+.19*Math.sin(j*.38),.127,1.05-Math.max(0,j-13)*.081,.045,0,.2*Math.cos(j*.38),0)
-  }
-  box(0x4e3829,2.08,7.19,1.94,.44,.44,.035,0,0,.785)
-  box(0xffce55,2.08,7.19,1.97,.22,.22,.04,0,0,.785)
- }
- finish(g)
+  finish(g)
 }
-function weapon(g,kind){
- const {box,cyl,finish}=kit()
- cyl(black,0,-.36,0,1.27,.25)
- cyl(brass,0,-.21,0,1.13,.096)
- box(metal,0,.08,.07,1.13,.82,1.37)
- box(edge,0,.49,0,.97,.062,1.26)
- for(const s of both)cyl(brass,s*.55,.08,0,.53,.21,'x')
- if(kind===2){
-  box(black,0,.12,-.09,1.46,.93,1.85)
-  for(let x=-1;x<=1;x++)for(const y of both){
-   cyl(edge,x*.45,.13+y*.21,-1.03,.415,.15,'z')
-   cyl(0x962e1d,x*.45,.13+y*.21,-1.14,.29,.16,'z')
+function weapon(g, kind) {
+  const { box, cyl, finish } = kit()
+  cyl(black, 0, -0.36, 0, 1.27, 0.25)
+  cyl(brass, 0, -0.21, 0, 1.13, 0.096)
+  box(metal, 0, 0.08, 0.07, 1.13, 0.82, 1.37)
+  box(edge, 0, 0.49, 0, 0.97, 0.062, 1.26)
+  for (const s of both) cyl(brass, s * 0.55, 0.08, 0, 0.53, 0.21, 'x')
+  if (kind === 2) {
+    box(black, 0, 0.12, -0.09, 1.46, 0.93, 1.85)
+    for (let x = -1; x <= 1; x++)
+      for (const y of both) {
+        cyl(edge, x * 0.45, 0.13 + y * 0.21, -1.03, 0.415, 0.15, 'z')
+        cyl(0x962e1d, x * 0.45, 0.13 + y * 0.21, -1.14, 0.29, 0.16, 'z')
+      }
+  } else {
+    const d = kind === 1 ? 0.38 : 0.56
+    for (const a of kind === 3 ? both : [0]) {
+      const x = a * 0.26,
+        diam = kind === 3 ? 0.32 : d
+      cyl(metal, x, 0.1, -1.63, diam, 2.91, 'z')
+      for (const z of [-0.74, -1.1, -2.7, -3])
+        cyl(z === -1.1 ? brass : edge, x, 0.1, z, diam * 1.22, 0.18, 'z')
+      cyl(black, x, 0.1, -3.12, diam * 0.72, 0.11, 'z')
+    }
   }
- }else{
-  const d=kind===1?.38:.56
-  for(const a of kind===3?both:[0]){
-   const x=a*.26,diam=kind===3?.32:d
-   cyl(metal,x,.1,-1.63,diam,2.91,'z')
-   for(const z of [-.74,-1.1,-2.7,-3])cyl(z===-1.1?brass:edge,x,.1,z,diam*1.22,.18,'z')
-   cyl(black,x,.1,-3.12,diam*.72,.11,'z')
-  }
- }
- finish(g)
+  finish(g)
 }
 
-function limb(g,lower){
- const {box,cyl,finish}=kit()
- // The long axis spans one unit and stretches between its two bearings.
- box(black,0,0,0,.57,.94,.69)
- box(metal,0,-.02,0,.74,.7,.81)
- for(const s of both){
-  box(lower?0x475058:0x80512b,0,-.06,s*.41,.56,.52,.08)
-  box(edge,s*.36,0,0,.17,.84,.63)
-  cyl(silver,0,.1,s*.59,.14,.73)
-  cyl(brass,0,-.17,s*.59,.23,.31)
-  cyl(black,0,-.014,s*.59,.25,.055)
-  for(const t of both)box(brass,0,t*.31,0,.87,.043,.92)
- }
- if(lower)for(let j=0;j<3;j++)box(gold,0,-.17+j*.108,.47,.56,.037,.04,0,0,-.09)
- finish(g)
-}
-function joint(g){
- const {cyl,finish}=kit()
- cyl(black,0,0,0,1.25,1.25,'z')
- for(const s of both){
-  cyl(edge,0,0,s*.63,1.14,.13,'z')
-  cyl(0xab6e35,0,0,s*.719,.83,.12,'z')
-  cyl(metal,0,0,s*.804,.62,.13,'z')
-  cyl(silver,0,0,s*.88,.34,.09,'z')
-  for(let j=0;j<8;j++)cyl(silver,.49*Math.cos(j*.785),.49*Math.sin(j*.785),s*.741,.087,.109,'z')
- }
- finish(g)
-}
-function pad(g){
- const {box,cyl,finish}=kit()
- box(black,0,.19,0,1.46,.38,1.87)
- box(metal,0,.45,0,1.32,.26,1.62)
- cyl(edge,0,.68,0,1.19,.38)
- cyl(brass,0,.78,0,1.22,.1)
- for(let j=-2;j<=2;j++)box(edge,0,.2,j*.39,1.56,.25,.21)
- finish(g)
-}
-const up=V(0,1,0)
-function link(node,start,end){
- node.position.copy(start).lerp(end,.5)
- node.scale.y=start.distanceTo(end)
- node.quaternion.setFromUnitVectors(up,end.clone().sub(start).normalize())
-}
-export class Rig{
- constructor(scene,enemy){
-  this.root=group(scene)
-  this.body=group(this.root)
-  this.enemy=enemy
-  this.body.add(prefab('house'+enemy,g=>timber(g,enemy)))
-  this.phase=0;this.legs=[];this.faces=[];this.turrets=[];this.trim=[]
-  for(let j=0;j<4;j++){
-   this.trim.push(prefab('decor'+j+enemy,g=>dress(g,j,enemy)))
-   this.body.add(this.trim[j])
+function limb(g, lower) {
+  const { box, cyl, finish } = kit()
+  // The long axis spans one unit and stretches between its two bearings.
+  box(black, 0, 0, 0, 0.57, 0.94, 0.69)
+  box(metal, 0, -0.02, 0, 0.74, 0.7, 0.81)
+  for (const s of both) {
+    box(lower ? 0x475058 : 0x80512b, 0, -0.06, s * 0.41, 0.56, 0.52, 0.08)
+    box(edge, s * 0.36, 0, 0, 0.17, 0.84, 0.63)
+    cyl(silver, 0, 0.1, s * 0.59, 0.14, 0.73)
+    cyl(brass, 0, -0.17, s * 0.59, 0.23, 0.31)
+    cyl(black, 0, -0.014, s * 0.59, 0.25, 0.055)
+    for (const t of both) box(brass, 0, t * 0.31, 0, 0.87, 0.043, 0.92)
   }
-  for(const s of both)for(const f of both){
-   const k={s,f,hip:prefab('joint',joint),knee:prefab('joint',joint),a:prefab('upper',g=>limb(g,false)),b:prefab('lower',g=>limb(g,true)),pad:prefab('pad',pad)}
-   this.legs.push(k);this.root.add(k.hip,k.knee,k.a,k.b,k.pad)
+  if (lower)
+    for (let j = 0; j < 3; j++) box(gold, 0, -0.17 + j * 0.108, 0.47, 0.56, 0.037, 0.04, 0, 0, -0.09)
+  finish(g)
+}
+function joint(g) {
+  const { cyl, finish } = kit()
+  cyl(black, 0, 0, 0, 1.25, 1.25, 'z')
+  for (const s of both) {
+    cyl(edge, 0, 0, s * 0.63, 1.14, 0.13, 'z')
+    cyl(0xab6e35, 0, 0, s * 0.719, 0.83, 0.12, 'z')
+    cyl(metal, 0, 0, s * 0.804, 0.62, 0.13, 'z')
+    cyl(silver, 0, 0, s * 0.88, 0.34, 0.09, 'z')
+    for (let j = 0; j < 8; j++)
+      cyl(silver, 0.49 * Math.cos(j * 0.785), 0.49 * Math.sin(j * 0.785), s * 0.741, 0.087, 0.109, 'z')
   }
- }
- update(p,t,dt,stomp){
-  this.root.visible=!!p.hp;if(!p.hp)return
-  const lift=ease(0,1,p.lift),pace=Math.min(1,Math.abs(p.vel)*.3+Math.abs(p.turn))
-  this.phase+=dt*(Math.abs(p.vel)*.18+Math.abs(p.turn)*.92)
-  const bob=Math.sin(this.phase*4*Math.PI)*.083*pace+.026*Math.sin(t*2)*lift
-  this.body.position.set(p.x,deck(p)+bob,p.z)
-  this.body.rotation.set(.017*pace*Math.sin(this.phase*2*Math.PI),-p.yaw,-p.turn*.033,'YXZ')
-  this.body.updateMatrixWorld()
-  for(let j=0;j<4;j++){
-   const key='panel'+[j,p.armor[j],p.wear[j]===100].join('-')
-   if(this.faces[j]?.name!==key){
-    if(this.faces[j])this.body.remove(this.faces[j])
-    const face=prefab(key,g=>side(g,j,p.armor[j],p.wear[j]===100))
-    face.name=key;face.rotation.y=Math.PI-j*Math.PI/2
-    face.position.set(Math.sin(face.rotation.y)*(j%2?2.2:2.31),0,Math.cos(face.rotation.y)*2.31)
-    this.body.add(face);this.faces[j]=face
-   }
-   this.trim[j].visible=p.decor[j]
-  }
-  for(let i=0;i<3;i++){
-   const id=p.weapons[i],key='gun'+id
-   if(this.turrets[i]?.name!==key){
-    if(this.turrets[i])this.body.remove(this.turrets[i])
-    const gun=prefab(key,g=>weapon(g,id));gun.name=key
-    const [x,z,y]=slots[i];gun.position.set(x,y+.15,z)
-    this.turrets[i]=gun;this.body.add(gun)
-   }
-   this.turrets[i].rotation.set(i===p.slot?p.pitch:0,i===p.slot?p.yaw-p.aim:0,0,'YXZ')
-  }
-  for(const leg of this.legs){
-   const {s,f,hip,knee,pad}=leg
-   const target=offset(p,s*(2.73+1.65*lift),f*(2.23+.84*lift))
-   let phase=(this.phase+(s*f>0?.5:0))%1
-   if(!leg.anchor||Math.hypot(leg.anchor.x-target.x,leg.anchor.z-target.z)>7){
-    leg.anchor=V(target.x,height(target.x,target.z),target.z)
-   }
-   const foot=leg.anchor.clone()
-   if(phase<.49&&pace>.055&&lift===1){
-    if(!leg.start){
-     leg.start=foot.clone()
-     const future=offset({...p,yaw:p.yaw+p.turn*.31},s*4.38,f*3.07-p.vel*.31)
-     leg.goal=V(future.x,height(future.x,future.z),future.z)
+  finish(g)
+}
+function pad(g) {
+  const { box, cyl, finish } = kit()
+  box(black, 0, 0.19, 0, 1.46, 0.38, 1.87)
+  box(metal, 0, 0.45, 0, 1.32, 0.26, 1.62)
+  cyl(edge, 0, 0.68, 0, 1.19, 0.38)
+  cyl(brass, 0, 0.78, 0, 1.22, 0.1)
+  for (let j = -2; j <= 2; j++) box(edge, 0, 0.2, j * 0.39, 1.56, 0.25, 0.21)
+  finish(g)
+}
+const up = V(0, 1, 0)
+function link(node, start, end) {
+  node.position.copy(start).lerp(end, 0.5)
+  node.scale.y = start.distanceTo(end)
+  node.quaternion.setFromUnitVectors(up, end.clone().sub(start).normalize())
+}
+export class Rig {
+  constructor(scene, enemy) {
+    this.root = group(scene)
+    this.body = group(this.root)
+    this.enemy = enemy
+    this.body.add(prefab('house' + enemy, (g) => timber(g, enemy)))
+    this.phase = 0
+    this.legs = []
+    this.faces = []
+    this.turrets = []
+    this.trim = []
+    for (let j = 0; j < 4; j++) {
+      this.trim.push(prefab('decor' + j + enemy, (g) => dress(g, j, enemy)))
+      this.body.add(this.trim[j])
     }
-    foot.lerpVectors(leg.start,leg.goal,ease(0,.49,phase))
-    foot.y+=Math.sin(phase*Math.PI/.49)*.93
-   }else{
-    if(leg.start){
-     leg.anchor.copy(leg.goal);foot.copy(leg.goal);leg.start=null
-     if(stomp)stomp(foot)
-    }
-    if(pace<.055||lift<1){
-     leg.anchor.lerp(V(target.x,height(target.x,target.z),target.z),1-Math.exp(-dt*6))
-     foot.copy(leg.anchor)
-    }
-   }
-   pad.position.copy(foot);pad.rotation.y=-p.yaw
-   hip.position.copy(this.body.localToWorld(V(s*2.95,-.4,f*2.31)))
-   const ankle=foot.clone().add(V(0,.79,0))
-   const mid=ankle.clone().lerp(hip.position,.5)
-   // Solve the outer knee on the plane through the socket and planted ankle.
-   const axis=ankle.clone().sub(hip.position),d=axis.length();axis.normalize()
-   const normal=V(s,0,f*.28).applyAxisAngle(up,-p.yaw)
-   normal.addScaledVector(axis,-normal.dot(axis)).normalize()
-   const extension=mix(.73,2.39,lift)
-   knee.position.copy(mid).addScaledVector(normal,Math.sqrt(Math.max(.18,extension*extension-d*d*.25)))
-   hip.rotation.y=knee.rotation.y=-p.yaw+s*.32
-   link(leg.a,hip.position,knee.position);link(leg.b,knee.position,ankle)
+    for (const s of both)
+      for (const f of both) {
+        const k = {
+          s,
+          f,
+          hip: prefab('joint', joint),
+          knee: prefab('joint', joint),
+          a: prefab('upper', (g) => limb(g, false)),
+          b: prefab('lower', (g) => limb(g, true)),
+          pad: prefab('pad', pad),
+        }
+        this.legs.push(k)
+        this.root.add(k.hip, k.knee, k.a, k.b, k.pad)
+      }
   }
- }
+  update(p, t, dt, stomp) {
+    this.root.visible = !!p.hp
+    if (!p.hp) return
+    const lift = ease(0, 1, p.lift),
+      pace = Math.min(1, Math.abs(p.vel) * 0.3 + Math.abs(p.turn))
+    this.phase += dt * (Math.abs(p.vel) * 0.18 + Math.abs(p.turn) * 0.92)
+    const bob = Math.sin(this.phase * 4 * Math.PI) * 0.083 * pace + 0.026 * Math.sin(t * 2) * lift
+    this.body.position.set(p.x, deck(p) + bob, p.z)
+    this.body.rotation.set(
+      0.017 * pace * Math.sin(this.phase * 2 * Math.PI),
+      -p.yaw,
+      -p.turn * 0.033,
+      'YXZ',
+    )
+    this.body.updateMatrixWorld()
+    for (let j = 0; j < 4; j++) {
+      const key = 'panel' + [j, p.armor[j], p.wear[j] === 100].join('-')
+      if (this.faces[j]?.name !== key) {
+        if (this.faces[j]) this.body.remove(this.faces[j])
+        const face = prefab(key, (g) => side(g, j, p.armor[j], p.wear[j] === 100))
+        face.name = key
+        face.rotation.y = Math.PI - (j * Math.PI) / 2
+        face.position.set(
+          Math.sin(face.rotation.y) * (j % 2 ? 2.2 : 2.31),
+          0,
+          Math.cos(face.rotation.y) * 2.31,
+        )
+        this.body.add(face)
+        this.faces[j] = face
+      }
+      this.trim[j].visible = p.decor[j]
+    }
+    for (let i = 0; i < 3; i++) {
+      const id = p.weapons[i],
+        key = 'gun' + id
+      if (this.turrets[i]?.name !== key) {
+        if (this.turrets[i]) this.body.remove(this.turrets[i])
+        const gun = prefab(key, (g) => weapon(g, id))
+        gun.name = key
+        const [x, z, y] = slots[i]
+        gun.position.set(x, y + 0.15, z)
+        this.turrets[i] = gun
+        this.body.add(gun)
+      }
+      this.turrets[i].rotation.set(
+        i === p.slot ? p.pitch : 0,
+        i === p.slot ? p.yaw - p.aim : i === 1 ? -0.56 : i === 2 ? 0.56 : 0,
+        0,
+        'YXZ',
+      )
+    }
+    for (const leg of this.legs) {
+      const { s, f, hip, knee, pad } = leg
+      const target = offset(p, s * (2.73 + 1.65 * lift), f * (2.23 + 0.84 * lift))
+      let phase = (this.phase + (s * f > 0 ? 0.5 : 0)) % 1
+      if (!leg.anchor || Math.hypot(leg.anchor.x - target.x, leg.anchor.z - target.z) > 7) {
+        leg.anchor = V(target.x, height(target.x, target.z), target.z)
+      }
+      const foot = leg.anchor.clone()
+      if (phase < 0.49 && pace > 0.055 && lift === 1) {
+        if (!leg.start) {
+          leg.start = foot.clone()
+          const future = offset({ ...p, yaw: p.yaw + p.turn * 0.31 }, s * 4.38, f * 3.07 - p.vel * 0.31)
+          leg.goal = V(future.x, height(future.x, future.z), future.z)
+        }
+        foot.lerpVectors(leg.start, leg.goal, ease(0, 0.49, phase))
+        foot.y += Math.sin((phase * Math.PI) / 0.49) * 0.93
+      } else {
+        if (leg.start) {
+          leg.anchor.copy(leg.goal)
+          foot.copy(leg.goal)
+          leg.start = null
+          if (stomp) stomp(foot)
+        }
+        if (pace < 0.055 || lift < 1) {
+          leg.anchor.lerp(V(target.x, height(target.x, target.z), target.z), 1 - Math.exp(-dt * 6))
+          foot.copy(leg.anchor)
+        }
+      }
+      pad.position.copy(foot)
+      pad.rotation.y = -p.yaw
+      hip.position.copy(this.body.localToWorld(V(s * 2.95, -0.4, f * 2.31)))
+      const ankle = foot.clone().add(V(0, 0.79, 0))
+      const mid = ankle.clone().lerp(hip.position, 0.5)
+      // Solve the outer knee on the plane through the socket and planted ankle.
+      const axis = ankle.clone().sub(hip.position),
+        d = axis.length()
+      axis.normalize()
+      const normal = V(s, 0, f * 0.28).applyAxisAngle(up, -p.yaw)
+      normal.addScaledVector(axis, -normal.dot(axis)).normalize()
+      const extension = mix(0.73, 2.39, lift)
+      knee.position
+        .copy(mid)
+        .addScaledVector(normal, Math.sqrt(Math.max(0.18, extension * extension - d * d * 0.25)))
+      hip.rotation.y = knee.rotation.y = -p.yaw + s * 0.32
+      link(leg.a, hip.position, knee.position)
+      link(leg.b, knee.position, ankle)
+    }
+  }
 }
-

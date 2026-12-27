@@ -1,207 +1,483 @@
-import {Settings,Volume2,VolumeX,Users,Sun,MapPin,Hammer,X,Shield,Footprints,Cog,Trees,Box,ChevronRight,Maximize,Keyboard,Target,Crosshair,PackageOpen,TriangleAlert,Route,Flag,MousePointer2,Mouse,Mountain,MoveUp,House,Sunset,ArrowUp,Check,Wrench,LockKeyhole,Eye} from 'lucide'
-import {parts,materials,guns,mounts,decor,prices,maxHP} from './game'
-import {height,road,radius,noise,distance,heading,wrap,clamp} from './land'
+import {
+  Settings,
+  Volume2,
+  VolumeX,
+  Users,
+  Sun,
+  MapPin,
+  Hammer,
+  X,
+  Shield,
+  Footprints,
+  Cog,
+  Maximize,
+  Keyboard,
+  House,
+  Sunset,
+  ArrowUp,
+} from 'lucide'
+import { parts, materials, guns, mounts, decor, prices, maxHP } from './game'
+import { height, road, radius, noise, clamp } from './land'
 import './ui.css'
-const $=id=>document.getElementById(id)
-const ic=(data,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${data.map(([tag,attr])=>`<${tag} ${Object.entries(attr).map(([k,v])=>k+'="'+v+'"').join(' ')}/>`).join('')}</svg>`
-const emblem=`<svg class="crest" viewBox="0 0 64 64" fill="currentColor"><path fill="#142125" d="M3 8L32 3l29 5v27L32 61 3 35Z"/><path fill-rule="evenodd" d="M2 6 32 1l30 5v30L32 63 2 36Zm4 3v25l26 23 26-23V9L32 5Z"/><path d="M11 28 32 10l8 7v-5h6v10l7 6-3 4-18-15-18 15zm7 3 14-11 14 11v8L32 51 18 39Z"/><path fill="#142125" d="M26 31h5v5h-5zm7 0h5v5h-5zm-7 7h5v5h-5zm7 0h5v5h-5z"/></svg>`
-const resources=[
- '<svg viewBox="0 0 28 26"><g stroke="#452e1d"><path fill="#bc783c" d="M2 15 14 8l6 6-12 9ZM12 17l10-8 5 7-10 8Z"/><path fill="#d79854" d="M5 9 18 2q6 1 5 7l-12 8Z"/><g fill="#efbb71"><circle cx="6" cy="19" r="4.5"/><circle cx="15" cy="20" r="4"/><circle cx="9" cy="12" r="4.5"/></g><path fill="none" d="m12 9 8-5M6 17q-3 3 1 4m8-3q-3 2 1 4M9 10q-3 3 1 4"/></g></svg>',
- '<svg viewBox="0 0 28 26"><path fill="#748995" stroke="#24343e" d="m1 14 15-8 10 3 1 7-16 8-10-4Z"/><path fill="#c9dae2" d="m2 14 8 3 15-8-8-3Z"/><path fill="#9db0ba" stroke="#384353" d="m5 9 13-7 7 2 1 6-14 7-9-3Z"/><path fill="#eaf6ff" d="m5 9 7 2 13-7-7-2Z"/><path fill="#758794" d="m12 11 13-7 1 6-14 7Z"/></svg>',
- ic(Cog,24)]
-function stock(values){return values.map((n,i)=>n?`<span title="${['Timber','Metal','Gears'][i]}">${resources[i]} ${n}</span>`:'').join('')}
-function art(i){
- const paths=[
- '<path d="m18 19 11-7h24l5 7h29v8H59l-9 8H21L4 29V17h12zM65 17v12h5V17zm19-2h10v16H84zM26 7h18v4H26zM14 32h10l-3 7H10zm35 0h7l6 7H51z"/><circle cx="34" cy="24" r="9" fill="#384042"/><circle cx="34" cy="24" r="6"/><path d="M8 20h9v3H8zm0 5h9v3H8z" fill="#384042"/>',
- '<path d="M2 14h14l3 3h18v-4h13l5 7h37v3H55v2h37v3H55v2h37v3H53l-5 4H28l-7-7H7L2 32zm25-3h16v4H27zm38 7h4v17h-4zm20 0h5v17h-5z"/><path fill="#384042" d="M29 19h4v12h-4zm7 0h4v12h-4zm7 0h4v12h-4z"/>',
- '<path d="m6 22 55-17 13 2 8 23-53 13-14-3z"/><path fill="#384042" d="m66 8 9 3 6 18-9-2zM17 26l44-12 1 3-44 12zm4 7 43-12 1 3-43 12z"/><path d="m73 6 10-3 10 3-5 5-12 3zm6 11 11-3 8 2-5 6-11 3z"/>',
- '<path d="M4 21h13l9-9h34l7 6h29v4H55v3h41v4H67l-7 4H29l-14-5-11 2zM22 32h9l-7 7H14zM36 5h20v5H36Z"/>'
- ]
- return `<svg viewBox="0 0 100 48" fill="currentColor" class="gun">${paths[i]}</svg>`
+const $ = (id) => document.getElementById(id)
+const ic = (data, size = 20) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${data
+    .map(
+      ([tag, attr]) =>
+        `<${tag} ${Object.entries(attr)
+          .map(([k, v]) => k + '="' + v + '"')
+          .join(' ')}/>`,
+    )
+    .join('')}</svg>`
+const emblem = `<svg class="crest" viewBox="0 0 64 64" fill="currentColor"><path fill="#142125" d="M3 8L32 3l29 5v27L32 61 3 35Z"/><path fill-rule="evenodd" d="M2 6 32 1l30 5v30L32 63 2 36Zm4 3v25l26 23 26-23V9L32 5Z"/><path d="M11 28 32 10l8 7v-5h6v10l7 6-3 4-18-15-18 15zm7 3 14-11 14 11v8L32 51 18 39Z"/><path fill="#142125" d="M26 31h5v5h-5zm7 0h5v5h-5zm-7 7h5v5h-5zm7 0h5v5h-5z"/></svg>`
+const resources = [
+  '<svg viewBox="0 0 28 26"><g stroke="#452e1d"><path fill="#bc783c" d="M2 15 14 8l6 6-12 9ZM12 17l10-8 5 7-10 8Z"/><path fill="#d79854" d="M5 9 18 2q6 1 5 7l-12 8Z"/><g fill="#efbb71"><circle cx="6" cy="19" r="4.5"/><circle cx="15" cy="20" r="4"/><circle cx="9" cy="12" r="4.5"/></g><path fill="none" d="m12 9 8-5M6 17q-3 3 1 4m8-3q-3 2 1 4M9 10q-3 3 1 4"/></g></svg>',
+  '<svg viewBox="0 0 28 26"><path fill="#748995" stroke="#24343e" d="m1 14 15-8 10 3 1 7-16 8-10-4Z"/><path fill="#c9dae2" d="m2 14 8 3 15-8-8-3Z"/><path fill="#9db0ba" stroke="#384353" d="m5 9 13-7 7 2 1 6-14 7-9-3Z"/><path fill="#eaf6ff" d="m5 9 7 2 13-7-7-2Z"/><path fill="#758794" d="m12 11 13-7 1 6-14 7Z"/></svg>',
+  ic(Cog, 24),
+]
+function stock(values) {
+  return values
+    .map((n, i) =>
+      n ? `<span title="${['Timber', 'Metal', 'Gears'][i]}">${resources[i]} ${n}</span>` : '',
+    )
+    .join('')
 }
-const hints=[['WASD','Drive'],['Shift','Boost'],['Space','Sit down'],['RMB','Aim'],['LMB','Fire']]
-const controls=[['W / S','Drive forward / reverse'],['A / D','Turn the house'],['Shift','Long stride'],['Space','Sit or stand · 3.4 seconds'],['Left click','Fire at the pointer'],['Right drag','Orbit / aim the camera'],['Scroll','Zoom in or out'],['C','Switch to gun sight'],['1 / 2 / 3','Select mount'],['R','Reload weapon'],['B','Workshop'],['M','Expand terrain map'],['H','Hide or show HUD'],['Esc','Settings / resume']]
-function bakeMap(){
- const map=document.createElement('canvas');map.width=map.height=720
- const ctx=map.getContext('2d')
- const k=720/(radius*2)
- for(let j=0;j<720;j++)for(let i=0;i<720;i++){
-  const x=(i-360)/k,z=(j-360)/k,h=height(x,z)
-  let b=clamp(.96+(h-height(x-1,z-1))*.34,.54,1.24)
-  if((h*2)%6<.45)b*=.78
-  const rgb=h<.1?[60,116,131]:Math.abs(x-road(z))<3?[197,168,114]:noise(x/22,z/22)<.5?[66,91,61]:[100,117,70]
-  ctx.fillStyle='rgb('+rgb.map(v=>v*b).join(',')+')';ctx.fillRect(i,j,1,1)
- }
- return map
+function art(i) {
+  const paths = [
+    '<path d="m18 19 11-7h24l5 7h29v8H59l-9 8H21L4 29V17h12zM65 17v12h5V17zm19-2h10v16H84zM26 7h18v4H26zM14 32h10l-3 7H10zm35 0h7l6 7H51z"/><circle cx="34" cy="24" r="9" fill="#384042"/><circle cx="34" cy="24" r="6"/><path d="M8 20h9v3H8zm0 5h9v3H8z" fill="#384042"/>',
+    '<path d="M2 14h14l3 3h18v-4h13l5 7h37v3H55v2h37v3H55v2h37v3H53l-5 4H28l-7-7H7L2 32zm25-3h16v4H27zm38 7h4v17h-4zm20 0h5v17h-5z"/><path fill="#384042" d="M29 19h4v12h-4zm7 0h4v12h-4zm7 0h4v12h-4z"/>',
+    '<path d="m6 22 55-17 13 2 8 23-53 13-14-3z"/><path fill="#384042" d="m66 8 9 3 6 18-9-2zM17 26l44-12 1 3-44 12zm4 7 43-12 1 3-43 12z"/><path d="m73 6 10-3 10 3-5 5-12 3zm6 11 11-3 8 2-5 6-11 3z"/>',
+    '<path d="M4 21h13l9-9h34l7 6h29v4H55v3h41v4H67l-7 4H29l-14-5-11 2zM22 32h9l-7 7H14zM36 5h20v5H36Z"/>',
+  ]
+  return `<svg viewBox="0 0 100 48" fill="currentColor" class="gun">${paths[i]}</svg>`
 }
-function radar(canvas,map,w,p,dir,full){
- const ctx=canvas.getContext('2d'),s=canvas.width,scale=s/(full?840:205)
- ctx.save();ctx.fillStyle='#1e302c';ctx.fillRect(0,0,s,s)
- ctx.translate(s/2,s/2)
- if(!full)ctx.rotate(-dir)
- ctx.scale(scale,scale)
- if(!full)ctx.translate(-p.x,-p.z)
- ctx.drawImage(map,-radius,-radius,radius*2,radius*2)
- ctx.strokeStyle='#fff3';ctx.lineWidth=.7/scale
- for(let j=-400;j<401;j+=50){
-  ctx.beginPath();ctx.moveTo(j,-400);ctx.lineTo(j,400);ctx.moveTo(-400,j);ctx.lineTo(400,j);ctx.stroke()
- }
- ctx.strokeStyle='#f1e5b9aa';ctx.lineWidth=2/scale;ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke()
- for(const c of w.chests){
-  if(c.ready>w.time)continue
-  ctx.save();ctx.translate(c.x,c.z);ctx.rotate(.785);ctx.fillStyle='#ffd056';ctx.strokeStyle='#271e15';ctx.lineWidth=2/scale
-  const d=(full?9:16)/scale
-  ctx.fillRect(-d/2,-d/2,d,d);ctx.strokeRect(-d/2,-d/2,d,d);ctx.restore()
- }
- for(const a of w.actors)if(p!==a&&a.hp>0){
-  ctx.fillStyle='#fb5b48';ctx.strokeStyle='#672922';ctx.beginPath();ctx.arc(a.x,a.z,(full?6:10)/scale,0,Math.PI*2);ctx.fill();ctx.stroke()
- }
- ctx.translate(p.x,p.z);ctx.scale(1/scale,1/scale)
- ctx.save();ctx.rotate(dir);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-52,-97);ctx.lineTo(52,-97);ctx.fillStyle='#ffffea3d';ctx.fill();ctx.restore()
- ctx.rotate(p.yaw);ctx.beginPath();ctx.moveTo(0,-23);ctx.lineTo(16,17);ctx.lineTo(0,10);ctx.lineTo(-16,17);ctx.closePath();ctx.fillStyle='white';ctx.strokeStyle='#102126';ctx.lineWidth=3;ctx.fill();ctx.stroke();ctx.restore()
+const hints = [
+  ['WASD', 'Drive'],
+  ['Shift', 'Boost'],
+  ['Space', 'Sit down'],
+  ['RMB', 'Orbit'],
+  ['C', 'Gun sight'],
+  ['LMB', 'Fire'],
+]
+const controls = [
+  ['W / S', 'Drive forward / reverse'],
+  ['A / D', 'Turn the house'],
+  ['Shift', 'Long stride'],
+  ['Space', 'Sit or stand · 3.4 seconds'],
+  ['Left click', 'Fire at the pointer'],
+  ['Right drag', 'Orbit / aim the camera'],
+  ['Scroll', 'Zoom in or out'],
+  ['C', 'Switch to gun sight'],
+  ['1 / 2 / 3', 'Select mount'],
+  ['R', 'Reload weapon'],
+  ['B', 'Workshop'],
+  ['M', 'Expand terrain map'],
+  ['H', 'Hide or show HUD'],
+  ['Esc', 'Settings / resume'],
+]
+function bakeMap() {
+  const map = document.createElement('canvas')
+  map.width = map.height = 720
+  const ctx = map.getContext('2d')
+  const pixels = ctx.createImageData(720, 720)
+  const k = 720 / (radius * 2)
+  for (let j = 0; j < 720; j++)
+    for (let i = 0; i < 720; i++) {
+      const x = (i - 360) / k,
+        z = (j - 360) / k,
+        h = height(x, z)
+      let b = clamp(0.96 + (h - height(x - 1, z - 1)) * 0.34, 0.54, 1.24)
+      if ((h * 2) % 6 < 0.45) b *= 0.78
+      const rgb =
+        h < 0.1
+          ? [60, 116, 131]
+          : Math.abs(x - road(z)) < 3
+            ? [197, 168, 114]
+            : noise(x / 22, z / 22) < 0.5
+              ? [66, 91, 61]
+              : [100, 117, 70]
+      const index = 4 * (j * 720 + i)
+      pixels.data[index] = rgb[0] * b
+      pixels.data[index + 1] = rgb[1] * b
+      pixels.data[index + 2] = rgb[2] * b
+      pixels.data[index + 3] = 255
+    }
+  ctx.putImageData(pixels, 0, 0)
+  return map
 }
-export function makeUI(api){
- const hud=$('hud'),map=bakeMap()
- hud.innerHTML=`<div class="fade"></div>
+function radar(canvas, map, w, p, dir, full) {
+  const ctx = canvas.getContext('2d'),
+    s = canvas.width,
+    scale = s / (full ? 840 : 205)
+  ctx.save()
+  ctx.fillStyle = '#1e302c'
+  ctx.fillRect(0, 0, s, s)
+  ctx.translate(s / 2, s / 2)
+  if (!full) ctx.rotate(-dir)
+  ctx.scale(scale, scale)
+  if (!full) ctx.translate(-p.x, -p.z)
+  ctx.drawImage(map, -radius, -radius, radius * 2, radius * 2)
+  ctx.strokeStyle = '#fff3'
+  ctx.lineWidth = 0.7 / scale
+  for (let j = -400; j < 401; j += 50) {
+    ctx.beginPath()
+    ctx.moveTo(j, -400)
+    ctx.lineTo(j, 400)
+    ctx.moveTo(-400, j)
+    ctx.lineTo(400, j)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = '#f1e5b9aa'
+  ctx.lineWidth = 2 / scale
+  ctx.beginPath()
+  ctx.arc(0, 0, radius, 0, Math.PI * 2)
+  ctx.stroke()
+  for (const c of w.chests) {
+    if (c.ready > w.time) continue
+    ctx.save()
+    ctx.translate(c.x, c.z)
+    ctx.rotate(0.785)
+    ctx.fillStyle = '#ffd056'
+    ctx.strokeStyle = '#271e15'
+    ctx.lineWidth = 2 / scale
+    const d = (full ? 9 : 16) / scale
+    ctx.fillRect(-d / 2, -d / 2, d, d)
+    ctx.strokeRect(-d / 2, -d / 2, d, d)
+    ctx.restore()
+  }
+  for (const a of w.actors)
+    if (p !== a && a.hp > 0) {
+      ctx.fillStyle = '#fb5b48'
+      ctx.strokeStyle = '#672922'
+      ctx.beginPath()
+      ctx.arc(a.x, a.z, (full ? 6 : 10) / scale, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+    }
+  ctx.translate(p.x, p.z)
+  ctx.scale(1 / scale, 1 / scale)
+  ctx.save()
+  ctx.rotate(dir)
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.lineTo(-52, -97)
+  ctx.lineTo(52, -97)
+  ctx.fillStyle = '#ffffea3d'
+  ctx.fill()
+  ctx.restore()
+  ctx.rotate(p.yaw)
+  ctx.beginPath()
+  ctx.moveTo(0, -23)
+  ctx.lineTo(16, 17)
+  ctx.lineTo(0, 10)
+  ctx.lineTo(-16, 17)
+  ctx.closePath()
+  ctx.fillStyle = 'white'
+  ctx.strokeStyle = '#102126'
+  ctx.lineWidth = 3
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+export function makeUI(api) {
+  const hud = $('hud'),
+    map = bakeMap()
+  hud.innerHTML = `<div class="fade"></div>
  <section class="brand">${emblem}<strong>OPEN WORLD <b>WAR</b></strong></section>
- <section class="region">${ic(MapPin,16)} Stonepine Valley <i></i><span id="mode">Solo expedition</span></section>
+ <section class="region">${ic(MapPin, 16)} Stonepine Valley <i></i><span id="mode">Solo expedition</span></section>
  <section id="nav"><div id="ticks"></div><div id="bearing"></div></section>
- <section class="utils"><div class="stock" id="resources"></div><button data-do="online" id="online" title="Multiplayer" aria-label="Multiplayer">${ic(Users)}</button><button data-do="settings" title="Settings and controls (Esc)" aria-label="Settings">${ic(Settings,22)}</button></section>
+ <section class="utils"><div class="stock" id="resources"></div><button data-do="online" id="online" title="Multiplayer" aria-label="Multiplayer">${ic(Users)}</button><button data-do="settings" title="Settings and controls (Esc)" aria-label="Settings">${ic(Settings, 22)}</button></section>
  <section class="lowerleft"><button id="radar" data-do="map" title="Valley map (M)"><canvas id="mini" width="368" height="368"></canvas><b id="north">N</b><kbd>M</kbd></button>
- <div id="condition"><div class="line">${ic(Shield,18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
+ <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
  <section class="arsenal"><div id="title"></div><div id="slots"></div></section>
- <section class="actions"><div class="hints">${hints.map(([k,v])=>`<div><span ${k==='Space'?'id="sit"':''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
+ <section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
- document.body.insertAdjacentHTML('beforeend','<div id="overlay" hidden></div>')
- const overlay=$('overlay')
- let panel='',tab=0,selected=0,cache='',nextToast=0,prevSlots='',prevKey='',prevStock='',prevState=''
- function toast(msg){
-  $('toast').textContent=msg;nextToast=performance.now()+2600;$('toast').className='on'
- }
- function open(which=''){
-  panel=which;overlay.hidden=!panel;overlay.innerHTML=''
-  api.pause(!!panel);cache=''
-  if(panel)render()
- }
- function render(){
-  const {p,w,settings,room}=api.state()
-  let title='',label='Stonepine Valley',html=''
-  const button=(a,text,extra='')=>`<button data-do="${a}" ${extra}>${text}</button>`
-  if(panel==='workshop'){
-   title='Workshop';label='Mobile stronghold'
-   const row=(name,info,job,cost,suffix='')=>`<article><div><strong>${name}</strong><small>${info}</small></div>${job?button(job,(cost?'<span class="stock">'+stock(cost)+'</span>':'')+suffix,cost?.some((v,k)=>p.stash[k]<v)?'disabled':''):suffix}</article>`
-   html=`<div class="stock wallet">${stock(p.stash)}</div><nav>${['Armor','Weapons','Chassis','Decor'].map((v,i)=>button('tab '+i,v,i===tab?'class="selected"':'')).join('')}</nav>`
-   if(tab===0){
-    const m=p.armor[selected]
-    html+=`<div class="segments">${parts.map((v,i)=>button('select '+i,v+'<small>'+materials[p.armor[i]].name+'</small>',i===selected?'class="selected"':'')).join('')}</div>
-    <p>${parts[selected]} · ${100-Math.round(p.wear[selected])}% condition. A new panel restores this section.</p>`+
-    materials.map((a,i)=>row(a.name,Math.round(a.resist*100)+'% base damage reduction',i<=m?'':'buy armor '+selected+' '+i,i>m?a.cost:null,i===m?'Fitted':i<m?'—':ic(ArrowUp,16))).join('')
-   }
-   if(tab===1){
-    html+=`<div class="segments">${mounts.map((v,i)=>button('select '+i,v+'<small>'+guns[p.weapons[i]].name+'</small>',i===selected?'class="selected"':'')).join('')}</div><p>Choose a mount above. Fitting a mounted weapon swaps both positions.</p>`
-    html+=guns.map((v,i)=>{
-     const a=p.weapons.indexOf(i),locked=i===3&&!p.rail,active=a===selected
-     return row(art(i)+v.name+' · Lv '+(p.levels[i]+1),Math.round(v.power*(1+.22*p.levels[i]))+' damage · '+v.clip+' rounds · '+v.reload+'s reload',active?'':'buy mount '+selected+' '+i,locked?prices.rail:null,active?'Fitted':locked?'Unlock':a<0?'Fit':'Swap')
-    }).join('')
-    const gun=p.weapons[selected]
-    html+=row('Upgrade '+guns[gun].name,'Adds 22% of base damage',p.levels[gun]<3?'buy gun '+gun:'',prices.gun,p.levels[gun]<3?'Upgrade':'Max')
-   }
-   if(tab===2)html+=row('Hull · '+p.hp+' / '+maxHP,'Restore up to 320 HP and reduce wear on all sections.',p.hp<maxHP||p.wear.some(Boolean)?'buy repair':'',prices.repair,p.hp<maxHP||p.wear.some(Boolean)?'Repair':'Intact')+row('Stride drive · Lv '+(p.drive+1),'Increase walking and boost speed by 15%.',p.drive<3?'buy drive':'',prices.drive,p.drive<3?'Upgrade':'Max')+'<p>Press Space to brace. A seated house takes 26% less damage but cannot walk. Worn legs reduce speed.</p>'
-   if(tab===3)html+=decor.map((name,i)=>row(name,['Bright flowers on the window ledges','Warm lamps on all four rail posts','A gold pennant above the roof','Extra crates strapped to the deck'][i],'buy decor '+i,p.owned[i]?null:prices.decor,p.owned[i]?p.decor[i]?'Remove':'Add':'Craft')).join('')
-   html+='<footer>Walk close to golden crates or destroy a rival to earn materials.</footer>'
+  document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
+  const overlay = $('overlay')
+  let panel = '',
+    tab = 0,
+    selected = 0,
+    cache = '',
+    nextToast = 0,
+    prevSlots = '',
+    prevKey = '',
+    prevStock = '',
+    prevState = ''
+  function toast(msg) {
+    $('toast').textContent = msg
+    nextToast = performance.now() + 2600
+    $('toast').className = 'on'
   }
+  function open(which = '') {
+    panel = which
+    overlay.hidden = !panel
+    overlay.innerHTML = ''
+    api.pause(!!panel)
+    cache = ''
+    if (panel) render()
+  }
+  function render() {
+    const { p, w, settings, room } = api.state()
+    let title = '',
+      label = 'Stonepine Valley',
+      html = ''
+    const button = (a, text, extra = '') => `<button data-do="${a}" ${extra}>${text}</button>`
+    if (panel === 'workshop') {
+      title = 'Workshop'
+      label = 'Mobile stronghold'
+      const row = (name, info, job, cost, suffix = '') =>
+        `<article><div><strong>${name}</strong><small>${info}</small></div>${job ? button(job, (cost ? '<span class="stock">' + stock(cost) + '</span>' : '') + suffix, cost?.some((v, k) => p.stash[k] < v) ? 'disabled' : '') : suffix}</article>`
+      html = `<div class="stock wallet">${stock(p.stash)}</div><nav>${['Armor', 'Weapons', 'Chassis', 'Decor'].map((v, i) => button('tab ' + i, v, i === tab ? 'class="selected"' : '')).join('')}</nav>`
+      if (tab === 0) {
+        const m = p.armor[selected]
+        html +=
+          `<div class="segments">${parts.map((v, i) => button('select ' + i, v + '<small>' + materials[p.armor[i]].name + '</small>', i === selected ? 'class="selected"' : '')).join('')}</div>
+    <p>${parts[selected]} · ${100 - Math.round(p.wear[selected])}% condition. A new panel restores this section.</p>` +
+          materials
+            .map((a, i) =>
+              row(
+                a.name,
+                Math.round(a.resist * 100) + '% base damage reduction',
+                i <= m ? '' : 'buy armor ' + selected + ' ' + i,
+                i > m ? a.cost : null,
+                i === m ? 'Fitted' : i < m ? '—' : ic(ArrowUp, 16),
+              ),
+            )
+            .join('')
+      }
+      if (tab === 1) {
+        html += `<div class="segments">${mounts.map((v, i) => button('select ' + i, v + '<small>' + guns[p.weapons[i]].name + '</small>', i === selected ? 'class="selected"' : '')).join('')}</div><p>Choose a mount above. Fitting a mounted weapon swaps both positions.</p>`
+        html += guns
+          .map((v, i) => {
+            const a = p.weapons.indexOf(i),
+              locked = i === 3 && !p.rail,
+              active = a === selected
+            return row(
+              art(i) + v.name + ' · Lv ' + (p.levels[i] + 1),
+              Math.round(v.power * (1 + 0.22 * p.levels[i])) +
+                ' damage · ' +
+                v.clip +
+                ' rounds · ' +
+                v.reload +
+                's reload',
+              active ? '' : 'buy mount ' + selected + ' ' + i,
+              locked ? prices.rail : null,
+              active ? 'Fitted' : locked ? 'Unlock' : a < 0 ? 'Fit' : 'Swap',
+            )
+          })
+          .join('')
+        const gun = p.weapons[selected]
+        html += row(
+          'Upgrade ' + guns[gun].name,
+          'Adds 22% of base damage',
+          p.levels[gun] < 3 ? 'buy gun ' + gun : '',
+          prices.gun,
+          p.levels[gun] < 3 ? 'Upgrade' : 'Max',
+        )
+      }
+      if (tab === 2)
+        html +=
+          row(
+            'Hull · ' + p.hp + ' / ' + maxHP,
+            'Restore up to 320 HP and reduce wear on all sections.',
+            p.hp < maxHP || p.wear.some(Boolean) ? 'buy repair' : '',
+            prices.repair,
+            p.hp < maxHP || p.wear.some(Boolean) ? 'Repair' : 'Intact',
+          ) +
+          row(
+            'Stride drive · Lv ' + (p.drive + 1),
+            'Increase walking and boost speed by 15%.',
+            p.drive < 3 ? 'buy drive' : '',
+            prices.drive,
+            p.drive < 3 ? 'Upgrade' : 'Max',
+          ) +
+          '<p>Press Space to brace. A seated house takes 26% less damage but cannot walk. Worn legs reduce speed.</p>'
+      if (tab === 3)
+        html += decor
+          .map((name, i) =>
+            row(
+              name,
+              [
+                'Bright flowers on the window ledges',
+                'Warm lamps on all four rail posts',
+                'A gold pennant above the roof',
+                'Extra crates strapped to the deck',
+              ][i],
+              'buy decor ' + i,
+              p.owned[i] ? null : prices.decor,
+              p.owned[i] ? (p.decor[i] ? 'Remove' : 'Add') : 'Craft',
+            ),
+          )
+          .join('')
+      html += '<footer>Walk close to golden crates or destroy a rival to earn materials.</footer>'
+    }
 
-  if(panel==='settings'){
-   title='Field settings'
-   html=`<article><strong>Graphics</strong><div class="segments">${['Low','Balanced','High'].map((x,i)=>button('quality '+i,x,settings.quality===i?'class="selected"':'')).join('')}</div></article>
-   <article><strong>Sound effects</strong>${button('sound',ic(settings.sound?Volume2:VolumeX)+ (settings.sound?' On':' Off'))}</article>
-   <article><strong>Time of day</strong>${button('sunset',settings.sunset?ic(Sunset)+' Sunset':ic(Sun)+' Daylight')}</article>
-   <article><strong>Display</strong>${button('fullscreen',ic(Maximize)+' Fullscreen')}</article>
-   <article><strong>How to play</strong>${button('controls',ic(Keyboard)+' Controls')}</article>
+    if (panel === 'settings') {
+      title = 'Field settings'
+      html = `<article><strong>Graphics</strong><div class="segments">${['Low', 'Balanced', 'High'].map((x, i) => button('quality ' + i, x, settings.quality === i ? 'class="selected"' : '')).join('')}</div></article>
+   <article><strong>Sound effects</strong>${button('sound', ic(settings.sound ? Volume2 : VolumeX) + (settings.sound ? ' On' : ' Off'))}</article>
+   <article><strong>Time of day</strong>${button('sunset', settings.sunset ? ic(Sunset) + ' Sunset' : ic(Sun) + ' Daylight')}</article>
+   <article><strong>Display</strong>${button('fullscreen', ic(Maximize) + ' Fullscreen')}</article>
+   <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
    <p>Defeat the five rival houses. Collect gold crates and refit your walker between battles. Solo progress saves on this browser.</p>
-   ${button(w.multiplayer?'leave':'confirm',w.multiplayer?'Return to solo':'Restart expedition')}
-   ${button('close','Resume','class="primary"')}`
+   ${button(w.multiplayer ? 'leave' : 'confirm', w.multiplayer ? 'Return to solo' : 'Restart expedition')}
+   ${button('close', 'Resume', 'class="primary"')}`
+    }
+    if (panel === 'controls') {
+      title = 'Controls'
+      html =
+        '<div class="keys">' +
+        controls.map(([k, v]) => `<div><kbd>${k}</kbd> ${v}</div>`).join('') +
+        '</div>' +
+        button('settings', 'Back')
+    }
+    if (panel === 'map') {
+      title = 'Valley map'
+      html =
+        '<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Gold diamonds are salvage　 •　 Red dots are rivals</footer>'
+    }
+    if (panel === 'online') {
+      title = 'Multiplayer'
+      html = w.multiplayer
+        ? `<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots connected. Share the game address and this room code with a friend on the same server. The arena stays live while menus are open.</p>${button('leave', 'Return to solo', 'class="primary"')}`
+        : `<p>Fight other pilots in a shared arena. Give your friends the same server address and room code. Each pilot starts with a fresh house. Your solo save stays here.</p><label for="code">Room code · 4–8 letters or digits</label><form id="join"><input id="code" maxlength="8" minlength="4" pattern="[A-Za-z0-9]{4,8}" required autocomplete="off" placeholder="IRON42" value="${Math.random().toString(36).slice(2, 8).toUpperCase()}"><button class="primary">Create or join</button></form><small id="netinfo"></small>`
+    }
+    if (panel === 'online' && (location.protocol === 'file:' || window.OWW_MAPS))
+      html =
+        '<p>This portable edition supports solo play. Launch the Node server in the source package and open its browser address to play with friends.</p>'
+    if (['confirm', 'dead', 'won'].includes(panel)) {
+      title = { confirm: 'Restart expedition?', dead: 'House destroyed', won: 'Valley secured' }[panel]
+      html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged</p>`
+      if (w.multiplayer)
+        html += button('respawn', 'Redeploy', 'class="primary"') + button('leave', 'Return to solo')
+      else
+        html +=
+          '<p>Starting a new expedition replaces your current solo save.</p>' +
+          button('restart', 'New expedition', 'class="primary"') +
+          (panel === 'confirm' ? button('settings', 'Cancel') : '')
+    }
+    overlay.innerHTML = `<div class="panel ${panel}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
+    if ($('join'))
+      $('join').onsubmit = (e) => {
+        e.preventDefault()
+        $('netinfo').textContent = 'Connecting…'
+        api.join($('code').value.toUpperCase())
+      }
   }
-  if(panel==='controls'){title='Controls';html='<div class="keys">'+controls.map(([k,v])=>`<div><kbd>${k}</kbd> ${v}</div>`).join('')+'</div>'+button('settings','Back')}
-  if(panel==='map'){
-   title='Valley map'
-   html='<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Gold diamonds are salvage　 •　 Red dots are rivals</footer>'
+  function dispatch(e) {
+    const el = e.target.closest('button[data-do]')
+    if (!el) return
+    el.blur()
+    const [op, a, b, c] = el.dataset.do.split(' '),
+      { p, settings } = api.state()
+    if (op === 'close') open()
+    else if (op === 'tab') {
+      tab = +a
+      selected = 0
+      render()
+    } else if (op === 'select') {
+      selected = +a
+      render()
+    } else if (op === 'buy') {
+      api.act(['buy', a, +b, +c])
+      render()
+    } else if (op === 'slot') api.act(['slot', +a])
+    else if (op === 'quality' || op === 'sunset' || op === 'sound') {
+      settings[op] = op === 'quality' ? +a : !settings[op]
+      api.apply()
+      render()
+    } else if (op === 'fullscreen') {
+      if (document.fullscreenElement) document.exitFullscreen()
+      else document.documentElement.requestFullscreen().catch(() => toast('Fullscreen unavailable'))
+    } else if (['leave', 'respawn', 'restart'].includes(op)) api.reset(op)
+    else open(op)
   }
-  if(panel==='online'){
-   title='Multiplayer'
-   html=w.multiplayer?`<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots connected. Share the game address and this room code with a friend on the same server. The arena stays live while menus are open.</p>${button('leave','Return to solo','class="primary"')}`:
-   `<p>Fight other pilots in a shared arena. Give your friends the same server address and room code. Each pilot starts with a fresh house. Your solo save stays here.</p><label for="code">Room code · 4–8 letters or digits</label><form id="join"><input id="code" maxlength="8" minlength="4" pattern="[A-Za-z0-9]{4,8}" required autocomplete="off" placeholder="IRON42" value="${Math.random().toString(36).slice(2,8).toUpperCase()}"><button class="primary">Create or join</button></form><small id="netinfo"></small>`
+  hud.addEventListener('click', dispatch)
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && !['dead', 'won'].includes(panel)) open()
+    else dispatch(e)
+  })
+  function update(dir, markers) {
+    const { w, p, room } = api.state()
+    if (performance.now() > nextToast) $('toast').className = ''
+    if (panel === 'map') radar($('bigmap'), map, w, p, 0, true)
+    if (panel === 'workshop' || (panel === 'online' && w.multiplayer)) {
+      const id = JSON.stringify([p.stash, p.weapons, p.decor, p.hp, p.armor, w.actors.length])
+      if (id !== cache) {
+        cache = id
+        render()
+      }
+    }
+    const angle = (Math.round((dir * 180) / Math.PI) + 360) % 360
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+    if (angle !== prevKey) {
+      let ticks = ''
+      for (let i = -80; i <= 80; i++) {
+        const n = (angle + i + 360) % 360
+        if (n % 5 === 0)
+          ticks += `<span style="left:${50 + i * 0.67}%">${n % 45 === 0 ? '<b>' + dirs[n / 45] + '</b>' : n % 15 === 0 ? n : ''}<i></i></span>`
+      }
+      $('ticks').innerHTML = ticks
+      $('bearing').textContent = String(angle).padStart(3, '0') + '°'
+      $('north').style.transform = 'rotate(' + -dir + 'rad) translateY(-415%) rotate(' + dir + 'rad)'
+      prevKey = angle
+    }
+    $('mode').textContent = w.multiplayer
+      ? 'Room ' + room + ' · ' + w.actors.length + ' pilots'
+      : 'Solo expedition'
+    $('online').className = w.multiplayer ? 'selected' : ''
+    radar($('mini'), map, w, p, dir, false)
+    const stash = p.stash.join('-')
+    if (stash !== prevStock) {
+      $('resources').innerHTML = stock(p.stash)
+      prevStock = stash
+    }
+    $('hp').textContent = p.hp + ' / ' + maxHP
+    $('health').style.width = p.hp / 10 + '%'
+    $('health').style.background = p.hp < 300 ? '#ff7a5d' : '#89db8a'
+    const state =
+      p.lift === 0
+        ? 'Seated'
+        : p.lift === 1
+          ? Math.abs(p.vel) > 0.1
+            ? 'Walking'
+            : 'Standing'
+          : (p.sit ? 'Folding ' : 'Rising ') + Math.round((p.sit ? 1 - p.lift : p.lift) * 100) + '%'
+    if (state !== prevState) {
+      $('state').innerHTML = ic(p.lift === 0 ? House : Footprints, 16) + ' ' + state
+      prevState = state
+    }
+    $('speed').textContent = Math.round(Math.abs(p.vel) * 3.6) + ' km/h'
+    $('sit').textContent = p.sit ? 'Stand up' : 'Sit down'
+    const key = JSON.stringify([p.slot, p.weapons, p.ammo, p.reload.map((r) => r.toFixed(1))])
+    if (key !== prevSlots) {
+      $('title').textContent = guns[p.weapons[p.slot]].name
+      $('slots').innerHTML = p.weapons
+        .map(
+          (v, i) =>
+            `<button aria-label="${guns[v].name}" data-do="slot ${i}" class="${p.slot === i ? 'active' : ''}"><b>${i + 1}</b>${art(v)}<small>${p.reload[i] ? p.reload[i].toFixed(1) + 's' : p.ammo[i] + ' <em>/ ' + guns[v].clip + '</em>'}</small></button>`,
+        )
+        .join('')
+      prevSlots = key
+    }
+    $('markers').innerHTML = markers
   }
-  if(['confirm','dead','won'].includes(panel)){
-   title={confirm:'Restart expedition?',dead:'House destroyed',won:'Valley secured'}[panel]
-   html=`<p>${p.kills} rivals defeated · ${p.loot} caches salvaged</p>`
-   if(w.multiplayer)html+=button('respawn','Redeploy','class="primary"')+button('leave','Return to solo')
-   else html+='<p>Starting a new expedition replaces your current solo save.</p>'+button('restart','New expedition','class="primary"')+(panel==='confirm'?button('settings','Cancel'):'')
+  function hurt() {
+    $('hurt').animate([{ opacity: 0.75 }, { opacity: 0 }], { duration: 480 })
   }
-  overlay.innerHTML=`<div class="panel ${panel}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead','won'].includes(panel)?'':button('close',ic(X),'aria-label="Close"')}</header>${html}</div>`
-  if($('join'))$('join').onsubmit=e=>{e.preventDefault();$('netinfo').textContent='Connecting…';api.join($('code').value.toUpperCase())}
- }
- function dispatch(e){
-  const el=e.target.closest('button[data-do]')
-  if(!el)return
-  el.blur()
-  const [op,a,b,c]=el.dataset.do.split(' '),{p,settings}=api.state()
-  if(op==='close')open()
-  else if(op==='tab'){tab=+a;selected=0;render()}
-  else if(op==='select'){selected=+a;render()}
-  else if(op==='buy'){api.act(['buy',a,+b,+c]);render()}
-  else if(op==='slot')api.act(['slot',+a])
-  else if(op==='quality'||op==='sunset'||op==='sound'){
-   settings[op]=op==='quality'?+a:!settings[op];api.apply();render()
-  }else if(op==='fullscreen'){
-   if(document.fullscreenElement)document.exitFullscreen()
-   else document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen unavailable'))
-  }else if(['leave','respawn','restart'].includes(op))api.reset(op)
-  else open(op)
- }
- hud.addEventListener('click',dispatch)
- overlay.addEventListener('click',e=>{if(e.target===overlay&&!['dead','won'].includes(panel))open();else dispatch(e)})
- function update(dir,markers){
-  const {w,p,room}=api.state()
-  if(performance.now()>nextToast)$('toast').className=''
-  if(panel==='map')radar($('bigmap'),map,w,p,0,true)
-  if(panel==='workshop'||panel==='online'&&w.multiplayer){
-   const id=JSON.stringify([p.stash,p.weapons,p.decor,p.hp,p.armor,w.actors.length])
-   if(id!==cache){cache=id;render()}
+  return {
+    update,
+    open,
+    toast,
+    hurt,
+    get panel() {
+      return panel
+    },
+    networkError(msg) {
+      if ($('netinfo')) $('netinfo').textContent = msg
+      else toast(msg)
+    },
   }
-  const angle=(Math.round(dir*180/Math.PI)+360)%360
-  const dirs=['N','NE','E','SE','S','SW','W','NW']
-  if(angle!==prevKey){
-   let ticks=''
-   for(let i=-80;i<=80;i++){
-    const n=(angle+i+360)%360
-    if(n%5===0)ticks+=`<span style="left:${50+i*.67}%">${n%45===0?'<b>'+dirs[n/45]+'</b>':n%15===0?n:''}<i></i></span>`
-   }
-   $('ticks').innerHTML=ticks;$('bearing').textContent=String(angle).padStart(3,'0')+'°'
-   $('north').style.transform='rotate('+(-dir)+'rad) translateY(-415%) rotate('+dir+'rad)'
-   prevKey=angle
-  }
-  $('mode').textContent=w.multiplayer?'Room '+room+' · '+w.actors.length+' pilots':'Solo expedition'
-  $('online').className=w.multiplayer?'selected':''
-  radar($('mini'),map,w,p,dir,false)
-  const stash=p.stash.join('-')
-  if(stash!==prevStock){$('resources').innerHTML=stock(p.stash);prevStock=stash}
-  $('hp').textContent=p.hp+' / '+maxHP
-  $('health').style.width=p.hp/10+'%';$('health').style.background=p.hp<300?'#ff7a5d':'#89db8a'
-  const state=p.lift===0?'Seated':p.lift===1?'Walking':(p.sit?'Folding ':'Rising ')+Math.round((p.sit?1-p.lift:p.lift)*100)+'%'
-  if(state!==prevState){$('state').innerHTML=ic(p.lift===0?House:Footprints,16)+' '+state;prevState=state}
-  $('speed').textContent=Math.round(Math.abs(p.vel)*3.6)+' km/h'
-  $('sit').textContent=p.sit?'Stand up':'Sit down'
-  const key=JSON.stringify([p.slot,p.weapons,p.ammo,p.reload.map(r=>r.toFixed(1))])
-  if(key!==prevSlots){
-   $('title').textContent=guns[p.weapons[p.slot]].name
-   $('slots').innerHTML=p.weapons.map((v,i)=>`<button aria-label="${guns[v].name}" data-do="slot ${i}" class="${p.slot===i?'active':''}"><b>${i+1}</b>${art(v)}<small>${p.reload[i]?p.reload[i].toFixed(1)+'s':p.ammo[i]+' <em>/ '+guns[v].clip+'</em>'}</small></button>`).join('')
-   prevSlots=key
-  }
-  $('markers').innerHTML=markers
- }
- function hurt(){$('hurt').animate([{opacity:.75},{opacity:0}],{duration:480})}
- return {update,open,toast,hurt,get panel(){return panel},networkError(msg){if($('netinfo'))$('netinfo').textContent=msg;else toast(msg)}}
 }

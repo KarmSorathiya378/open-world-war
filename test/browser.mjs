@@ -1,0 +1,92 @@
+// Run after npm run portable. Use an installed desktop Chromium or CHROMIUM_PATH.
+import { chromium } from 'playwright-core'
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { once } from 'node:events'
+const html = readFileSync('dist/OpenWorldWar.html')
+const server = createServer((req, res) => {
+  if (req.url !== '/') {
+    res.writeHead(404)
+    res.end()
+    return
+  }
+  res.writeHead(200, { 'Content-Type': 'text/html' })
+  res.end(html)
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+})
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const errors = []
+  page.setDefaultTimeout(150000)
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.message)
+  })
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') {
+      errors.push(msg.text().slice(0, 400))
+      console.error(errors.at(-1))
+    }
+  })
+  // Gate animation frames for reproducibility on CPU-only CI. WebGL draws are real.
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (callback) => {
+      if (!window.frameSeen) {
+        window.frameSeen = true
+        return raf(callback)
+      }
+      window.nextFrame = () => raf((time) => callback(time + 120))
+      return 1
+    }
+  })
+  await page.goto('http://127.0.0.1:' + server.address().port + '/')
+  await page.waitForFunction(() => !document.querySelector('#loading'), undefined, { polling: 100 })
+  await page.evaluate(() => document.fonts.ready)
+  assert.equal(await page.locator('#title').textContent(), 'Siege cannon')
+  assert.match(await page.locator('#state').textContent(), /Standing/i)
+  console.log('Portable world rendered')
+  if (process.env.CAPTURES)
+    await page.screenshot({ path: resolve(process.env.CAPTURES, 'game.jpg'), quality: 95 })
+  await page.keyboard.press('b')
+  assert.equal(await page.locator('.workshop').count(), 1)
+  console.log('Workshop opened')
+  if (process.env.CAPTURES)
+    await page.screenshot({ path: resolve(process.env.CAPTURES, 'workshop.jpg'), quality: 94 })
+  const click = (selector) => page.locator(selector).evaluate((button) => button.click())
+  await click('[data-do="buy armor 0 2"]')
+  assert.match(await page.locator('.wallet').innerText(), /115/)
+  await click('[data-do="tab 1"]')
+  await click('[data-do="buy mount 0 2"]')
+  await click('[data-do="tab 3"]')
+  await click('[data-do="buy decor 0"]')
+  await page.keyboard.press('Escape')
+  const p = await page.evaluate(() => JSON.parse(localStorage.getItem('oww:solo:1')).world.actors[0])
+  assert.equal(p.armor[0], 2)
+  assert.equal(p.weapons[0], 2)
+  assert.equal(p.decor[0], false)
+  await page.keyboard.press('Space')
+  await page.evaluate(() => window.nextFrame())
+  await page.waitForFunction(
+    () => document.querySelector('#state').innerText.toLowerCase().includes('fold'),
+    undefined,
+    { polling: 100 },
+  )
+  await page.keyboard.press('m')
+  assert.ok(await page.locator('#bigmap').count())
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('c')
+  assert.equal(await page.locator('#hud').getAttribute('class'), 'sight')
+  assert.deepEqual(errors, [])
+  console.log('Armor, weapon swapping, decoration changes, save, folding, map and sight passed')
+} finally {
+  server.close()
+  await browser.close()
+}
