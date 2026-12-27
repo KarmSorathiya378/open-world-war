@@ -130,15 +130,36 @@ The four wall directions and the leg assembly each have an armor material and we
 
 Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or unlock and fit the rail cannon. Ammunition and reload state travel with the existing module. Each weapon and the stride drive have three upgrades above stock. Flower boxes, lanterns, a pennant and cargo crates can be fitted or removed separately.
 
+## Time and weather
+
+A new expedition starts at **15:00**. One full day takes **12 minutes** of play. Watch the sun set over the ridges, then follow the lanterns back to market under the stars. The time and current weather appear under the location name. Hold **Y** near the stalls to see the market clock.
+
+![Moonlight and lanterns at Copperwind](docs/night.jpg)
+
+Press **Esc** in solo play to change either setting independently.
+
+| Setting | Automatic mode | Fixed choices |
+| --- | --- | --- |
+| Time of day | Cycle | Dawn, Day, Sunset, Night |
+| Weather | Auto | Clear, Fog, Rain, Storm, Snow |
+
+The first clouds gather about a minute into a new expedition. Wind bends the grass and carries chimney smoke. Rain ripples across the lake and leaves the road wet. Snow gathers on slopes, roofs and trees, then melts after the sky clears. Listen for the rain to soften as you enter the cabin. The **Sound effects** switch also controls wind and rain.
+
+| Storm | Snow |
+| --- | --- |
+| ![Rain over the road](docs/storm.jpg) | ![Snow on the valley floor](docs/snow.jpg) |
+
+Pausing solo play freezes the clock. Resuming a save restores the expedition time. If you used Sunset in version 0.5, select **Cycle** to start the moving sky. Online rooms use the server clock for both settings. All players share the same time and weather, including late arrivals. Weather affects visibility and surface appearance. Movement, projectile physics and damage stay the same.
+
 ## Rendering
 
-Version 0.5 adds wind-blown aspens, wildflowers and shoreline reeds. Watch the lodge pennant move, follow the road to a village to see the windmills turn, or step into shallow water to send ripples across the lake. Each market has its own roof details, from Copperwind’s gold flags to Foxglove’s flowers. Hold **Y** near the stalls to see the clock and merchants move.
+Follow the road to a village to see the windmills turn, or step into shallow water to send ripples across the lake. Each market has its own roof details, from Copperwind’s gold flags to Foxglove’s flowers.
 
-Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. The sky, shadows and lake highlights follow the same sun. Rock faces show through the snow on steep slopes. Shadows under the hull and feet follow the walker’s stance. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and disables the sun shadow map and meadow plants. Soft ground shading remains.
+Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. The sky, shadows and lake highlights follow the sun and moon. Rock faces show through the snow on steep slopes. Shadows under the hull and feet follow the walker’s stance. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and disables the shadow map and meadow plants, and reduces the number of raindrops and snowflakes. Soft ground shading remains.
 
 ![Sunset from the road beside Copperwind on the High preset](docs/high.jpg)
 
-To see the scene above, set **Graphics** to **High** and switch **Time of day** to **Sunset** under **Esc**. At the starting outpost, press **H** to hide the HUD. Right-drag to look across the lake.
+To see the scene above, set **Graphics** to **High** and switch **Time of day** to **Sunset** with **Clear** weather under **Esc**. At the starting outpost, press **H** to hide the HUD. Right-drag to look across the lake.
 
 ## Development
 
@@ -152,6 +173,6 @@ To see the scene above, set **Graphics** to **High** and switch **Time of day** 
 | `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
 | `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
-The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to test sunset and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
+The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to check all lighting and weather presets and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.

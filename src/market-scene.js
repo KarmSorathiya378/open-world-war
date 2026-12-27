@@ -349,14 +349,22 @@ export function createMarkets(scene) {
       hour = g.getObjectByName('hour')
     return { g, heads, arms, minute, hour }
   })
-  return (p, time) =>
+  const stallLight = new T.PointLight(0xffbf78, 0, 15)
+  scene.add(stallLight)
+  return (p, time, climate) => {
+    stallLight.intensity = 0
     groups.forEach(({ g, heads, arms, minute, hour }, i) => {
       const range = distance(markets[i], p)
       g.visible = range < 315
       if (range > 85) return
-      // The mechanical clock runs one game hour per minute of expedition time.
-      minute.rotation.z = (-time * Math.PI) / 30
-      hour.rotation.z = (-time * Math.PI) / 360
+      g.localToWorld(stallLight.position.set(0, 4.1, 5.6))
+      stallLight.intensity =
+        (1 - climate.day + 0.26 * climate.dusk + 0.4 * climate.cloud) *
+        86 *
+        Math.min(1, (85 - range) / 25)
+      // Compensate for the hands' resting angles in the market model.
+      minute.rotation.z = 0.94 - climate.hour * Math.PI * 2
+      hour.rotation.z = -0.39 - (climate.hour * Math.PI) / 6
       heads.forEach((head, j) => {
         const t = time + 2.9 * j + i
         head.rotation.y = 0.29 * Math.sin(t * 1.18)
@@ -366,4 +374,5 @@ export function createMarkets(scene) {
         arms[j].rotation.y = wave * (0.33 + 0.38 * Math.sin(t * 8))
       })
     })
+  }
 }

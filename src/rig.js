@@ -19,6 +19,14 @@ const boxGeo = new T.BoxGeometry(),
   bevelGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.052),
   tubeGeo = new T.CylinderGeometry(0.5, 0.5, 1, 18),
   ballGeo = new T.IcosahedronGeometry(0.5, 1)
+// The walker and market kits share materials, including the roofs and exposed metal.
+const wet = { value: 0 },
+  frost = { value: 0 }
+export function weatherSurfaces(climate) {
+  wet.value = climate.wet
+  frost.value = climate.frost
+}
+
 // Preserve the builder's painted palette, adding detail from measured surface scans.
 function surface(map, normalMap, amount, roughness, metalness, grain) {
   const material = new T.MeshStandardMaterial({
@@ -32,14 +40,34 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
   })
   if (metalness > 0.4) material.roughnessMap = maps.rough
   material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
+    Object.assign(s.uniforms, { wet, frost })
+    s.fragmentShader =
+      'uniform float wet, frost;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
     vec3 scan=texture2D(map,vMapUv).rgb;
     float luma=dot(scan,vec3(.299,.587,.114));
     diffuseColor.rgb*=clamp(vec3(${grain})+luma*vec3(${metalness > 0.4 ? '8.3' : '3.85'}),.27,2.15);
     `,
-    )
+        )
+        .replace(
+          '#include <color_fragment>',
+          `
+      #include <color_fragment>
+      float upFacing=inverseTransformDirection(normalize(vNormal),viewMatrix).y;
+      float collected=smoothstep(.33,.86,upFacing+.47*luma)*frost;
+      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-wet*.19),vec3(.73,.84,.95)*(.75+luma),collected);
+    `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `
+      #include <roughnessmap_fragment>
+      roughnessFactor=mix(roughnessFactor*(1.-.46*wet),.88,collected);
+    `,
+        )
   }
   material.customProgramCacheKey = () => String(grain)
   return material

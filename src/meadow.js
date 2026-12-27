@@ -88,14 +88,16 @@ function clump(kind) {
 export function meadow(scene, wind, focus) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   mat.onBeforeCompile = (s) => {
-    s.uniforms.time = wind
+    s.uniforms.time = wind.time
+    s.uniforms.windPower = wind.strength
+    s.uniforms.frost = wind.frost
     s.uniforms.focus = { value: focus }
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal*=faceDirection;',
     )
     s.vertexShader =
-      'uniform vec3 focus; uniform float time;\n' +
+      'uniform vec3 focus; uniform float time,windPower,frost;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -103,7 +105,8 @@ export function meadow(scene, wind, focus) {
         float fade=1.-smoothstep(37.,48.,length(base.xz-focus.xz));
         float bend=sin(base.x*.37+base.z*.64+time*1.87)+.46*sin(base.z*1.6+time*3.);
         vec3 transformed=position;
-        transformed.x+=.16*bend*max(position.y,0.);
+        transformed.x+=(.16*bend*(.77+windPower*1.6)+windPower*.28)*max(position.y,0.);
+        transformed.y*=1.-.65*frost;
         transformed*=fade;
       `,
       )

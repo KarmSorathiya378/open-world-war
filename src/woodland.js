@@ -161,9 +161,21 @@ export function sceneryBatches(scene, source) {
 
 export function windAndClearance(shader, wind, focus) {
   shader.uniforms.deckPosition = focus
-  shader.uniforms.windTime = wind
+  shader.uniforms.windTime = wind.time
+  shader.uniforms.windPower = wind.strength
+  shader.uniforms.frost = wind.frost
+  shader.fragmentShader =
+    'uniform float frost;\n' +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+      #include <color_fragment>
+      float snowDust=smoothstep(.015,.19,diffuseColor.g)*.79*frost;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.76,.9),snowDust);
+    `,
+    )
   shader.vertexShader =
-    'uniform vec3 deckPosition; uniform float windTime;\n' +
+    'uniform vec3 deckPosition; uniform float windTime,windPower;\n' +
     shader.vertexShader
       .replace(
         '#include <begin_vertex>',
@@ -172,7 +184,7 @@ export function windAndClearance(shader, wind, focus) {
       vec3 base=instanceMatrix[3].xyz;
       float gust=sin(base.z*.17+base.x*.31+windTime*1.4);
       float flutter=sin(position.y*7.+base.x+windTime*2.1);
-      transformed.x+=max(position.y,0.)*position.y*(.014*gust+.006*flutter);
+      transformed.x+=max(position.y,0.)*position.y*((.014*gust+.006*flutter)*(.74+windPower*2.)+.021*windPower);
     `,
       )
       .replace(

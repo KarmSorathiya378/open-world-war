@@ -5,7 +5,7 @@ const cloth = new T.PlaneGeometry(1, 1, 24, 6)
 const { position, uv } = cloth.attributes
 position.setUsage(T.DynamicDrawUsage)
 
-export function billow(time) {
+export function billow(time, wind = 0.14) {
   for (let i = 0; i < position.count; i++) {
     const u = uv.getX(i),
       v = uv.getY(i) - 0.5
@@ -14,7 +14,7 @@ export function billow(time) {
     const tip = Math.max(0, u - 0.72)
     const x = u - 0.05 * u * ripple - 0.51 * tip * (1 - 2 * Math.abs(v))
     const y = v - 0.11 * u + 0.061 * u * Math.sin(phase * 0.81 + 1.7)
-    const z = u * (0.136 * ripple + 0.038 * Math.sin(phase * 2.3 - v))
+    const z = u * (0.136 * ripple + 0.038 * Math.sin(phase * 2.3 - v)) * (0.8 + wind * 1.35)
     position.setXYZ(i, x, y, z)
   }
   position.needsUpdate = true

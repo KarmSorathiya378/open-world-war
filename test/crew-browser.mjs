@@ -36,7 +36,11 @@ async function open(low = false) {
     }
   })
   await p.addInitScript((low) => {
-    if (low) localStorage.setItem('oww:settings', JSON.stringify({ quality: 0 }))
+    if (low)
+      localStorage.setItem(
+        'oww:settings',
+        JSON.stringify({ quality: 0, daytime: 'night', weather: 'snow' }),
+      )
     const raf = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (fn) => {
       if (!window.started) {
@@ -136,6 +140,13 @@ try {
     }
     assert.match(await a.locator('#mode').innerText(), /Leader/i)
     assert.match(await b.locator('#mode').innerText(), /Member/i)
+    for (const p of [a, b]) {
+      assert.match(await p.locator('#conditions').textContent(), /^15:\d\d · Clear$/)
+    }
+    await b.keyboard.press('Escape')
+    assert.match(await b.locator('.panel.settings').innerText(), /Shared across the room/)
+    assert.equal(await b.locator('.climate').count(), 0)
+    await b.keyboard.press('Escape')
     assert.match(await b.locator('#station-walk').innerText(), /Take wheel/i)
     console.log('Both clients boarded the same house')
     await a.keyboard.press('t')

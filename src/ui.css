@@ -609,6 +609,56 @@ article button {
 .panel .segments {
   gap: 6px;
 }
+.settings header {
+  margin-bottom: 10px;
+}
+.settings article {
+  padding: 9px 0;
+}
+.settings .segments {
+  width: 74%;
+}
+.settings .climate button {
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 2px;
+  font: 600 14px Barlow;
+}
+#conditions {
+  margin-left: 9px;
+  padding-left: 9px;
+  border-left: 1px solid #fff7;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-height: 800px) {
+  .panel.settings {
+    padding-block: 16px;
+  }
+  .settings article {
+    padding-block: 6px;
+  }
+  .settings p {
+    margin-block: 10px;
+  }
+  .settings > button.primary {
+    margin-top: 8px;
+  }
+}
+@media (max-width: 650px) {
+  .settings .climate {
+    display: block;
+  }
+  .settings .climate .segments {
+    margin-top: 7px;
+    width: 100%;
+  }
+  #hud .mast #conditions {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
 .workshop .segments button {
   flex-direction: column;
   gap: 2px;

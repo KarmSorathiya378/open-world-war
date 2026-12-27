@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { meadow } from './meadow.js'
 import { woodland, windAndClearance, sceneryBatches } from './woodland.js'
+import { precipitation } from './precipitation.js'
 import { atmosphere } from './atmosphere.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { height, road, ease, noise, rng, markets, buildings } from './land.js'
@@ -32,7 +33,7 @@ export const maps = {
   dirtNormal: load('dirt_aerial_02_nor_gl', true),
   grassNormal: load('aerial_grass_rock_nor_gl', true),
 }
-function ground(scene) {
+function ground(scene, light) {
   const geo = new T.PlaneGeometry(2220, 2220, 640, 640).rotateX(-Math.PI / 2)
   const pos = geo.attributes.position,
     colors = [],
@@ -65,6 +66,7 @@ function ground(scene) {
     envMapIntensity: 0.19,
   })
   mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, light.uniforms)
     s.uniforms.hull = { value: hull }
     s.uniforms.feet = { value: feet }
     s.uniforms.dirt = { value: maps.dirt }
@@ -76,7 +78,7 @@ function ground(scene) {
       'attribute float shade; varying float vShade;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShade=shade;')
     s.fragmentShader =
-      'varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
+      'uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -110,6 +112,15 @@ function ground(scene) {
     vec3 gravel = (vec3(.27,.218,.155)+stoneCol*.93)*(.62+earth.r*2.1);
     diffuseColor.rgb = mix(diffuseColor.rgb, gravel, bank);
     diffuseColor.rgb *= .55+.45*smoothstep(0.,.53,world.y+earth.r*.62);
+    // Dark wheel ruts hold water longer. Snow collects on gentle slopes above the shoreline.
+    float pool = wet*(1.-tracks)*smoothstep(.93,1.,slope.y)*path*(1.-smoothstep(.15,.36,earth.r));
+    diffuseColor.rgb *= 1.-wet*.28-pool*.25;
+    float powder = smoothstep(.38,1.02,frost+slope.y-.96+grass.r*.57+earth.r*.38-.16*path);
+    powder *= smoothstep(.08,.65,world.y)*smoothstep(.0,.44,frost);
+    powder *= 1.-(1.-smoothstep(2.9,5.,edge))*(.08+.33*(1.-tracks));
+    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.74,.82,.92)*(.82+.86*grass.g),powder);
+    float clouds=texture2D(vapor,st*.00145+vec2(-.0021,.0008)*skyTime).r;
+    shade *= 1.-.32*smoothstep(.32,.76,clouds)*smoothstep(.02,.4,cloud);
     diffuseColor.rgb *= shade * vShade;
     // Local contact occlusion follows the suspension, even beyond the shadow map.
     vec2 center = st-hull.xy;
@@ -126,12 +137,19 @@ function ground(scene) {
     `,
         )
         .replace(
+          '#include <roughnessmap_fragment>',
+          `
+          #include <roughnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor-.32*wet,.13,pool);
+        `,
+        )
+        .replace(
           '#include <normal_fragment_maps>',
           `
     vec3 fine=mix(texture2D(grassN,st*.099).xyz,texture2D(dirtN,st*.083).xyz,path);
     fine=mix(fine,texture2D(rockN,st*.07).xyz,rocky)*2.-1.;
     float strength=mix(.62,.18,smoothstep(18.,110.,length(vViewPosition)));
-    normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y)*strength);
+    normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y)*strength*(1.-.86*pool-.42*powder));
     `,
         )
   }
@@ -243,7 +261,8 @@ function water(scene, terrain, light) {
  uniform float time;uniform sampler2D sky,ripple,tDiffuse;
  uniform bool useMirror;
  uniform vec3 sunlight;
- uniform float dusk;
+ uniform float dusk,day,cloud,rain,breeze,hazeDensity;
+ uniform vec3 hazeColor;
  uniform vec3 wakes[8];
  varying vec4 projection;
  varying vec3 w;
@@ -255,7 +274,19 @@ function water(scene, terrain, light) {
  float dist=distance(cameraPosition,w);
  float phase=dot(uv,vec2(1.3,2.7))+time*1.43+3.*swell.x+sin(uv.x*.63+uv.y*.27);
  vec2 wave=swell*.33+detail*.43+vec2(.016,.013)*sin(phase);
+ wave*=.87+.87*breeze;
  float spray=0.;
+ if(rain>.0 && dist<78.){
+   vec2 cell=uv*1.48;
+   vec2 d=fract(cell)-.5;
+   float seed=fract(dot(floor(cell),vec2(.3773,.6161)));
+   d+=.26*vec2(sin(seed*93.),cos(seed*61.));
+   float age=fract(time*2.62+seed);
+   float ring=length(d)-age*.37;
+   float ripple=rain*exp(-ring*ring*860.)*(1.-age)*(1.-smoothstep(30.,78.,dist));
+   wave+=d*ripple*.9;
+   spray+=ripple*.23;
+ }
  if(dist<160.){
    for(int i=0;i<8;i++){
      float age=time-wakes[i].z;
@@ -277,6 +308,9 @@ function water(scene, terrain, light) {
  vec3 bed=mix(vec3(.16,.47,.38),vec3(.009,.109,.166),smoothstep(.0,2.45,depth+detail.x*.45));
  vec3 reflection=hue*mix(vec3(.39,.69,.89),vec3(1.,.52,.32),dusk);
  bed*=mix(vec3(1.),vec3(.88,.61,.69),dusk);
+ vec3 lightLevel=mix(vec3(.045,.09,.195),vec3(1.),day)*(1.-.66*cloud);
+ bed*=lightLevel;
+ reflection=mix(reflection,vec3(.43,.54,.61),cloud)*lightLevel;
  if(useMirror && projection.w>0.){
     vec2 st=projection.xy/projection.w+wave*vec2(.056,.097);
     vec2 edge=smoothstep(vec2(.0),vec2(.04),min(st,1.-st));
@@ -286,14 +320,17 @@ function water(scene, terrain, light) {
  }
  vec3 c=mix(bed,reflection,f);
  float gleam=clamp(dot(r,sunlight),0.,1.);
- c+=mix(vec3(1.,.94,.78),vec3(1.,.56,.23),dusk)*(.24*pow(gleam,22.)+3.7*pow(gleam,470.));
- c+=spray*vec3(.56,.74,.83);
+ vec3 beam=mix(vec3(.32,.6,1.),mix(vec3(1.,.94,.78),vec3(1.,.56,.23),dusk),day);
+ c+=beam*(1.-cloud)*smoothstep(0.,.13,sunlight.y)*(.24*pow(gleam,22.)+3.7*pow(gleam,470.));
+ c+=spray*lightLevel*vec3(.56,.74,.83);
  float foam=1.-smoothstep(.012,.14,abs(depth+.04*sin(phase)+.24*detail.x));
- c=mix(c,vec3(.7,.94,.89),foam*clamp(.36+swell.x*1.8,.07,.85));
- c=mix(c,mix(vec3(.53,.70,.8),vec3(.84,.48,.35),dusk),smoothstep(110.,600.,dist));
+ c=mix(c,lightLevel*vec3(.7,.94,.89),foam*clamp(.36+swell.x*1.8,.07,.85));
+
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+ float opticalDepth=dist*hazeDensity;
+ gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(hazeColor,1.)).rgb,1.-exp(-opticalDepth*opticalDepth));
  }`,
   }
   const geo = new T.BufferGeometry(),
@@ -329,8 +366,7 @@ function water(scene, terrain, light) {
   lake.rotation.x = -Math.PI / 2
   scene.add(lake)
   const uniforms = lake.material.uniforms
-  uniforms.sunlight = light.sunlight
-  uniforms.dusk = light.dusk
+  Object.assign(uniforms, light.uniforms)
   uniforms.wakes.value = Array.from({ length: 8 }, () => V(0, 0, -10))
   uniforms.sky.value = maps.sky
   uniforms.ripple.value = maps.dirtNormal
@@ -610,8 +646,13 @@ export function landscape(scene) {
     scene.environmentRotation.y = 2.2
   }
   const light = atmosphere(scene, maps)
-  const groundMesh = ground(scene)
-  const wind = { value: 0 }
+  const groundMesh = ground(scene, light)
+  const showers = precipitation(scene)
+  const wind = {
+    time: light.uniforms.skyTime,
+    strength: light.uniforms.breeze,
+    frost: light.uniforms.frost,
+  }
   const treeFocus = plants(scene, groundMesh, wind)
   const airships = airFleet(scene)
   const waves = water(scene, groundMesh, light),
@@ -621,16 +662,16 @@ export function landscape(scene) {
     groundMesh,
     contact: groundMesh.userData.contact,
     splash: waves.splash,
-    update(p, t, settings) {
+    update(p, t, settings, climate, camera, inside) {
       if (!scene.environment && maps.sky.image) illuminate()
       for (const [j, g] of airships.entries()) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
         g.position.y = 64 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
       }
-      wind.value = t
       treeFocus.set(p.x, height(p.x, p.z) + 4, p.z)
       groundMesh.userData.focus(p.x, p.z)
-      light.update(treeFocus, settings.sunset)
+      light.update(treeFocus, t, climate)
+      showers(camera, p, inside, t, settings.quality, climate)
       waves.update(t, settings.quality)
       grass(p, settings.quality)
     },

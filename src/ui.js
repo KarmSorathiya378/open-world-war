@@ -4,6 +4,14 @@ import {
   VolumeX,
   Users,
   Sun,
+  Sunrise,
+  Moon,
+  CloudRain,
+  CloudFog,
+  Snowflake,
+  CloudRainWind,
+  CloudSun,
+  Clock,
   MapPin,
   Hammer,
   X,
@@ -47,6 +55,7 @@ import { nearby, slotFor } from './crew'
 import { stationPanel } from './launch'
 import { ShipWheel, Backpack, Apple } from 'lucide'
 import { goods, merchants, gold, unavailable } from './trade.js'
+import { dayModes, weatherModes, describeClimate } from './climate.js'
 import './market.css'
 import { height, road, radius, noise, clamp, markets, marketNear } from './land'
 import './ui.css'
@@ -252,7 +261,7 @@ export function makeUI(api) {
   const hud = $('hud'),
     map = bakeMap()
   hud.innerHTML = `<div class="fade"></div>
- <section class="mast in-game">${emblem}<span id="location">Stonepine Valley</span><small id="mode"></small></section>
+ <section class="mast in-game">${emblem}<span id="location">Stonepine Valley</span><small><span id="mode"></span><span id="conditions"></span></small></section>
  <section id="nav"><div id="ticks"></div><div id="bearing"></div></section>
  <section class="utils"><div class="stock" id="resources"></div><button data-do="online" id="online" title="Multiplayer" aria-label="Multiplayer">${ic(Users)}</button><button data-do="settings" title="Settings and controls (Esc)" aria-label="Settings">${ic(Settings, 22)}</button></section>
  <section class="lowerleft"><button id="radar" data-do="map" title="Valley map (M)"><canvas id="mini" width="368" height="368"></canvas><b id="north">N</b><kbd>M</kbd></button>
@@ -441,12 +450,37 @@ export function makeUI(api) {
 
     if (panel === 'settings') {
       title = 'Field settings'
+      const icons = {
+        cycle: Clock,
+        dawn: Sunrise,
+        day: Sun,
+        sunset: Sunset,
+        night: Moon,
+        auto: CloudSun,
+        clear: Sun,
+        fog: CloudFog,
+        rain: CloudRain,
+        storm: CloudRainWind,
+        snow: Snowflake,
+      }
+      function choices(key, options, heading) {
+        return `<article class="climate"><strong>${heading}</strong><div class="segments" role="group" aria-label="${heading}">${options
+          .map((option) => {
+            const active = settings[key] === option
+            return button(
+              key + ' ' + option,
+              ic(icons[option], 18) + option[0].toUpperCase() + option.slice(1),
+              `aria-pressed="${active}" class="${active ? 'selected' : ''}"`,
+            )
+          })
+          .join('')}</div></article>`
+      }
       html = `<article><strong>Graphics</strong><div class="segments">${['Low', 'Balanced', 'High'].map((x, i) => button('quality ' + i, x, settings.quality === i ? 'class="selected"' : '')).join('')}</div></article>
    <article><strong>Sound effects</strong>${button('sound', ic(settings.sound ? Volume2 : VolumeX) + (settings.sound ? ' On' : ' Off'))}</article>
-   <article><strong>Time of day</strong>${button('sunset', settings.sunset ? ic(Sunset) + ' Sunset' : ic(Sun) + ' Daylight')}</article>
+   ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
    <article><strong>Display</strong>${button('fullscreen', ic(Maximize) + ' Fullscreen')}</article>
    <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
-   <p>Eliminate rival houses. Collect gold crates and refit your walker between battles. Solo progress saves on this browser.</p>
+   ${w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this browser.</p>'}
    ${button(w.multiplayer ? 'leave' : 'confirm', w.multiplayer ? 'Return to solo' : 'Restart expedition')}
    ${button('close', 'Resume', 'class="primary"')}`
     }
@@ -518,8 +552,8 @@ export function makeUI(api) {
       api.act(['buy', a, +b, +c])
       render()
     } else if (op === 'slot') api.command('weapon ' + a)
-    else if (op === 'quality' || op === 'sunset' || op === 'sound') {
-      settings[op] = op === 'quality' ? +a : !settings[op]
+    else if (op === 'quality' || op === 'daytime' || op === 'weather' || op === 'sound') {
+      settings[op] = op === 'quality' ? +a : op === 'sound' ? !settings.sound : a
       api.apply()
       render()
     } else if (op === 'fullscreen') {
@@ -612,6 +646,7 @@ export function makeUI(api) {
       $('countdown').textContent = 'Crew duel begins in ' + w.duel.countdown
     }
     $('location').textContent = loc
+    $('conditions').textContent = describeClimate(api.state().climate)
     $('mode').textContent = w.multiplayer
       ? w.crew
         ? (crew[0] === you ? 'Leader' : 'Member') + ' · ' + crew.length + ' aboard'

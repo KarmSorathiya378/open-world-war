@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { landscape, V } from './environment.js'
-import { Rig, kit } from './rig.js'
+import { Rig, kit, weatherSurfaces } from './rig.js'
+import { climateAt, dayModes, weatherModes } from './climate.js'
+import { lanterns } from './lanterns.js'
 import { step, deck, materials, parts, scale, hull } from './game.js'
 import { expedition, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
@@ -34,7 +36,9 @@ renderer.toneMappingExposure = 1.06
 const env = landscape(scene)
 const updateVillages = villages(scene, env.groundMesh.userData.shade)
 const updateMarkets = createMarkets(scene)
-const settings = { quality: 1, sound: true, sunset: false }
+const updateLanterns = lanterns(scene)
+const settings = { quality: 1, sound: true, daytime: 'cycle', weather: 'auto' }
+let climate = climateAt(0)
 const fx = effects(scene, settings)
 const rigs = new Map(),
   boxes = []
@@ -79,10 +83,14 @@ function me() {
   return w.crew?.find((m) => m.id === pilot) ?? roam
 }
 function state() {
-  return { w, p, settings, room, view, you: me(), crew: w.crew ?? [roam] }
+  return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [roam] }
 }
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('oww:settings') || '{}'))
+  if (settings.sunset === true) settings.daytime = 'sunset'
+  delete settings.sunset
+  if (!dayModes.includes(settings.daytime)) settings.daytime = 'cycle'
+  if (!weatherModes.includes(settings.weather)) settings.weather = 'auto'
   const data = JSON.parse(localStorage.getItem(saveKey))
   if (data?.version === 2 && data.world.actors[0].hp > 0 && data.world.crew?.length === 1) {
     w = data.world
@@ -122,6 +130,7 @@ const ui = makeUI({
   reset,
   pause(on) {
     paused = on
+    if (on && !w.multiplayer) fx.ambience(null)
     clearInput()
     save()
   },
@@ -647,9 +656,13 @@ function stepEffect(foot) {
   fx.step(foot)
 }
 function drawEntities(dt, time) {
-  billow(time)
+  climate = climateAt(choosing ? 0 : time, settings, w.multiplayer)
+  fx.ambience(choosing ? null : climate, cabin.root.visible)
+  env.update(p, time, settings, climate, camera, cabin.root.visible)
+  weatherSurfaces(climate)
+  billow(time, climate.wind)
   updateVillages(p, time)
-  updateMarkets(p, time)
+  updateMarkets(p, time, climate)
   let markers = ''
   for (const [id, rig] of rigs)
     if (
@@ -670,10 +683,11 @@ function drawEntities(dt, time) {
     if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
     if (w.time > (rig.puffAt || 0) && rig.root.visible) {
       rig.puffAt = w.time + 0.24
-      fx.smoke(rig.body.localToWorld(V(-1.39, 7.3, 0.57)), a.hp < 200)
+      fx.smoke(rig.body.localToWorld(V(-1.39, 7.3, 0.57)), a.hp < 200, climate.wind)
     }
   }
   env.contact(rigs.get(p.id))
+  updateLanterns(rigs.get(p.id), climate)
   for (const mesh of boxes) if (mesh) mesh.visible = false
   for (const [i, c] of w.chests.entries()) {
     const d = distance(p, c)
@@ -695,7 +709,6 @@ function loop(now) {
   last = now
   if (choosing) {
     placeCamera(dt, now)
-    env.update(p, now * 0.001, settings)
     drawEntities(dt, now * 0.001)
     fx.update(dt, w)
     renderer.render(scene, camera)
@@ -747,7 +760,6 @@ function loop(now) {
   else if (!w.duel?.countdown && cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
     ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
-  env.update(p, w.time, settings)
   const markers = drawEntities(dt, w.time)
   fx.update(dt, w)
   renderer.render(scene, camera)

@@ -8,6 +8,42 @@ export function effects(scene, settings) {
     audio ??= new AudioContext()
     if (audio.state === 'suspended') audio.resume()
   }
+  let rainfall, wind
+  function ambience(climate, inside) {
+    if (!audio) return
+    const volume = climate && settings.sound && !document.hidden ? (inside ? 0.34 : 1) : 0
+    if (!rainfall) {
+      if (!volume || (!climate.rain && climate.wind < 0.2)) return
+      // Two filtered bands of the same looping noise buffer crossfade with the front.
+      const source = audio.createBufferSource()
+      source.buffer = audio.createBuffer(1, 3 * audio.sampleRate, audio.sampleRate)
+      const samples = source.buffer.getChannelData(0)
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+      function band(frequency) {
+        const filter = audio.createBiquadFilter()
+        filter.type = 'bandpass'
+        filter.frequency.value = frequency
+        filter.Q.value = 0.72
+        const gain = audio.createGain()
+        gain.gain.value = 0
+        source.connect(filter).connect(gain).connect(audio.destination)
+        return gain.gain
+      }
+      rainfall = band(2700)
+      wind = band(165)
+      source.loop = true
+      source.start()
+    }
+    rainfall.setTargetAtTime(volume ? volume * climate.rain * 0.065 : 0, audio.currentTime, 0.15)
+    wind.setTargetAtTime(
+      volume ? volume * Math.max(0, climate.wind - 0.14) * 0.22 : 0,
+      audio.currentTime,
+      0.26,
+    )
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) ambience(null)
+  })
   function sound(type, vol = 1) {
     if (!settings.sound || !audio) return
     const [hz, life, v] = {
@@ -68,8 +104,15 @@ export function effects(scene, settings) {
     scene.add(m)
     particles.push({ m, velocity, life, size, alpha, t: 0, glow })
   }
-  function smoke(pos, dark = false) {
-    puff(pos, V(-0.85 + Math.random() * 0.6, 1.12, 0.16), dark ? 0x241e1b : 0xdad5cc, 3.65, 2.5, 0.47)
+  function smoke(pos, dark, breeze) {
+    puff(
+      pos,
+      V(breeze * 3.2 + Math.random() * 0.6, 1.12, 0.16),
+      dark ? 0x241e1b : 0xdad5cc,
+      3.65,
+      2.5,
+      0.47,
+    )
   }
   function spray({ x, z }) {
     for (let i = 0; i < 6; i++) {
@@ -205,5 +248,5 @@ export function effects(scene, settings) {
       if (b.kind === 2) puff(m.position, V(0, 0.4, 0), 0xe3d6c7, 0.45, 1, 0.64)
     }
   }
-  return { unlock, sound, step, spray, smoke, blast, burst, fragments, update }
+  return { unlock, sound, ambience, step, spray, smoke, blast, burst, fragments, update }
 }
