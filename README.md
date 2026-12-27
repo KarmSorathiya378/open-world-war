@@ -43,7 +43,7 @@ All three houses are available in every mode. Extra berths may stay empty. Duo m
 
 1. Two leaders each assemble a **Duo** or **Crew** on the same server. Each team needs at least two pilots. All members select **Ready up**.
 2. Both leaders choose **Duel another crew**. One selects **Create challenge** and gives the opposing leader the seven-character code starting with D. Keep the six-character boarding codes with your own crews.
-3. The other leader enters that challenge code and selects **Accept duel**. The server locks the rosters and starts a five-second countdown. The two houses can be different sizes.
+3. The other leader enters that challenge code and selects **Accept duel**. The server locks the rosters and starts a five-second countdown. The two houses can be different sizes. Both start about 33 metres from Copperwind, outside trading range.
 4. Steer, shoot and repair with your crew. One driver and up to three gunners can work together. Destroy the opposing house to win. Leadership passes to a remaining player if the leader disconnects. A crew forfeits if everyone leaves.
 
 ![Challenge options](docs/challenge.jpg)
@@ -61,13 +61,35 @@ All three houses are available in every mode. Extra berths may stay empty. Duo m
 5. Press Space to sit behind cover. Folding and unfolding take 3.4 seconds each. A fully seated house takes 26% less damage and can still fire.
 6. Defeat all eight opponents to finish the expedition. Solo progress saves in the current browser. Opening menus pauses solo play. Online combat continues with menus open.
 
+## Trade at an outpost
+
+Start a fresh expedition to try **Copperwind Market** immediately. Press **T** or use the green market button. To visit the counters from chase view, hold **Y** and click a stall. Release **Y** to return to your house. At the wheel you can also press **E** to trade. The market closes when the house leaves its 24 m trading radius.
+
+![Three merchants at Copperwind](docs/outpost.jpg)
+
+Each house starts with **240 crowns**. Salvage earns **40** per crate and defeating another house earns **100**. The crew leader spends the shared balance. Permanent upgrades last for the current house. Solo progress, including fittings, is saved in this browser. The workshop remains available wherever you travel.
+
+| Merchant | Stock and prices in crowns |
+| --- | --- |
+| Mara Flint, Housewright | Ironwood frame 140 (+200 hull), salvage winch 90 (11 m reach), hanging garden 65, full restoration 100 |
+| Otto Vale, Gunsmith | Clockwork loader 120 (20% shorter reload time), forged barrels 175 (+12% damage), rail cannon unlock 160, ammunition chest 40 |
+| Lian Moss, Provisioner | Five meals 25, 70 timber 40, 45 metal 55, eight gears 60 |
+
+![Housewright counter and available upgrades](docs/market.jpg)
+
+**First purchase to try.** Buy the ironwood frame and hanging garden for 205 crowns. Leave the market and use right drag to see the new braces and flower baskets. The starter Kestrel now has 1,200 hull. For weapons, unlocking the rail cannon makes it available under **Workshop → Weapons**. Pick the mount there.
+
+![Hanging flowers on the Kestrel](docs/garden.jpg)
+
+Use the mint house symbols on **M** to locate the six outposts at Copperwind, Northpass, Foxglove, Eastbank, Mosslight and Reedhaven. Outside a market, press **T** for the nearest outpost and distance.
+
 ## Work the deck
 
 Press **V** to drive from the wheelhouse. **F** lets you walk around the cabin. Drag to look around, then walk toward a console or the aft stores and press **E**. First-person and third-person views are available on foot. The leader outfits the house. Anyone can take an empty station, prepare a meal, craft ammunition, reload guns or repair the house. The pilot at the wheel can fire an unoccupied mount from chase view or through the sight.
 
 ![The view from the wheel](docs/helm.jpg)
 
-The four dashboard gauges show speed, leg extension, hull integrity and ammunition from left to right. A meal gives the house 20% extra speed for 60 seconds. The ammunition locker uses six metal for two magazines of a chosen weapon. Empty weapons reload automatically if supplies remain. Salvage adds one ration, one magazine of each type, 45 timber, 32 metal and seven gears.
+The four dashboard gauges show speed, leg extension, hull integrity and ammunition from left to right. A meal gives the house 20% extra speed for 60 seconds. The ammunition locker uses six metal for two magazines of a chosen weapon. Empty weapons reload automatically if supplies remain. Salvage adds 40 crowns, one ration, one magazine of each type, 45 timber, 32 metal and seven gears.
 
 ![Walking between stations](docs/inside.jpg)
 
@@ -76,7 +98,9 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | W / S | Forward or reverse at the helm, walk forward or back on foot |
 | F | Leave the wheel or gun, take an empty wheel while walking |
 | V | Toggle chase and wheelhouse views, or change character perspective on foot |
-| E | Use a nearby station |
+| E | Use a nearby station, trade when at the helm near a market |
+| T | Trade or find the nearest outpost |
+| Hold Y | See nearby shops from chase view, click a counter to trade |
 | I / P | Open ammunition locker or pantry |
 | A / D | Steer or sidestep |
 | Shift | Boost stride |
@@ -106,6 +130,14 @@ The four wall directions and the leg assembly each have an armor material and we
 
 Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or unlock and fit the rail cannon. Ammunition and reload state travel with the existing module. Each weapon and the stride drive have three upgrades above stock. Flower boxes, lanterns, a pennant and cargo crates can be fitted or removed separately.
 
+## Rendering
+
+Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. Lighting includes sky reflections, sunlight, shadows and filmic tone mapping. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and turns off shadows and meadow blades.
+
+![The Kestrel with an upgraded frame and garden in the High preset at sunset](docs/high.jpg)
+
+To see the scene above, set **Graphics** to **High** and switch **Time of day** to **Sunset** under **Esc**. Near the starting outpost, right-drag to frame the lake and use **H** to hide the HUD.
+
 ## Development
 
 | Command | Purpose |
@@ -118,6 +150,6 @@ Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or un
 | `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
 | `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
-The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
+The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` for a portable test with the high graphics preset. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.
