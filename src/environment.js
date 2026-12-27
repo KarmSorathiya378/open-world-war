@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Reflector } from 'three/addons/objects/Reflector.js'
 import { height, road, ease, noise, rng, millSites, cottages, markets } from './land.js'
 
 export const V = (x, y, z) => new T.Vector3(x, y, z)
@@ -214,19 +215,32 @@ function ranges(scene) {
 }
 // Match the lake beds to the full-resolution ground grid, including partially submerged cells.
 function water(scene, terrain) {
-  const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, sky: { value: maps.sky }, ripple: { value: maps.dirtNormal } },
+  const shader = {
+    name: 'AlpineLake',
+    uniforms: {
+      ...Reflector.ReflectorShader.uniforms,
+      time: { value: 0 },
+      sky: { value: null },
+      ripple: { value: null },
+      useMirror: { value: false },
+    },
     vertexShader: `
+ uniform mat4 textureMatrix;
+ varying vec4 projection;
  varying vec3 w;
  varying float depth;
  void main(){
-   depth=-position.y;
-   w=vec3(position.x,0.,position.z);
+   depth=-position.z;
+   vec4 local=vec4(position.xy,0.,1.);
+   projection=textureMatrix*local;
+   w=(modelMatrix*local).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
  }
  `,
     fragmentShader: `
- uniform float time;uniform sampler2D sky,ripple;
+ uniform float time;uniform sampler2D sky,ripple,tDiffuse;
+ uniform bool useMirror;
+ varying vec4 projection;
  varying vec3 w;
  varying float depth;
  void main(){
@@ -242,7 +256,15 @@ function water(scene, terrain) {
  vec3 hue=texture2D(sky,vec2(.5-(atan(r.z,r.x)+2.2)/6.283,.5+asin(clamp(r.y,.012,1.))/3.14159)).rgb;
  float f=.11+.57*pow(1.-max(0.,dot(-v,n)),4.);
  vec3 bed=mix(vec3(.16,.47,.38),vec3(.009,.109,.166),smoothstep(.0,2.45,depth+detail.x*.45));
- vec3 c=mix(bed,hue*vec3(.39,.69,.89),f);
+ vec3 reflection=hue*vec3(.39,.69,.89);
+ if(useMirror && projection.w>0.){
+    vec2 st=projection.xy/projection.w+wave*vec2(.056,.097);
+    vec2 edge=smoothstep(vec2(.0),vec2(.04),min(st,1.-st));
+    vec3 image=texture2D(tDiffuse,clamp(st,.001,.999)).rgb;
+    reflection=mix(reflection,min(image,vec3(2.2))*vec3(.74,.87,.96),edge.x*edge.y);
+    f=min(.87,f+.2);
+ }
+ vec3 c=mix(bed,reflection,f);
  float gleam=clamp(dot(r,normalize(vec3(-.81,.29,-.56))),0.,1.);
  c+=vec3(1.,.87,.6)*(.19*pow(gleam,20.)+1.45*pow(gleam,670.));
  float foam=1.-smoothstep(.012,.14,abs(depth+.04*sin(phase)+.24*detail.x));
@@ -252,21 +274,59 @@ function water(scene, terrain) {
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`,
-  })
+  }
   const geo = new T.BufferGeometry(),
     ids = [],
-    pos = terrain.geometry.attributes.position
-  const indices = terrain.geometry.index.array
+    points = []
+  const pos = terrain.geometry.attributes.position,
+    indices = terrain.geometry.index.array
+  // Keep the shoreline grid without duplicating the entire terrain buffer.
+  const vertexIds = new Int32Array(pos.count).fill(-1)
+  function vertex(i) {
+    if (vertexIds[i] === -1) {
+      vertexIds[i] = points.length / 3
+      points.push(pos.getX(i), -pos.getZ(i), pos.getY(i))
+    }
+    return vertexIds[i]
+  }
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2]
-    if (pos.getY(a) < 0.4 || pos.getY(b) < 0.4 || pos.getY(c) < 0.4) ids.push(a, b, c)
+    if (pos.getY(a) < 0.4 || pos.getY(b) < 0.4 || pos.getY(c) < 0.4)
+      ids.push(vertex(a), vertex(b), vertex(c))
   }
-  geo.setAttribute('position', pos)
+  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geo.setIndex(ids)
-  scene.add(new T.Mesh(geo, material))
-  return material.uniforms.time
+  const lake = new Reflector(geo, {
+    shader,
+    textureWidth: 640,
+    textureHeight: 360,
+    multisample: 0,
+    clipBias: 0.002,
+  })
+  lake.rotation.x = -Math.PI / 2
+  scene.add(lake)
+  const uniforms = lake.material.uniforms
+  uniforms.sky.value = maps.sky
+  uniforms.ripple.value = maps.dirtNormal
+  // Retain the last projection between updates. No extra scene pass on lower presets.
+  const drawReflection = lake.onBeforeRender.bind(lake)
+  let high = false,
+    lastCapture = -Infinity
+  lake.onBeforeRender = (renderer, world, camera) => {
+    const now = performance.now()
+    const enabled = high && camera.position.y > 0 && renderer.extensions.has('EXT_color_buffer_float')
+    if (enabled && (!uniforms.useMirror.value || now - lastCapture >= 1000 / 24)) {
+      drawReflection(renderer, world, camera)
+      lastCapture = now
+    }
+    uniforms.useMirror.value = enabled
+  }
+  return (time, quality) => {
+    uniforms.time.value = time
+    high = quality === 2
+  }
 }
 // Build a cutout spruce from tiers of asymmetric, individually shaded boughs.
 function spruce(seed) {
@@ -713,7 +773,8 @@ export function landscape(scene) {
       sun.position.set(p.x - 72, 66, p.z + 34)
       sun.target.position.set(p.x, 0, p.z)
       sky.position.set(p.x, -30, p.z)
-      waves.value = grass.time.value = t
+      waves(t, settings.quality)
+      grass.time.value = t
       grass.mesh.visible = settings.quality !== 0
       if (grass.mesh.visible) grass.place(p.x, p.z)
       for (const m of mills) m.rotation.z = t * 0.35

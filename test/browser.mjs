@@ -36,6 +36,8 @@ try {
     }
   })
   // Gate animation frames for reproducibility on CPU-only CI. WebGL draws are real.
+  if (process.env.HIGH_GRAPHICS)
+    await page.addInitScript(() => localStorage.setItem('oww:settings', JSON.stringify({ quality: 2 })))
   await page.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window)
     window.requestAnimationFrame = (callback) => {

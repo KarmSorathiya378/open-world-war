@@ -81,6 +81,33 @@ async function session(t) {
   }
 }
 test(
+  'Two connected pilots share purchased upgrades and the server rejects unauthorized trades',
+  { timeout: 12000 },
+  async (t) => {
+    const connect = await session(t)
+    const captain = await connect({ operation: 'create' })
+    const member = await connect({ operation: 'join', code: captain.data.lobby.code })
+    member.post({ ready: true })
+    await captain.until((w) => w.crew?.[1]?.ready)
+    captain.post({ launch: true })
+    await member.until((w) => w.lobby?.launched)
+    member.post({ action: ['trade', 'frame'] })
+    await member.until((w) => w.receipt === false)
+    captain.post({ action: ['trade', 'frame'] })
+    await captain.until((w) => w.receipt === 'frame')
+    const state = await member.until((w) => w.actors?.[0]?.fittings.includes('frame'))
+    assert.equal(state.actors[0].hp, 1550)
+    assert.equal(state.actors[0].crowns, 100)
+    captain.post({ action: ['trade', 'frame'] })
+    await captain.until((w) => w.receipt === false)
+    captain.post({ action: ['trade', 'garden'] })
+    await captain.until((w) => w.receipt === 'garden')
+    const updated = await member.until((w) => w.actors?.[0]?.fittings.includes('garden'))
+    assert.equal(updated.actors[0].crowns, 35)
+  },
+)
+
+test(
   'Private duo requires readiness and leadership, shares gunfire and food, then transfers leadership',
   { timeout: 12000 },
   async (t) => {
