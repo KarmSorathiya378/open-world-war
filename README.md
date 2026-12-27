@@ -1,8 +1,8 @@
 # Open World War
 
-Pilot an armed timber lodge across Stonepine Valley. Scavenge crates, brace the house under fire, change the armor on individual walls and take down five rival walkers. Or invite friends to a room on the same Node server.
+Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends, or battle other pilots in separate houses.
 
-![In-game view of Stonepine Valley](docs/game.jpg)
+![Expedition and house selection](docs/selection.jpg)
 
 ## Play
 
@@ -16,7 +16,26 @@ npm run build
 npm start
 ```
 
-Open [localhost on port 3000](http://localhost:3000). Choose the two-person icon to create or join a room with a 4–8 character alphanumeric code. Players need access to the same server address. Two tabs on one computer work for a quick test. A remote pilot needs a reachable host with WebSocket support. A static server only supports solo play.
+Open [localhost on port 3000](http://localhost:3000). For multiplayer, everyone needs to reach the same running Node server. Two tabs work for a quick test. Remote players need a reachable host that supports WebSockets. The portable HTML and static hosting only support solo play.
+
+## Choose a house
+
+| House | Crew capacity | Hull | Base long stride | Reserve magazines per weapon |
+| --- | ---: | ---: | ---: | ---: |
+| Kestrel | 2 | 1,000 | 11.6 m/s | 3 |
+| Hearthwood | 3 | 1,350 | 10.0 m/s | 5 |
+| Ironcrest | 4 | 1,750 | 8.2 m/s | 8 |
+
+All three houses are available in every mode. Extra berths may stay empty. Duo mode limits the crew to two pilots.
+
+- **Solo** starts a new expedition or continues a local save.
+- **Duo** and **Crew** put everyone on one house against eight AI opponents. Choose **Leader**, select the house and choose **Invite only** or **Open crew**. Create a crew and give friends the six-character code. Members choose **Member**, enter the code and select **Join by code**. The leader's house size applies. **Find open crew** instead matches the selected mode and house size on that server.
+- **Depart together** becomes available when at least two people are aboard and every member has selected **Ready up**. Late arrivals can join an active expedition with an empty berth. The first remaining player takes leadership on disconnect.
+- **Crew → Rival houses** gives each player an independent house. Enter the same 4–8 character arena code to meet. Up to eight players can join and redeploy after destruction. Co-op crews and this PvP mode are separate.
+
+![Leader and member ready in the four-berth Ironcrest](docs/lobby.jpg)
+
+![Stonepine Valley from the chase camera](docs/game.jpg)
 
 ## First expedition
 
@@ -25,18 +44,32 @@ Open [localhost on port 3000](http://localhost:3000). Choose the two-person icon
 3. Look for red markers, or open the map to find distant houses. The initial camera is offset. It follows your heading as you drive.
 4. Aim at an enemy wall and click. Lead moving targets, or aim lower to damage the legs. High ground and buildings can intercept shots.
 5. Press Space to sit behind cover. Folding and unfolding take 3.4 seconds each. A fully seated house takes 26% less damage and can still fire.
-6. Defeat all five opponents to finish the expedition. Solo progress saves in the current browser. Opening menus pauses solo play. Arena combat continues with menus open.
+6. Defeat all eight opponents to finish the expedition. Solo progress saves in the current browser. Opening menus pauses solo play. Online combat continues with menus open.
+
+## Work the deck
+
+Press **V** to drive from the wheelhouse. **F** lets you walk around the cabin. Drag to look around, then walk toward a console or the aft stores and press **E**. First-person and third-person views are available on foot. The leader outfits the house. Anyone can take an empty station, prepare a meal, craft ammunition, reload guns or repair the house. The pilot at the wheel can fire an unoccupied mount from chase view or through the sight.
+
+![The view from the wheel](docs/helm.jpg)
+
+The four dashboard gauges show speed, leg extension, hull integrity and ammunition from left to right. A meal gives the house 20% extra speed for 60 seconds. The ammunition locker uses six metal for two magazines of a chosen weapon. Empty weapons reload automatically if supplies remain. Salvage adds one ration, one magazine of each type, 45 timber, 32 metal and seven gears.
+
+![Walking between stations](docs/inside.jpg)
 
 | Control | Action |
 | --- | --- |
-| W / S | Forward / reverse |
-| A / D | Steer |
+| W / S | Forward or reverse at the helm, walk forward or back on foot |
+| F | Leave the wheel or gun, take an empty wheel while walking |
+| V | Toggle chase and wheelhouse views, or change character perspective on foot |
+| E | Use a nearby station |
+| I / P | Open ammunition locker or pantry |
+| A / D | Steer or sidestep |
 | Shift | Boost stride |
 | Space | Fold legs or stand |
 | Right drag / wheel | Orbit or aim / adjust chase distance |
 | Left click or hold | Fire toward the cursor, or down the sight |
 | C | Toggle gun sight |
-| 1 / 2 / 3 | Crown, starboard or port weapon |
+| 1 / 2 / 3 | Choose crown, starboard or port weapon, or occupy its station on foot |
 | R | Reload early |
 | B | Workshop |
 | M | Valley map |
@@ -67,7 +100,8 @@ Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or un
 | `npm run build` | Optimized client in `dist/` |
 | `npm run portable` | Build the client and a self-contained `dist/OpenWorldWar.html` |
 | `npm run test:browser` | Exercise the portable build in Chromium after running the portable command |
+| `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
 
-The browser test uses `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `CAPTURES` to an existing directory to save two screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
+The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.
