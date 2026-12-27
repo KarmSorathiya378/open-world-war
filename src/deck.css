@@ -466,10 +466,6 @@
 #hud .hints > div {
   font-size: 13px;
 }
-#hud .hints > div:nth-child(2),
-#hud .hints > div:nth-child(4) {
-  display: none;
-}
 .panel {
   border: 1px solid #f4d39960;
   border-radius: 6px;

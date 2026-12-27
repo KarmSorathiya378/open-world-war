@@ -1,0 +1,332 @@
+#journal-key {
+  position: absolute;
+  left: var(--pad);
+  top: calc(var(--pad) + 63px);
+  background: #101f40eb;
+  color: #ffe4a3;
+  border-color: #ffce6d80;
+  font: 600 15px Barlow;
+}
+#market-key:not([hidden]) + #journal-key {
+  top: calc(var(--pad) + 115px);
+}
+#journal-key[hidden],
+.at-stalls #journal-key,
+.sight #journal-key {
+  display: none;
+}
+#journal-key:hover {
+  background: #274778;
+}
+#storage-warning {
+  position: absolute;
+  bottom: 19%;
+  width: 100%;
+  text-align: center;
+  color: #ffd8a7;
+}
+.panel.journal,
+.panel.painting {
+  width: min(900px, 95vw);
+  padding: 24px 28px;
+}
+.panel.journal header,
+.painting header {
+  margin-bottom: 15px;
+}
+.routes,
+.paint-bay {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: 274px 1fr;
+}
+.route-list {
+  display: grid;
+  gap: 5px;
+}
+.route-list button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 6px 12px;
+  gap: 12px;
+  background: #0b234b83;
+  border: 1px solid #8eb6ed44;
+}
+.route-list b {
+  display: grid;
+  place-items: center;
+  color: #87e6df;
+  border: 1px solid #80f0de45;
+  border-radius: 50%;
+  width: 31px;
+  height: 31px;
+  font: 600 16px var(--display);
+}
+.route-list small {
+  font-size: 13px;
+  line-height: 1.2;
+}
+.route-list em {
+  margin-left: auto;
+  font: 500 14px Barlow;
+  color: #b7d3fa;
+}
+.panel :is(.swatches, .route-list) button[aria-pressed='true'] {
+  border-color: var(--brass);
+  color: #ffe79c;
+  background: linear-gradient(120deg, #1e5671, #173259);
+}
+.route-list button[aria-pressed='true'] b {
+  color: #0d2847;
+  background: var(--gold);
+  border-color: #ffeb95;
+}
+.brief,
+.showroom {
+  overflow: hidden;
+  border: 1px solid #adc5e348;
+  border-radius: 6px;
+  background: #0a1c3d;
+  display: flex;
+  flex-direction: column;
+}
+.postcard {
+  position: relative;
+  flex: 1;
+  min-height: 196px;
+}
+.postcard img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 44%;
+}
+.postcard div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 16px 23px 10px;
+  background: linear-gradient(transparent 44%, #08183699 70%, #0a1c3d);
+}
+.postcard h2 {
+  font: 600 32px var(--title);
+  margin: 0;
+  line-height: 1.3;
+}
+.manifest {
+  padding: 0 23px 19px;
+}
+.manifest strong,
+.route-actions,
+.journey,
+.rewards,
+.rewards span,
+.showroom div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.manifest strong svg,
+.rewards span:first-child {
+  color: var(--gold);
+}
+.manifest p {
+  margin: 6px 0 12px;
+  font-size: 15px;
+}
+.rewards {
+  border-block: 1px solid #e0ebff26;
+  gap: 24px;
+  padding: 10px 0;
+  color: #d6e6fe;
+}
+.rewards span {
+  font-size: 15px;
+  gap: 7px;
+}
+.route-actions {
+  margin-top: 15px;
+}
+.route-actions button:first-child {
+  flex: 1;
+}
+.journey {
+  justify-content: space-between;
+  padding: 14px 0 0;
+  font-size: 16px;
+}
+.journey strong,
+.order-status {
+  color: #95f5d2;
+}
+.order-status {
+  padding-top: 12px;
+  font-size: 15px;
+}
+.order-status:empty {
+  display: none;
+}
+.panel .shortage {
+  color: #ffbe94;
+}
+.paint-bay {
+  grid-template-columns: 1.04fr 1fr;
+}
+.painting .wallet {
+  margin: 0 0 14px;
+}
+.showroom {
+  position: relative;
+  align-items: center;
+  justify-content: space-between;
+  isolation: isolate;
+  padding: 14px 0;
+  background: radial-gradient(ellipse at 50% 46%, #55a1ab 0%, #20587b 40%, #0a1b3e 80%);
+}
+.showroom:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(#ffffff0f 1px, transparent 1px),
+    linear-gradient(90deg, #ffffff0f 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.showroom:after {
+  content: '';
+  position: absolute;
+  inset: 62% 10% 14%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #031331c7, transparent);
+  border: 1px solid #b3e6df40;
+}
+#turntable {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  width: 100%;
+  transform: translate(-50%, -50%) scaleY(-1);
+  pointer-events: none;
+  max-height: 95%;
+  object-fit: contain;
+}
+.showroom label {
+  z-index: 1;
+  color: #fff0c0;
+}
+.showroom div {
+  z-index: 1;
+  gap: 15px;
+  color: #d1e6ff;
+  font-size: 14px;
+}
+.showroom div button {
+  padding: 6px;
+}
+.finish {
+  padding: 8px 0;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 13px 0;
+  gap: 8px;
+}
+.swatches button {
+  padding: 12px 10px;
+  background: #102447;
+  justify-content: flex-start;
+  gap: 8px;
+  font-size: 15px;
+}
+.swatches svg {
+  margin-left: auto;
+  color: #c4d7ed;
+}
+.swatches i,
+.rewards i {
+  display: block;
+  width: 25px;
+  height: 25px;
+  border-radius: 4px;
+  background: linear-gradient(150deg, #ffffff62, transparent 50%, #07183555), var(--dye);
+  box-shadow: inset 0 0 0 1px #fff6;
+}
+.rewards i {
+  width: 16px;
+  height: 16px;
+}
+.finish p {
+  min-height: 46px;
+  font-size: 15px;
+  margin: 13px 0;
+}
+.finish > button {
+  width: 100%;
+}
+.panel button:focus-visible,
+.bazaar button:focus-visible {
+  outline: 2px solid #ffdc81;
+  outline-offset: 2px;
+}
+@media (max-height: 780px) {
+  .panel.journal,
+  .panel.painting {
+    padding: 16px 22px;
+  }
+  .panel.journal header,
+  .painting header {
+    margin-bottom: 10px;
+  }
+  .settings .segments button,
+  .settings article > button {
+    padding: 7px;
+  }
+  .workshop:not(.painting) article {
+    padding: 9px 0;
+  }
+}
+@media (max-width: 795px) {
+  .routes,
+  .paint-bay {
+    grid-template-columns: 1fr;
+  }
+  .route-list {
+    grid-template-columns: 1fr 1fr;
+  }
+  .route-list em {
+    display: none;
+  }
+  .showroom {
+    min-height: 320px;
+  }
+}
+/* Keep Resume in view on a 720p display. */
+@media (min-width: 650px) {
+  .panel.settings {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    column-gap: 12px;
+  }
+  .panel.settings > :not(button) {
+    grid-column: 1 / -1;
+  }
+  .panel.settings > button[data-do] {
+    width: 100%;
+    margin: 4px 0 0;
+  }
+}
+@media (max-height: 780px) {
+  .panel.settings article {
+    padding-block: 5px;
+  }
+  .panel.settings header {
+    margin-bottom: 5px;
+  }
+}

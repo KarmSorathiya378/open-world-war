@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { paints } from './dispatch.js'
 import { pennant } from './pennant.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
@@ -254,9 +255,8 @@ function prefab(key, build) {
   }
   return prototypes.get(key).clone()
 }
-function timber(g, enemy, size) {
+function timber(g, paint, size) {
   const { box, cyl, ball, finish } = kit()
-  const paint = enemy ? 0x823064 : classes[size].roof
   // Riveted undercarriage and continuous balcony
   box(black, 0, -0.52, 0, 4.85, 0.8, 4.85)
   box(metal, 0, -0.19, 0, 6.85, 0.51, 6.54)
@@ -729,7 +729,7 @@ export class Rig {
     this.enemy = enemy
     this.size = size
     this.body.scale.set(classes[size].scale, 1, classes[size].scale)
-    this.body.add(prefab('house' + enemy + size, (g) => timber(g, enemy, size)))
+    this.repaint(0)
     this.phase = 0
     this.legs = []
     this.faces = []
@@ -755,7 +755,16 @@ export class Rig {
         this.root.add(k.hip, k.knee, k.a, k.b, k.pad)
       }
   }
+  repaint(id) {
+    const color = paints[id]?.color ?? (this.enemy ? 0x823064 : classes[this.size].roof)
+    if (color === this.color) return
+    this.color = color
+    this.house?.removeFromParent()
+    this.house = prefab('house-' + this.size + '-' + color, (g) => timber(g, color, this.size))
+    this.body.add(this.house)
+  }
   update(p, t, dt, stomp) {
+    this.repaint(p.paint)
     this.root.visible = !!p.hp
     if (!p.hp) return
     const lift = ease(0, 1, p.lift),

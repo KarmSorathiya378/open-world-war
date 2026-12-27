@@ -2,6 +2,8 @@
 
 The walking lodge, animated machinery, procedural scenery, combat rules, interface and sound effects were built for this project. The sky and surface photos below are external assets. The three original merchant portraits in `public/guild.jpg` were created with OpenAI image generation for this project. The shops, signs, counters, 3D merchants and dashboard dials are drawn from project code.
 
+The journal postcards in `public/route-0.jpg` through `public/route-7.jpg` were captured in this game at each village. The playbook uses four of those captures. The paint preview renders the same lodge geometry and materials as active play.
+
 ## Reference research
 
 [The Wandering House by blendi](https://patch.gg/blendi/the-wandering-house) is a design reference for walking vehicles. The public project metadata identifies Three.js, its canvas reports r185 and its README specifies WebGL 2 with keyboard and mouse. The automated reference page reported WebGL unavailable, so the inspection covered public metadata and documentation. No source files, models, music or other assets were imported from the reference.

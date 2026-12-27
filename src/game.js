@@ -13,6 +13,7 @@ import {
   offset,
 } from './land.js'
 
+import { paints, unlocked, dispatch, arrive } from './dispatch.js'
 import { trade, owned, gold } from './trade.js'
 import { villages } from './routes.js'
 export const guns = [
@@ -159,6 +160,10 @@ export function actor(id, x = 0, z = 0, bot = false) {
     owned: [true, true, true, false],
     stash: [120, 85, 18],
     crowns: 240,
+    paint: 0,
+    job: -1,
+    delivered: [],
+    braking: false,
     fittings: [],
     kills: 0,
     loot: 0,
@@ -248,6 +253,10 @@ export function buy(p, kind, i, j) {
     return true
   }
   switch (kind) {
+    case 'paint':
+      if (!valid(i, paints.length) || i === p.paint || !unlocked(p, paints[i])) return false
+      p.paint = i
+      return true
     case 'armor':
       if (!valid(i, 5) || !valid(j, 4) || j <= p.armor[i]) return false
       return pay(materials[j].cost, () => {
@@ -264,11 +273,13 @@ export function buy(p, kind, i, j) {
       if (old === i) return false
       // Swap the entire module so refitting cannot refill ammunition.
       if (old !== -1) {
-        for (const a of [p.weapons, p.ammo, p.reload]) [a[i], a[old]] = [a[old], a[i]]
+        for (const a of [p.weapons, p.ammo, p.reload, p.delays]) [a[i], a[old]] = [a[old], a[i]]
       } else {
+        p.reserve[p.weapons[i]] += p.ammo[i]
+        p.delays[i] = 0
         p.weapons[i] = j
         p.ammo[i] = 0
-        p.reload[i] = reloadTime(p, guns[j])
+        p.reload[i] = p.reserve[j] ? reloadTime(p, guns[j]) : 0
       }
       return true
     }
@@ -292,32 +303,44 @@ export function buy(p, kind, i, j) {
   }
 }
 export function action(w, p, a) {
-  if (!p || p.hp <= 0 || !Array.isArray(a)) return
+  if (!p || p.hp <= 0 || !Array.isArray(a)) return false
   const [op, i, j, k] = a
   if (op === 'sit' && (p.lift === 0 || p.lift === 1)) {
     p.sit = !p.sit
-    p.vel = 0
+    p.vel = p.turn = 0
+    return true
   }
-  if (op === 'slot' && valid(i, 3)) p.slot = i
+  if (op === 'slot' && valid(i, 3)) {
+    p.slot = i
+    return true
+  }
+  if (op === 'dispatch') return dispatch(w, p, i)
   if (op === 'trade') return trade(p, i, hull(p), guns)
   if (op === 'buy') return buy(p, i, j, k)
   if (op === 'meal' && p.food > 0 && p.boost <= 0) {
     p.food--
     p.boost = 60
+    return true
   }
   if (op === 'load' && valid(i, 3)) return reload(p, i)
   if (op === 'reload') return reload(p, p.slot)
   if (op === 'supply' && valid(i, 4) && p.stash[1] >= 6) {
     p.stash[1] -= 6
     p.reserve[i] += guns[i].clip * 2
+    return true
   }
+  return false
 }
 export function reload(p, slot) {
   if (!p.reload[slot]) {
     const id = p.weapons[slot],
       g = guns[id]
-    if (p.ammo[slot] < g.clip && (p.bot || p.reserve[id] > 0)) p.reload[slot] = reloadTime(p, g)
+    if (p.ammo[slot] < g.clip && (p.bot || p.reserve[id] > 0)) {
+      p.reload[slot] = reloadTime(p, g)
+      return true
+    }
   }
+  return false
 }
 function ai(w, p) {
   const u = w.actors.filter((a) => !a.bot && a.hp).sort((a, b) => distance(p, a) - distance(p, b))[0]
@@ -340,7 +363,11 @@ function updateWalker(w, p, input, dt) {
   p.boost = Math.max(0, p.boost - dt)
   p.lift = clamp(p.lift + ((p.sit ? -1 : 1) * dt) / 3.4)
   const mobile = p.lift === 1 && !p.sit
-  p.turn = mobile ? clamp(turn, -1, 1) * 1.12 * classes[p.size].speed : 0
+  p.braking = mobile && !!input.brake
+  const helm = p.braking ? 0 : clamp(turn, -1, 1) * 1.12 * classes[p.size].speed
+  // Settle quickly on release so fine corrections stay predictable.
+  p.turn = mobile ? mix(p.turn, helm, 1 - Math.exp(-dt * (helm ? 8 : 16))) : 0
+  if (!helm && Math.abs(p.turn) < 0.005) p.turn = 0
   p.yaw = wrap(p.yaw + dt * p.turn)
   const speed =
     (fast ? 10 : 6.2) *
@@ -348,7 +375,10 @@ function updateWalker(w, p, input, dt) {
     (p.boost ? 1.2 : 1) *
     (1 + 0.15 * p.drive) *
     (p.wear[4] === 100 ? 0.52 : 1)
-  p.vel = mobile ? mix(p.vel, clamp(go, -1, 1) * speed, 1 - Math.exp(-dt * 4)) : 0
+  const target = p.braking ? 0 : clamp(go, -1, 1) * speed
+  const response = p.braking ? 12 : p.vel * target < 0 ? 7 : 4
+  p.vel = mobile ? mix(p.vel, target, 1 - Math.exp(-dt * response)) : 0
+  if (!target && Math.abs(p.vel) < 0.02) p.vel = 0
   const next = offset(p, 0, -p.vel * dt)
   const obstacle = blocked(next, 3.05 * scale(p))
   if (
@@ -366,6 +396,7 @@ function updateWalker(w, p, input, dt) {
     p.x = next.x
     p.z = next.z
   } else p.vel = 0
+  if (p.job >= 0) arrive(w, p)
   for (let i = 0; i < 3; i++)
     if (p.reload[i]) {
       p.reload[i] = Math.max(0, p.reload[i] - dt)

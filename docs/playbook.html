@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Open World War · Production playbook</title>
+    <style>
+      /* fonts */
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #101f37;
+        --mint: #80e0cd;
+        --gold: #ffcf69;
+        --cream: #faf7ed;
+        --muted: #abbed2;
+        font:
+          17px barlow,
+          sans-serif;
+        color: var(--ink);
+      }
+      body {
+        margin: 0;
+        background: var(--cream);
+        display: grid;
+        grid-template-columns: 324px 1fr;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #439aeb;
+        outline-offset: -3px;
+      }
+      aside {
+        background: radial-gradient(ellipse at top left, #1b4160, #0c1d37 75%);
+        color: #fff;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        padding: 27px 16px 9px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        margin: 0 8px 24px;
+        font:
+          21px cinzel,
+          serif;
+      }
+      .brand svg {
+        width: 41px;
+        flex: none;
+        color: var(--gold);
+      }
+      small,
+      label,
+      .cap {
+        display: block;
+        font:
+          600 11px/1.45 barlow,
+          sans-serif;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      input {
+        width: 100%;
+        background: #08193099;
+        border: 1px solid #cbe7ef42;
+        border-radius: 6px;
+        padding: 12px 15px;
+      }
+      input::placeholder {
+        color: #c2d4e4;
+      }
+      nav {
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #557387 transparent;
+        margin-top: 12px;
+        padding-right: 6px;
+      }
+      nav button {
+        display: flex;
+        width: 100%;
+        text-align: left;
+        gap: 9px;
+        font-size: 16px;
+        align-items: center;
+        padding: 10px 9px;
+        border-radius: 5px;
+        color: #d6e6f1;
+      }
+      nav span {
+        font: 13px monospace;
+        color: var(--mint);
+        min-width: 22px;
+      }
+      nav button:hover {
+        background: #ffffff10;
+      }
+      nav button[aria-current='true'] {
+        background: #ffce691b;
+        color: var(--gold);
+        box-shadow: inset 3px 0 var(--gold);
+      }
+      nav small {
+        color: #91abc5;
+        margin: 22px 10px 6px;
+      }
+      main {
+        min-width: 0;
+      }
+      header {
+        position: relative;
+        background: #113153;
+        color: white;
+        isolation: isolate;
+        overflow: hidden;
+        min-height: 238px;
+        padding: 34px clamp(26px, 5vw, 82px);
+        display: flex;
+        flex-direction: column;
+        justify-content: end;
+      }
+      header img {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 74%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 47%;
+        z-index: -2;
+      }
+      header:after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(90deg, #0e2748 26%, #0e2748c0 45%, transparent 90%),
+          linear-gradient(0deg, #09172db3, transparent 90%);
+        z-index: -1;
+      }
+      h1 {
+        font:
+          clamp(31px, 3.4vw, 51px)/1.13 cinzel,
+          serif;
+        letter-spacing: -1px;
+        max-width: 75%;
+        margin: 10px 0 0;
+        text-wrap: balance;
+      }
+      .wrap {
+        padding: 0 clamp(26px, 5vw, 82px) 60px;
+        max-width: 1040px;
+      }
+      .tools,
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        border-bottom: 1px solid #b9b4a9;
+        padding: 17px 0;
+        justify-content: space-between;
+      }
+      .tools div {
+        display: flex;
+        gap: 8px;
+      }
+      .tools button,
+      footer button {
+        border: 1px solid #a3b1b8;
+        padding: 9px 16px;
+        border-radius: 5px;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .tools button:hover,
+      footer button:hover {
+        background: #e4eadf;
+      }
+      button#copy {
+        color: #fff;
+        background: #155d64;
+        border-color: #155d64;
+      }
+      button#copy:hover {
+        background: #124950;
+      }
+      #status {
+        color: #456074;
+        font-size: 15px;
+      }
+      article {
+        max-width: 760px;
+        padding-block: 10px;
+      }
+      h2 {
+        margin: 26px 0 5px;
+        font:
+          23px cinzel,
+          serif;
+        color: #165c61;
+      }
+      p {
+        font-size: 18px;
+        line-height: 1.58;
+        margin: 10px 0;
+        white-space: pre-wrap;
+      }
+      article > p:first-child {
+        font-size: 20px;
+        color: #10365a;
+      }
+      .check {
+        padding: 2px 20px 12px;
+        margin-top: 27px;
+        border-left: 4px solid #d39b32;
+        background: #f2ebdb;
+      }
+      .check h2 {
+        margin-top: 14px;
+      }
+      footer {
+        border-top: 1px solid #b9b4a9;
+        border-bottom: 0;
+      }
+      footer button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      textarea {
+        position: absolute;
+        left: -9999px;
+      }
+      #browse {
+        display: none;
+      }
+      @media (max-width: 840px) {
+        body {
+          display: block;
+        }
+        aside {
+          position: relative;
+          height: auto;
+          padding: 15px;
+        }
+        .brand {
+          margin: 0;
+          justify-content: space-between;
+        }
+        .brand svg {
+          display: none;
+        }
+        #browse {
+          display: block;
+          font: 16px barlow;
+          border: 1px solid #cbe7ef42;
+          padding: 9px 18px;
+          border-radius: 5px;
+        }
+        aside:not(.active) nav,
+        aside:not(.active) input {
+          display: none;
+        }
+        input {
+          margin-top: 14px;
+        }
+        nav {
+          max-height: 45vh;
+        }
+        header {
+          min-height: 200px;
+          padding: 24px;
+        }
+        h1 {
+          max-width: 100%;
+        }
+        .wrap {
+          padding: 0 21px 28px;
+        }
+        .tools,
+        footer {
+          flex-wrap: wrap;
+        }
+        p {
+          font-size: 17px;
+        }
+      }
+      @media print {
+        aside,
+        .tools,
+        footer {
+          display: none;
+        }
+        body {
+          display: block;
+        }
+        header {
+          min-height: auto;
+          color: var(--ink);
+        }
+        header img {
+          display: none;
+        }
+        h1 {
+          max-width: 100%;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg viewBox="0 0 48 54" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+          <path d="M3 8 24 2 45 8V31L24 51 3 31Z" />
+          <path d="m9 25 15-13 15 13m-25-4v10l10 9 10-9V21M24 27v9" />
+        </svg>
+        <div>Open World War<small>Production playbook</small></div>
+        <button id="browse" aria-expanded="false">Browse</button>
+      </div>
+      <input
+        id="search"
+        type="search"
+        placeholder="Search all 40 prompts"
+        aria-label="Search production playbook"
+      />
+      <nav aria-label="Prompt library"></nav>
+    </aside>
+    <main>
+      <header>
+        <img alt="" /><label></label>
+        <h1></h1>
+      </header>
+      <div class="wrap">
+        <div class="tools">
+          <span id="status" role="status"></span>
+          <div><button id="print">Print</button><button id="copy">Copy prompt</button></div>
+        </div>
+        <article></article>
+        <footer><button id="prev">← Previous</button><button id="next">Next →</button></footer>
+      </div>
+    </main>
+    <script>
+      /* library */
+      const el = (s) => document.querySelector(s)
+      const groups = {
+        0: 'Project brief',
+        3: 'Piloting',
+        10: 'Gunnery and combat',
+        15: 'Trade and workshop',
+        23: 'World and art',
+        31: 'Player experience',
+        34: 'Multiplayer',
+        38: 'Release',
+      }
+      let current = 0
+      function menu() {
+        const q = el('input').value.toLowerCase().trim()
+        const nav = el('nav')
+        nav.replaceChildren()
+        let group, shown
+        entries.forEach(({ title, body }, i) => {
+          group = groups[i] || group
+          if (q && !(title + ' ' + body + ' ' + group).toLowerCase().includes(q)) return
+          if (shown !== group) {
+            const h = document.createElement('small')
+            h.textContent = shown = group
+            nav.append(h)
+          }
+          const b = document.createElement('button')
+          const n = document.createElement('span')
+          n.textContent = i < 3 ? ['◆', '✦', '☷'][i] : title.slice(0, 2)
+          b.append(n, i < 3 ? title : title.slice(3))
+          b.setAttribute('aria-current', i === current)
+          b.onclick = () => {
+            show(i)
+            el('aside').classList.remove('active')
+            el('#browse').setAttribute('aria-expanded', 'false')
+          }
+          nav.append(b)
+        })
+        if (!nav.children.length) nav.textContent = 'No matches. Try “armor” or “steering”.'
+      }
+      function show(i) {
+        current = i
+        const { title, body } = entries[i]
+        el('img').src = photos[i % photos.length]
+        el('label').textContent =
+          i < 3 ? 'Stonepine Valley   /   V0.9' : 'Feature ' + title.slice(0, 2) + '   /   38'
+        el('h1').textContent = i < 3 ? title : title.slice(3)
+        el('#status').textContent =
+          i === 2
+            ? 'Release stages and verification'
+            : 'Target behavior · See the plan for release status'
+        el('#copy').textContent = i === 2 ? 'Copy plan' : 'Copy prompt'
+        el('#prev').disabled = !i
+        el('#next').disabled = i === entries.length - 1
+        const page = el('article')
+        page.replaceChildren()
+        let container = page
+        for (let line of body.split('\n')) {
+          if (
+            !line ||
+            line.startsWith('# ') ||
+            line.startsWith('| ---') ||
+            line.startsWith('| Stage') ||
+            line.startsWith('```')
+          )
+            continue
+          const heading =
+            line.startsWith('## ') ||
+            /^(Input and environment|Player objective|Play loop|Art and sound|Pass criteria|Rules|Objective|Deliverables|Inputs and constraints|Controls)$/.test(
+              line,
+            )
+          if (line === 'Pass criteria') {
+            container = document.createElement('section')
+            container.className = 'check'
+            page.append(container)
+          }
+          if (line.startsWith('|')) {
+            const [, stage, scope, exit] = line.split('|')
+            line = stage.trim() + '\n' + scope.trim() + ' ' + exit.trim()
+          }
+          const block = document.createElement(heading ? 'h2' : 'p')
+          block.textContent = line
+            .replace(/^## /, '')
+            .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+            .replaceAll('**', '')
+            .replaceAll('`', '')
+            .replace(/^- /, '• ')
+          container.append(block)
+        }
+        menu()
+        el('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+        window.scrollTo(0, 0)
+      }
+      el('input').oninput = menu
+      el('#prev').onclick = () => show(current - 1)
+      el('#next').onclick = () => show(current + 1)
+      el('#print').onclick = () => window.print()
+      el('#browse').onclick = () =>
+        el('#browse').setAttribute('aria-expanded', el('aside').classList.toggle('active'))
+      el('#copy').onclick = async () => {
+        const body = entries[current].body
+        try {
+          await navigator.clipboard.writeText(body)
+        } catch {
+          const area = document.createElement('textarea')
+          document.body.append(area)
+          area.value = body
+          area.select()
+          const ok = document.execCommand('copy')
+          area.remove()
+          if (!ok) {
+            el('#status').textContent = 'Copy blocked. Select the text and copy manually.'
+            return
+          }
+        }
+        el('#status').textContent = 'Copied to clipboard'
+      }
+      show(0)
+    </script>
+    <!-- licenses -->
+  </body>
+</html>

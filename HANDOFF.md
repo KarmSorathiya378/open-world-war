@@ -2,9 +2,11 @@
 
 ## Current milestone
 
-Version 0.8 runs in a desktop WebGL 2 browser. Three sizes of walking lodge share an animated four-leg rig. The cabin has a moving wheel, third-person and first-person character views, gun stations, a pantry and an ammunition locker. The world has a solo expedition, a shared-house expedition for two to four people, private crew duels with two to four pilots on each side and an independent-house PvP arena. Textures and fonts ship locally. See [the play guide](README.md) for controls and lobby setup.
+Version 0.9 adds [courier jobs, paint and helm changes](README.md), transaction acknowledgments, checkpoint validation and a [production plan](docs/PRODUCTION.md). Build the offline prompt library with `npm run portable`. Each prompt in [PROMPTS.md](docs/PROMPTS.md) is a proposed work order. The plan records evidence for this version.
 
-Version 0.8 changes the rendering, menus and HUD. Per-house roof colors live in `classes` and the compass crest and shingle courses are baked into each lodge template. Camera height, atmosphere, water, foliage, smoke, stores and cabin detail have changed. Movement, damage, inventories, saves and networking are unchanged.
+The current game runs in a desktop WebGL 2 browser. Three sizes of walking lodge share an animated four-leg rig. The cabin has a moving wheel, third-person and first-person character views, gun stations, a pantry and an ammunition locker. The world has a solo expedition, a shared-house expedition for two to four people, private crew duels with two to four pilots on each side and an independent-house PvP arena. Textures and fonts ship locally. See [the play guide](README.md) for controls and lobby setup.
+
+Version 0.8 changed the rendering, menus and HUD. Per-house roof colors live in `classes` and the compass crest and shingle courses are baked into each lodge template. Camera height, atmosphere, water, foliage, smoke, stores and cabin detail have changed. That release preserved the movement and inventory rules of v0.7.
 
 Version 0.7 added four biomes around the original valley, eight villages, a connected road loop and compass waypoints. It retains the 12-minute day and weather system. The existing save format, prices, collision volumes and online protocol are unchanged. Six outposts still share three merchants and 12 offers. Press T at the starting point to buy, or hold Y and click a storefront in chase view. See [credits](CREDITS.md) for the source textures and portraits.
 
@@ -22,6 +24,12 @@ npm run dev
 
 If restoring an earlier Git bundle, check `git remote -v` first. A bundle clone points at a local file. Set origin to the repository URL above, fetch main and review any local changes before merging. Browser saves stay on the original browser and origin.
 
+## Changes to shared state
+
+The player record adds `braking`, `job` (village id or −1), `delivered` (unique village ids) and `paint` (finish index). Retain the existing order of ids when editing the lists. Loading a previous version 2 checkpoint supplies defaults and preserves the existing cooldowns. Dispatches use the same movement update and arrival test in solo and shared expeditions. A duel blocks movement and firing during its countdown while still allowing station and meal preparation.
+
+The current client opts into order receipts with `orders: true` on join. The server sends the requester an accepted or declined result for equipment, meals, magazines, cargo and folding. Trade keeps its existing receipt. Shared state still comes from the next authoritative snapshot. Serve the current client and server together. Production HTTP revalidates unversioned files, caches Vite's fingerprinted assets and answers `GET /healthz`.
+
 ## How it works
 
 | File | Responsibility |
@@ -30,6 +38,11 @@ If restoring an earlier Git bundle, check `git remote -v` first. A bundle clone 
 | `src/routes.js` | Village plots, loop and connecting roads, spatial lookup for road distance and elevation |
 | `src/settlements.js` and `src/badlands.js` | Regional house and tower templates, village signs, sailboats, jetties, sandstone stacks and cacti |
 | `src/atlas.js` and `src/atlas.css` | Terrain map, radar, markers, village list and map selection |
+| `src/dispatch.js` | Cargo, region unlocks, market eligibility, arrival radius and one-time payout |
+| `src/journal.js` and `src/journal.css` | Dispatch browser, route cards, preview controls and locked paints |
+| `src/studio.js` | Cached preview using the actual rig, offscreen rendering and a separate camera |
+| `src/save.js` | Version 2 validation, migration, graphics and control preferences |
+| `playbook.js` and `docs/playbook.html` | Offline reader generated from the Markdown briefs and plan |
 | `src/trade.js` | Merchant names, item data, price and ownership checks, upgrades and resupply |
 | `src/market-scene.js` and `src/market.css` | Merged shop geometry, named signs, merchants, portrait and trading panel layout |
 | `src/environment.js` | Four terrain detail levels with shared edges, ground shading, lake reflections, ripple pool and object placement |
@@ -77,9 +90,12 @@ The renderer tilts each planted foot to the local slope. Damage changes panels a
 
 ## What has been checked
 
-- Production build and standalone packaging with Node 24 and npm. All 15 embedded JPEGs matched the source assets. The project ships a package lock. A fresh computer normally needs internet for the first npm install.
+- In v0.9, 50 Node tests passed. New tests cover steering and braking, module swaps and ammo conservation, all eight courier rewards, denied orders, malformed saves and HTTP service health. An Ironcrest drove to each village using simulated helm inputs with rivals and salvage disabled.
+- The offline check loads the two built documents from disk through Playwright with networking disabled. It checks playbook search and copy, driving across the Snowbell delivery boundary, painting the house, checkpoint reload, a write failure and 1280 × 720 panel fit. The two-browser crew check includes captain-only refits and synchronized cargo and paint.
+
+- Production build and standalone packaging with Node 24 and npm. All 23 embedded JPEGs matched the source assets. The project ships a package lock. A fresh computer normally needs internet for the first npm install.
 - Set `HIGH_GRAPHICS=1` when running `npm run test:browser` to exercise the clock, saved presets and all weather types and switch from High to Low and back. Set `CAPTURES` to an existing directory to save [the sunset frame](docs/high.jpg) and other in-game views.
-- The 41 Node tests check cloud and tree generation, gull animation, road clearance for the largest walker, village footprints, cache migration, map picking, the clock rollover, weather transitions, lagging surface conditions, shared room overrides, grove transforms and colors, seeded shoreline planting, meadow buffer reuse, flag motion and village placement. The gameplay tests cover deployment, materials, directional damage, resource accounting, weapon swaps, projectiles, reloads, salvage, retaliation, leg damage, repairs, village cover, cosmetics and isolated WebSocket rooms. A two-client server test verifies approved and denied transactions and synchronized hull and currency. The market tests cover six approaches, all offers, existing saves, affordability, crew permissions, duplicate purchases and winch range.
+- The Node tests check cloud and tree generation, gull animation, road clearance for the largest walker, village footprints, cache migration, map picking, the clock rollover, weather transitions, lagging surface conditions, shared room overrides, grove transforms and colors, seeded shoreline planting, meadow buffer reuse, flag motion and village placement. The gameplay tests cover deployment, materials, directional damage, resource accounting, weapon swaps, projectiles, reloads, salvage, retaliation, leg damage, repairs, village cover, cosmetics and isolated WebSocket rooms. A two-client server test verifies approved and denied transactions and synchronized hull and currency. The market tests cover six approaches, all offers, existing saves, affordability, crew permissions, duplicate purchases and winch range.
 - WebSocket tests cover movement, firing, room isolation, open matching, invite codes, capacity checks, readiness, crew roles, shared provisions, leadership transfer and disconnects.
 - The browser test serves only the portable HTML on loopback. It checks all three house selections, shop camera, clickable stalls, merchant tabs, saved garden fitting, wheel, avatar, provisions, initial standing state, purchases, weapon swapping, flower removal, saving, folding, map selection, compass waypoints and sight. Chromium uses software WebGL and controlled animation frames for repeatability. It does not measure frame rate or validate a complete human playthrough.
 - The full browser test starts a production HTTP and WebSocket server with two isolated Chromium sessions. It creates an Ironcrest lobby, joins by invite, readies the member, launches, checks room conditions despite conflicting solo settings, buys a reinforced frame with the leader, checks the member’s maximum hull, enters the rotary gun sight, shares a meal, disconnects the leader and checks that the other pilot takes the wheel.
@@ -101,4 +117,4 @@ The renderer tilts each planted foot to the local slope. Damage changes panels a
 
 ## Suggested next session
 
-Start with `npm ci`, `npm test`, `npm run portable`, `npm run test:browser`, `npm run test:crew` and `npm run test:duel`. Review the images under `docs/`, play a full solo round, record frame timings on the target machine and use those results to prioritize the next iteration. The repository does not contain credentials, an account database or deployment secrets.
+Start with `npm ci`, `npm test`, `npm run portable`, `npm run test:browser`, `npm run test:offline`, `npm run test:crew` and `npm run test:duel`. Review the images under `docs/`, play a full solo round, record frame timings on the target machine and use those results to prioritize the next iteration. The repository does not contain credentials, an account database or deployment secrets.

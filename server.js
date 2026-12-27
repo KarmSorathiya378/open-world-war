@@ -15,16 +15,35 @@ const types = {
 export function createGameServer() {
   const server = createServer(async (req, res) => {
     let path = req.url.split('?')[0]
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Cache-Control', 'no-store')
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(405, { Allow: 'GET, HEAD' })
+      return res.end()
+    }
+    if (path === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      return res.end(JSON.stringify({ status: 'ok' }))
+    }
     if (path === '/') path = '/index.html'
     try {
       if (!/^\/(assets\/|licenses\/)?[\w.-]+$/.test(path) || !types[extname(path)]) throw Error()
       const data = await readFile(new URL('./dist' + path, import.meta.url))
-      res.writeHead(200, { 'Content-Type': types[extname(path)], 'X-Content-Type-Options': 'nosniff' })
+      res.writeHead(200, {
+        'Content-Type': types[extname(path)],
+        'Content-Length': data.length,
+        'Cache-Control': path.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'no-cache',
+      })
       res.end(data)
     } catch {
       res.writeHead(404)
       res.end('Not found')
     }
+  })
+  server.on('upgrade', (req, socket) => {
+    if (req.url !== '/arena') socket.destroy()
   })
   attachArena(server)
   return server

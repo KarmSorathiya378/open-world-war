@@ -35,7 +35,10 @@ export function attachArena(server) {
       if (++count > 120) return ws.close(1008)
       try {
         const m = JSON.parse(raw.toString())
-        if (!room) ws.compact = m.compact === true
+        if (!room) {
+          ws.compact = m.compact === true
+          ws.orders = m.orders === true
+        }
         if (!room && m.crew) {
           const { mode, size, visibility, operation, code: invite } = m.crew
           if (!['duo', 'team'].includes(mode) || ![0, 1, 2].includes(size)) return ws.close(1008)
@@ -128,15 +131,16 @@ export function attachArena(server) {
             return
           }
           if (w.duel?.result) return
-          if (m.action) {
-            const done = doJob(w, player, m.action)
-            if (m.action[0] === 'trade') send({ receipt: done ? m.action[1] : false })
-          }
-          if (w.duel?.countdown) return
-        } else if (m.action) {
-          const done = action(w, player, m.action)
-          if (m.action[0] === 'trade') send({ receipt: done ? m.action[1] : false })
         }
+        if (Array.isArray(m.action)) {
+          const done = w.lobby ? doJob(w, player, m.action) : action(w, player, m.action)
+          const [op, id] = m.action
+          if (op === 'trade') send({ receipt: done ? id : false })
+          else if (ws.orders && ['buy', 'meal', 'supply', 'dispatch', 'sit'].includes(op))
+            send({ order: op, ok: !!done, cancelled: op === 'dispatch' && id === -1 })
+        }
+        // Let crews assign stations and prepare supplies before the bell.
+        if (w.duel?.countdown) return
         if (m.input) {
           const { go, turn, fast, fire, x, y, z } = m.input
           if (![go, turn].every(Number.isFinite)) return
@@ -145,6 +149,7 @@ export function attachArena(server) {
             turn: Math.max(-1, Math.min(1, turn)),
             look: m.input.look,
             fast: !!fast,
+            brake: !!m.input.brake,
             fire: !!fire,
             x,
             y,

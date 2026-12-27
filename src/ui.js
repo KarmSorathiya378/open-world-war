@@ -1,5 +1,9 @@
 import {
   Settings,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
   Volume2,
   VolumeX,
   Users,
@@ -63,6 +67,10 @@ import { bakeMap, radar, pickVillage, atlasPanel, metres } from './atlas.js'
 import './atlas.css'
 import './ui.css'
 import './deck.css'
+import { available } from './dispatch.js'
+import { sensitivities } from './save.js'
+import { journal, paintPanel } from './journal.js'
+import './journal.css'
 const $ = (id) => document.getElementById(id)
 const ic = (data, size = 20) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${data
@@ -97,6 +105,7 @@ function art(i) {
 }
 const hints = [
   ['WASD', 'Drive'],
+  ['X', 'Brake'],
   ['Shift', 'Boost'],
   ['Space', 'Sit down'],
   ['RMB', 'Orbit'],
@@ -108,8 +117,10 @@ const controls = [
   ['V', 'Change view'],
   ['E', 'Use nearby station'],
   ['I / P', 'Ammunition / pantry'],
-  ['W / S', 'Drive forward / reverse'],
-  ['A / D', 'Turn the house'],
+  ['W S / ↑ ↓', 'Drive forward / reverse'],
+  ['A D / ← →', 'Turn the house'],
+  ['X', 'Brake and center steering'],
+  ['J', 'Courier journal'],
   ['Shift', 'Long stride'],
   ['Space', 'Sit or stand · 3.4 seconds'],
   ['Left click', 'Fire at the pointer'],
@@ -140,11 +151,25 @@ export function makeUI(api) {
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
  <button id="market-key" title="Trade here · Hold Y in chase view to see the stalls" data-do="market" hidden>${ic(Store, 19)}<span></span><kbd>T</kbd></button>
+ <button id="journal-key" data-do="journal" title="Courier journal">${ic(BookOpen, 18)}<span>Deliveries</span><kbd>J</kbd></button>
+ <div id="storage-warning" role="alert" hidden>Saving unavailable · Check browser storage</div>
  <div id="visit">Click a stall to trade　 ·　 Release <kbd>Y</kbd> to return</div>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
   const overlay = $('overlay')
+  const icons = {
+    done: ic(Check, 16),
+    cargo: ic(PackageOpen, 20),
+    coins: ic(Coins, 18),
+    pin: ic(MapPin, 18),
+    left: ic(ChevronLeft, 19),
+    right: ic(ChevronRight, 19),
+    lock: ic(Lock, 14),
+  }
   let waypoint,
+    tracked = -1,
+    route = 0,
+    angle = 0.63,
     panel = '',
     tab = 0,
     selected = 0,
@@ -163,8 +188,15 @@ export function makeUI(api) {
   }
   function open(which = '') {
     if (which === 'market' && !marketNear(api.state().p)) return
-    if (which === 'market') lastReceipt = ''
+    const { p, w } = api.state()
+    if (which === 'journal') {
+      if (!available(w)) return toast('Deliveries are available on expeditions')
+      route = p.job >= 0 ? p.job : (villages.find((v) => !p.delivered.includes(v.id))?.id ?? 0)
+    }
+    if (which === 'workshop' && tab === 4) selected = p.paint
+    lastReceipt = ''
     panel = which
+    hud.inert = !!panel
     overlay.hidden = !panel
     overlay.innerHTML = ''
     api.pause(!!panel)
@@ -172,8 +204,25 @@ export function makeUI(api) {
     if (panel) render()
   }
   function render() {
+    const old = overlay.firstElementChild
+    const scroll = old?.scrollTop ?? 0
+    const focus = document.activeElement
+    const wasInside = overlay.contains(focus)
+    const key = focus?.dataset?.do ?? focus?.dataset?.command
+    renderPanel()
+    const current = overlay.firstElementChild
+    if (!current) return
+    current.scrollTop = scroll
+    if (wasInside || !old) {
+      const buttons = [...current.querySelectorAll('button:enabled')]
+      const match = key && buttons.find((el) => (el.dataset.do ?? el.dataset.command) === key)
+      ;(match || buttons[0])?.focus({ preventScroll: true })
+    }
+  }
+  function renderPanel() {
     const { p, w, settings, room, crew, you } = api.state()
     const maxHP = hull(p)
+    const captain = !w.lobby || crew[0] === you
     let title = '',
       label = 'Stonepine Valley',
       html = ''
@@ -218,7 +267,7 @@ export function makeUI(api) {
                 : reason === 'Intact'
                   ? reason
                   : ic(Coins, 17) + ' ' + item.price
-            return `<article><div class="etch">${ic(parts[i], 28)}</div><div><strong>${item.name}</strong><small>${item.detail}</small></div>
+            return `<article><div class="etch">${ic(parts[i], 28)}</div><div><strong>${item.name}</strong><small>${item.detail} ${reason.startsWith('Need') ? reason + ' crowns.' : ''}</small></div>
           ${button('trade ' + item.id, buy, `aria-label="Buy ${item.name} for ${item.price} crowns" title="${reason || (!allowed ? 'Leader only' : 'Buy ' + item.name)}" ${locked ? 'disabled' : ''}`)}
           </article>`
           })
@@ -227,12 +276,25 @@ export function makeUI(api) {
        </div></div>`
       return
     }
+    if (panel === 'journal') {
+      title = 'Courier journal'
+      label = 'Stonepine Trading Co.'
+      html = journal(p, route, captain, button, icons)
+    }
     if (panel === 'workshop') {
       title = 'Workshop'
       label = 'Mobile stronghold'
-      const row = (name, info, job, cost, suffix = '') =>
-        `<article><div><strong>${name}</strong><small>${info}</small></div>${job ? button(job, (cost ? '<span class="stock">' + stock(cost) + '</span>' : '') + suffix, cost?.some((v, k) => p.stash[k] < v) ? 'disabled' : '') : suffix}</article>`
-      html = `<div class="stock wallet">${stock(p.stash)}</div><nav>${['Armor', 'Weapons', 'Chassis', 'Decor'].map((v, i) => button('tab ' + i, v, i === tab ? 'class="selected"' : '')).join('')}</nav>`
+      const row = (name, info, job, cost, suffix = '') => {
+        const missing = cost
+          ?.map((v, k) =>
+            v > p.stash[k] ? v - p.stash[k] + ' ' + ['timber', 'metal', 'gears'][k] : '',
+          )
+          .filter(Boolean)
+          .join(', ')
+        const locked = !captain && job !== 'buy repair'
+        return `<article><div><strong>${name}</strong><small>${info}</small>${job && missing ? '<small class="shortage">Need ' + missing + ' more</small>' : ''}</div>${job ? button(job, (cost ? '<span class="stock">' + stock(cost) + '</span>' : '') + suffix, missing || locked ? 'disabled' : '') : suffix}</article>`
+      }
+      html = `<div class="stock wallet">${stock(p.stash)}</div><nav>${['Armor', 'Weapons', 'Chassis', 'Decor', 'Paint'].map((v, i) => button('tab ' + i, v, i === tab ? 'class="selected"' : '')).join('')}</nav>`
       if (tab === 0) {
         const m = p.armor[selected]
         html +=
@@ -291,7 +353,12 @@ export function makeUI(api) {
           ) +
           row(
             'Stride drive · Lv ' + (p.drive + 1),
-            'Increase walking and boost speed by 15%.',
+            'Base long stride · ' +
+              (10 * classes[p.size].speed * (1 + 0.15 * p.drive)).toFixed(1) +
+              (p.drive < 3
+                ? ' → ' + (10 * classes[p.size].speed * (1 + 0.15 * (p.drive + 1))).toFixed(1)
+                : '') +
+              ' m/s',
             p.drive < 3 ? 'buy drive' : '',
             prices.drive,
             p.drive < 3 ? 'Upgrade' : 'Max',
@@ -314,7 +381,11 @@ export function makeUI(api) {
             ),
           )
           .join('')
-      html += '<footer>Walk close to golden crates or destroy a rival to earn materials.</footer>'
+      if (tab === 4) html += paintPanel(p, selected, captain, button, icons)
+      if (!captain)
+        html += '<footer>Only the leader can refit the house. All crew can repair it.</footer>'
+      else if (tab !== 4 && !lastReceipt)
+        html += '<footer>Collect golden crates or destroy a rival to earn materials.</footer>'
     }
 
     if (panel === 'settings') {
@@ -347,6 +418,8 @@ export function makeUI(api) {
       html = `<article><strong>Graphics</strong><div class="segments">${['Low', 'Balanced', 'High'].map((x, i) => button('quality ' + i, x, settings.quality === i ? 'class="selected"' : '')).join('')}</div></article>
    <article><strong>Sound effects</strong>${button('sound', ic(settings.sound ? Volume2 : VolumeX) + (settings.sound ? ' On' : ' Off'))}</article>
    ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
+   <article><strong>Look sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('sensitivity ' + v, ['Low', 'Normal', 'High'][i], 'aria-pressed="' + (v === settings.sensitivity) + '" class="' + (v === settings.sensitivity ? 'selected' : '') + '"')).join('')}</div></article>
+   <article><strong>Camera shake</strong>${button('steady', settings.steady ? 'Off' : 'On', 'aria-pressed="' + !settings.steady + '"')}</article>
    <article><strong>Display</strong>${button('fullscreen', ic(Maximize) + ' Fullscreen')}</article>
    <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
    ${w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this browser.</p>'}
@@ -374,7 +447,7 @@ export function makeUI(api) {
     }
     if (['confirm', 'dead', 'won'].includes(panel)) {
       title = { confirm: 'Restart expedition?', dead: 'House destroyed', won: 'Valley secured' }[panel]
-      html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged</p>`
+      html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged · ${p.delivered.length} deliveries</p>`
       if (w.duel) {
         title = { victory: 'Duel won', defeat: 'Duel lost', draw: 'Duel drawn' }[w.duel.result] ?? title
         html = `<p>${w.duel.forfeit ? 'The opposing crew left the battle.' : classes[w.actors[1].size].name + ' · ' + w.actors[1].hp + ' hull remaining'}</p><p>Your house · ${p.hp} / ${maxHP} hull　 ${Math.floor(w.time)} seconds</p>`
@@ -388,7 +461,10 @@ export function makeUI(api) {
           button('restart', 'New expedition', 'class="primary"') +
           (panel === 'confirm' ? button('settings', 'Cancel') : '')
     }
-    overlay.innerHTML = `<div class="panel ${panel}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
+    if (['workshop', 'journal', 'magazine', 'pantry'].includes(panel))
+      html += '<footer class="order-status" role="status">' + lastReceipt + '</footer>'
+    overlay.innerHTML = `<div role="dialog" aria-label="${title}" class="panel ${panel}${panel === 'workshop' && tab === 4 ? ' painting' : ''}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
+    if (panel === 'workshop' && tab === 4) api.previewPaint($('turntable'), p, selected, angle)
   }
   function dispatch(e) {
     const pin = e.target.closest('[data-do^="waypoint "]')
@@ -410,30 +486,49 @@ export function makeUI(api) {
     }
     const el = e.target.closest('button[data-do]')
     if (!el) return
-    el.blur()
+    if (!panel) el.blur()
     const [op, a, b, c] = el.dataset.do.split(' '),
       { p, settings } = api.state()
     if (op === 'online' && !api.state().w.multiplayer) api.command('dispatch')
     else if (op === 'view' || op === 'walk') api.command(op)
     else if (op === 'close') open()
-    else if (op === 'seller') {
+    else if (op === 'route') {
+      route = +a
+      lastReceipt = ''
+      render()
+    } else if (op === 'dispatch') {
+      api.act(['dispatch', +a])
+      syncJob(p)
+    } else if (op === 'plot') {
+      waypoint = villages[+a]
+      open('map')
+    } else if (op === 'rotate') {
+      angle += (Number(a) * Math.PI) / 4
+      api.previewPaint($('turntable'), p, selected, angle)
+    } else if (op === 'seller') {
       merchant = +a
       lastReceipt = ''
       render()
     } else if (op === 'trade') api.act(['trade', a])
     else if (op === 'tab') {
       tab = +a
-      selected = 0
+      lastReceipt = ''
+      selected = tab === 4 ? p.paint : 0
       render()
     } else if (op === 'select') {
+      lastReceipt = ''
       selected = +a
       render()
     } else if (op === 'buy') {
       api.act(['buy', a, +b, +c])
       render()
     } else if (op === 'slot') api.command('weapon ' + a)
-    else if (op === 'quality' || op === 'daytime' || op === 'weather' || op === 'sound') {
-      settings[op] = op === 'quality' ? +a : op === 'sound' ? !settings.sound : a
+    else if (['quality', 'daytime', 'weather', 'sound', 'steady', 'sensitivity'].includes(op)) {
+      settings[op] = ['quality', 'sensitivity'].includes(op)
+        ? +a
+        : ['steady', 'sound'].includes(op)
+          ? !settings[op]
+          : a
       api.apply()
       render()
     } else if (op === 'fullscreen') {
@@ -447,11 +542,20 @@ export function makeUI(api) {
     if (e.target === overlay && !['dead', 'won'].includes(panel)) open()
     else dispatch(e)
   })
+  function syncJob(p) {
+    if (tracked === p.job) return
+    if (p.job >= 0 || waypoint === villages[tracked]) waypoint = villages[p.job]
+    tracked = p.job
+  }
   function update(dir, markers) {
     const { w, p, room, crew, you, view } = api.state(),
       maxHP = hull(p)
     const slot = slotFor(p, you)
     if (performance.now() > nextToast) $('toast').className = ''
+    syncJob(p)
+    $('journal-key').hidden = !available(w)
+    $('journal-key').querySelector('span').textContent =
+      p.job >= 0 ? villages[p.job].name : 'Deliveries'
     const outpost = marketNear(p)
     $('market-key').hidden = !outpost
     $('market-key').classList.toggle('battle', !!w.duel)
@@ -462,6 +566,7 @@ export function makeUI(api) {
     }
     if (panel === 'map') radar($('bigmap'), map, w, p, 0, true, waypoint)
     if (
+      panel === 'journal' ||
       panel === 'market' ||
       panel === 'workshop' ||
       panel === 'magazine' ||
@@ -470,6 +575,10 @@ export function makeUI(api) {
     ) {
       const id = JSON.stringify([
         gold(p),
+        p.paint,
+        p.job,
+        p.delivered,
+        outpost?.name,
         p.fittings,
         crew[0]?.id,
         p.stash,
@@ -572,9 +681,15 @@ export function makeUI(api) {
       p.lift === 0
         ? 'Seated'
         : p.lift === 1
-          ? Math.abs(p.vel) > 0.1
-            ? 'Walking'
-            : 'Standing'
+          ? p.braking
+            ? 'Braking'
+            : p.vel < -0.1
+              ? 'Reversing'
+              : p.vel > 0.1
+                ? 'Walking'
+                : Math.abs(p.turn) > 0.05
+                  ? 'Turning'
+                  : 'Standing'
           : (p.sit ? 'Folding ' : 'Rising ') + Math.round((p.sit ? 1 - p.lift : p.lift) * 100) + '%'
     if (state !== prevState) {
       $('state').innerHTML = ic(p.lift === 0 ? House : Footprints, 16) + ' ' + state
@@ -600,13 +715,18 @@ export function makeUI(api) {
   }
   return {
     update,
+    begin(p) {
+      waypoint = villages[p.job]
+      tracked = p.job
+      tab = selected = 0
+    },
     shop(index) {
       merchant = index
       open('market')
     },
     receipt(message) {
       lastReceipt = message
-      if (panel === 'market') render()
+      if (['market', 'workshop', 'magazine', 'pantry', 'journal'].includes(panel)) render()
       else toast(message)
     },
     open,

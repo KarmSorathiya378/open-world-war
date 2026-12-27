@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { landscape, V } from './environment.js'
 import { Rig, kit, weatherSurfaces } from './rig.js'
-import { climateAt, dayModes, weatherModes } from './climate.js'
+import { climateAt } from './climate.js'
 import { lanterns } from './lanterns.js'
-import { step, deck, materials, parts, scale, hull, expandCaches } from './game.js'
+import { step, deck, materials, parts, scale, hull } from './game.js'
 import { expedition, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
@@ -11,6 +11,9 @@ import { createMarkets } from './market-scene.js'
 import { villages } from './villages.js'
 import { settlements } from './settlements.js'
 import { billow } from './pennant.js'
+import { saveKey, settingsKey, checkpoint, restore, preferences } from './save.js'
+import { payout } from './dispatch.js'
+import { paintStudio } from './studio.js'
 import { goods } from './trade.js'
 import { height, clamp, wrap, distance, radius, blocked, marketNear, markets } from './land.js'
 import { makeUI } from './ui.js'
@@ -39,7 +42,7 @@ const updateVillages = villages(scene, env.groundMesh.userData.shade)
 const updateSettlements = settlements(scene, env.groundMesh.userData.shade)
 const updateMarkets = createMarkets(scene)
 const updateLanterns = lanterns(scene)
-const settings = { quality: 1, sound: true, daytime: 'cycle', weather: 'auto' }
+const settings = preferences(null)
 let climate = climateAt(0)
 const fx = effects(scene, settings)
 const rigs = new Map(),
@@ -48,7 +51,8 @@ const keys = new Set(),
   cursor = new T.Vector2()
 const ray = new T.Raycaster(),
   hitBox = new T.Box3()
-const saveKey = 'oww:solo:2'
+let damaged = false,
+  storageWarning = false
 let w = expedition(),
   p = w.actors[0],
   room = '',
@@ -88,32 +92,35 @@ function state() {
   return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [roam] }
 }
 try {
-  Object.assign(settings, JSON.parse(localStorage.getItem('oww:settings') || '{}'))
-  if (settings.sunset === true) settings.daytime = 'sunset'
-  delete settings.sunset
-  if (!dayModes.includes(settings.daytime)) settings.daytime = 'cycle'
-  if (!weatherModes.includes(settings.weather)) settings.weather = 'auto'
-  const data = JSON.parse(localStorage.getItem(saveKey))
-  if (data?.version === 2 && data.world.actors[0].hp > 0 && data.world.crew?.length === 1) {
-    w = data.world
-    expandCaches(w.chests)
+  Object.assign(settings, preferences(localStorage.getItem(settingsKey)))
+  const raw = localStorage.getItem(saveKey)
+  const previous = restore(raw)
+  if (previous) {
+    w = previous
     p = w.actors[0]
-    w.active = false
     hasSave = true
-  }
-} catch {}
+  } else damaged = raw !== null
+} catch {
+  storageWarning = true
+}
 solo = w
 function save() {
   try {
-    localStorage.setItem('oww:settings', JSON.stringify(settings))
-    if (!w.multiplayer && !choosing) {
-      hasSave = true
-      localStorage.setItem(
-        saveKey,
-        JSON.stringify({ version: 2, world: { ...w, events: [], shots: [] } }),
-      )
+    if (!w.multiplayer && !choosing && !damaged) {
+      if (p.hp && w.actors.slice(1).some((a) => a.hp)) {
+        localStorage.setItem(saveKey, checkpoint(w))
+        hasSave = true
+      } else {
+        localStorage.removeItem(saveKey)
+        hasSave = false
+      }
     }
-  } catch {}
+    localStorage.setItem(settingsKey, JSON.stringify(settings))
+    storageWarning = false
+  } catch {
+    storageWarning = true
+  }
+  document.getElementById('storage-warning')?.toggleAttribute('hidden', !storageWarning)
 }
 function apply() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, [0.7, 1, 1.6][settings.quality]))
@@ -126,6 +133,7 @@ function apply() {
 apply()
 addEventListener('resize', apply)
 const ui = makeUI({
+  previewPaint: paintStudio(renderer),
   state,
   apply,
   act,
@@ -169,6 +177,15 @@ function choose(back = false) {
 }
 choose()
 function start(size) {
+  if (size !== undefined && damaged) {
+    if (
+      !confirm(
+        'The old checkpoint could not be read. Replace it with a new expedition? Cancel to keep the original.',
+      )
+    )
+      return
+    damaged = false
+  }
   fx.unlock()
   if (size !== undefined) solo = expedition(size)
   w = solo
@@ -180,6 +197,7 @@ function start(size) {
 function enter() {
   choosing = false
   menu.hide()
+  ui.begin(p)
   clearInput()
   finishAt = 0
   range = 32 + 5 * p.size
@@ -211,17 +229,24 @@ function receipt(id) {
   )
   if (item) fx.sound('craft')
 }
-function act(a) {
-  if (a[0] === 'trade') {
-    if (w.multiplayer) send({ action: a })
-    else {
-      receipt(doJob(w, me(), a) ? a[1] : false)
-      save()
-    }
+function orderResult(order, ok, cancelled) {
+  if (order === 'sit') {
+    if (ok) fx.sound('servo')
     return
   }
-  if (a[0] === 'buy' && w.lobby && w.crew[0] !== me() && a[1] !== 'repair')
-    return ui.toast('Only the leader can change the build')
+  const messages = {
+    buy: 'Workshop changes applied.',
+    meal: 'Meal served · 20% faster for 60 seconds.',
+    supply: 'Two spare magazines crafted · −6 metal',
+    dispatch: cancelled
+      ? 'Cargo returned. No reward claimed.'
+      : 'Cargo aboard. Follow the compass to the village.',
+  }
+  if (!(order in messages)) return
+  if (ok) fx.sound('craft')
+  ui.receipt(ok ? messages[order] : 'Order declined. Check supplies, location and crew role.')
+}
+function act(a) {
   if (w.multiplayer) {
     if (!w.crew && a[0] === 'seat') {
       roam.seat = a[1]
@@ -230,12 +255,12 @@ function act(a) {
         roam.z = 0
       }
     } else send({ action: a })
-  } else doJob(w, me(), a)
-  if (a[0] === 'sit') fx.sound('servo')
-  if (['buy', 'supply', 'meal'].includes(a[0])) {
-    fx.sound('craft')
-    save()
+    return
   }
+  const done = doJob(w, me(), a)
+  if (a[0] === 'trade') receipt(done ? a[1] : false)
+  else orderResult(a[0], done, a[1] === -1)
+  if (done) save()
 }
 function command(op, el) {
   if (op === 'dispatch') return choose(true)
@@ -286,10 +311,11 @@ function connect(payload) {
   )
   socket = ws
   motion.clear()
-  ws.onopen = () => send({ ...payload, compact: true })
+  ws.onopen = () => send({ ...payload, compact: true, orders: true })
   ws.onmessage = (e) => {
     if (ws !== socket) return
     const data = JSON.parse(e.data)
+    if ('order' in data) return orderResult(data.order, data.ok, data.cancelled)
     if ('receipt' in data) return receipt(data.receipt)
     if (data.notice) return menu.fail(data.notice)
     if (data.error) {
@@ -400,7 +426,8 @@ function toggleSight() {
 }
 addEventListener('keydown', (e) => {
   if (choosing) return
-  if (e.code === 'Space' && e.target.tagName !== 'INPUT') e.preventDefault()
+  if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
+  if (!paused && e.code.startsWith('Arrow')) e.preventDefault()
   if (e.code === 'Escape' && !e.repeat) {
     if (sight && !paused) toggleSight()
     else toggle('settings')
@@ -412,6 +439,7 @@ addEventListener('keydown', (e) => {
   fx.unlock()
   if (e.code === 'KeyT') return tradeHere()
   if (e.code === 'KeyB') return toggle('workshop')
+  if (e.code === 'KeyJ') return toggle('journal')
   if (e.code === 'KeyM') return toggle('map')
   if (paused) return
   keys.add(e.code)
@@ -432,11 +460,16 @@ function chooseWeapon(i) {
   act(['slot', i])
 }
 addEventListener('keyup', (e) => keys.delete(e.code))
-addEventListener('blur', () => {
+function loseFocus() {
   clearInput()
   save()
   if (w.multiplayer) send({ input: { go: 0, turn: 0 } })
+}
+addEventListener('blur', loseFocus)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) loseFocus()
 })
+canvas.addEventListener('pointercancel', clearInput)
 addEventListener('pagehide', save)
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
@@ -473,14 +506,14 @@ canvas.onpointermove = (e) => {
   }
   if (drag) {
     if (view !== 'outside') {
-      look = wrap(look + e.movementX * 0.005)
-      pitch = clamp(pitch - e.movementY * 0.004, -0.86, 0.85)
+      look = wrap(look + e.movementX * 0.005 * settings.sensitivity)
+      pitch = clamp(pitch - e.movementY * 0.004 * settings.sensitivity, -0.86, 0.85)
       return
     }
-    off = wrap(off + e.movementX * 0.005)
+    off = wrap(off + e.movementX * 0.005 * settings.sensitivity)
     freeUntil = performance.now() + 1600
-    if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004, -0.93, 0.87)
-    else orbit = clamp(orbit + e.movementY * 0.004, -0.06, 0.91)
+    if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004 * settings.sensitivity, -0.93, 0.87)
+    else orbit = clamp(orbit + e.movementY * 0.004 * settings.sensitivity, -0.06, 0.91)
   }
 }
 addEventListener('pointerup', (e) => {
@@ -488,7 +521,7 @@ addEventListener('pointerup', (e) => {
   if (e.button === 0) fire = false
 })
 canvas.onwheel = (e) => {
-  if (!choosing) range = clamp(range + e.deltaY * 0.024, 16, 72)
+  if (!choosing && !paused) range = clamp(range + e.deltaY * 0.024, 16, 72)
 }
 function stallAtCursor() {
   const m = inspecting()
@@ -563,6 +596,7 @@ function placeCamera(dt, now) {
     }
   }
   camera.updateProjectionMatrix()
+  if (settings.steady) impact = 0
   if (impact > 0.005) {
     camera.position.y += impact * (Math.random() - 0.5)
     impact *= Math.exp(-dt * 13)
@@ -572,8 +606,13 @@ function placeCamera(dt, now) {
 function input() {
   if (inspecting()) return { go: 0, turn: 0, fast: false, fire: false }
   const obj = {
-    go: Number(keys.has('KeyW')) - Number(keys.has('KeyS')),
-    turn: Number(keys.has('KeyD')) - Number(keys.has('KeyA')),
+    go:
+      Number(keys.has('KeyW') || keys.has('ArrowUp')) -
+      Number(keys.has('KeyS') || keys.has('ArrowDown')),
+    turn:
+      Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft')),
+    brake: keys.has('KeyX'),
     fast: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     fire: fire || trigger,
   }
@@ -611,6 +650,17 @@ function handleEvents() {
         env.splash(ev, w.time)
         fx.spray(ev)
       } else fx.burst(ev, p)
+    }
+    if (ev.type === 'delivery' && ev.id === p.id) {
+      ui.toast(
+        ev.village +
+          ' reached · +' +
+          payout +
+          ' crowns' +
+          (ev.reward ? ' · ' + ev.reward + ' paint unlocked' : ''),
+      )
+      fx.sound('craft')
+      save()
     }
     if (ev.type === 'loot' && ev.id === p.id) {
       ui.toast('+40 crowns　 +45 timber　 +32 metal　 +7 gears')
@@ -771,9 +821,9 @@ function loop(now) {
     if (!finishAt) finishAt = now + 1100
     if (now > finishAt && !['dead', 'won'].includes(ui.panel)) ui.open(p.hp ? 'won' : 'dead')
   }
-  if (Math.hypot(p.x, p.z) > radius - 6 && cmd.go) ui.toast('Valley boundary · Turn back')
+  if (!cmd.brake && Math.hypot(p.x, p.z) > radius - 6 && cmd.go) ui.toast('Valley boundary · Turn back')
   else if (p.sit && p.lift === 0 && cmd.go) ui.toast('Press Space to stand before driving')
-  else if (!w.duel?.countdown && cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
+  else if (!cmd.brake && !w.duel?.countdown && cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
     ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
   const markers = drawEntities(dt, w.time)

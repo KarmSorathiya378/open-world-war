@@ -1,0 +1,67 @@
+# Open World War | Production plan
+
+The starting point is v0.8.0, commit 2d9ece7. Use the [master brief and 38 work orders](PROMPTS.md) as the target. This plan separates the first playable update from public launch approval.
+
+## Player journey
+
+During the first minute the player chooses a house, sees the nearest merchant, drives, turns and brakes. Their first choice is whether to spend their starting crowns or save for later. Their first expedition can focus on fighting or on carrying village cargo. Cargo grants one-time upgrades to appearance and a reason to cross the world. Defeating eight houses remains the win condition. A friend can take a gun without taking control of the house.
+
+## Build order
+
+| Stage | Scope and dependencies | Exit check |
+| --- | --- | --- |
+| 1. Capture the baseline | Record the version, existing screenshots and regression tests. Inspect movement, saves, upgrades and shared authority before changing them. | Reproduce abrupt steering, a mount cooldown left behind on swap and premature purchase feedback. |
+| 2. Controls and simulation | Prompts 02–10. Smooth steering, brake, arrows, focus loss, camera preferences and consistent timing. | Compare two tick rates, reversing, release and stopping. Check crew and independent control paths. |
+| 3. Economy and progression | Prompts 11–22. Fix workshop transactions first. Add journal, eight deliveries, four color rewards, preview and real roof paint. | Every debit has one accepted result. Check rejected orders, resource conservation, journey completion, repeat visits and crew permissions. |
+| 4. Persistence and integration | Prompts 01, 30–35. Validate migrations and guard against accidental replacement. Integrate the HUD, menu states, acknowledgments and controls. | Resume old and new saves. Exercise bad data and blocked storage. Verify a second client sees changes. |
+| 5. Candidate build | Prompts 36–38. Test the built single file, Node server, real browser crews and duels. Capture the new UI, update docs and publish the revision. | Attach actual evidence and unresolved checks below. Stages 1–5 define the v0.9 scope. |
+| 6. Art and world review | Prompts 04, 06 and 23–29. Review foot contact, occlusion, effects, collision, lighting, materials, visibility, sound mix and individual village identity in the field. | Complete the art director capture matrix. Compare paired frames and performance on actual GPUs. Correct clipping, visual repetition and legibility defects before signoff. |
+| 7. Release qualification | Replay the entire prompt library on candidate builds. Verify hosting, capacity, breakage recovery, privacy, asset rights and user comprehension. | Meet the gates below and sign a versioned release record. |
+
+## Candidate test route
+
+1. From an empty profile launch Kestrel. Compare short taps with full turns. Accelerate, brake, reverse and release the window mid-turn. Check pointer behavior from the wheelhouse.
+2. Open T at Copperwind, buy the frame and compare the receipt with the HUD. Try to buy it again. Open B and review a shortfall. Change a roof, move a gun with a running timer and repair a damaged facing.
+3. Open J, read the cargo and take a route. Close the menu and confirm compass and M agree. Refresh and continue. Cancel once then retake. Enter the destination radius, leave and re-enter. Verify one reward and the new color. Finish the other seven routes.
+4. Save a copy of the old checkpoint. Test damaged JSON and denied storage on a separate profile. Test canceling replacement. A player must be able to return to launch and start a new expedition.
+5. Use two clients to check captain-only purchases, seat control, pause behavior, shared paint, delivery payment and leadership change. Use four for a duel. Test independent rivals separately.
+6. Run the project scripts below. Record versions, platform, failures and which steps used fixtures. A simulated arrival tests the reward rule. A human drive tests whether the route makes sense.
+
+```sh
+npm ci
+npm test
+npm run portable
+HIGH_GRAPHICS=1 npm run test:browser
+npm run test:offline
+npm run test:crew
+npm run test:duel
+```
+
+## Public release gates
+
+These are proposed budgets for signoff. Replace them with measured values and machine details after profiling.
+
+- **Frame pacing**. At 1920 × 1080 on the selected midrange reference GPU, target a median of 60 FPS and a 95th percentile frame under 25 ms on Balanced. At 1280 × 720 on the selected integrated GPU target 30 FPS on Low. Capture three one-minute drives, a storm, a busy village and a four-player battle. Include memory after three restarts. Software WebGL cannot certify these budgets.
+- **Compatibility**. Test current Chrome, Firefox, Edge and Safari on supported WebGL 2 desktops. Check 1280 × 720 and 1440 × 900, keyboard-only panel access, reduced motion, muted play, contrast and 125 percent zoom. Run offline from disk on a second computer.
+- **Player evidence**. Observe at least five new pilots without coaching. Record time to first brake, first paid order, first delivery and first confirmed hit. Target four of five completing the first two in three minutes. Track confusing labels and stranded players. Retest each change in isolation.
+- **Reliability**. Run a one-hour live room test at the intended capacity with network interruptions, leader handoff and repeated departures. Measure simulation tick delay and memory recovery. Check no duplicate grants, cross-room messages or lost accepted actions. Test HTTPS and WSS on the actual host.
+- **Operations**. Check ownership and license for every distributed asset. Decide the hosting region, support contact, uptime and privacy commitments. Configure health checks and basic logs without storing room codes or player inputs. Rehearse rollback on staging and document whether open rooms drain or restart. Rooms currently live in process memory.
+- **Go or hold**. Hold any build with reproducible progress loss, crashes, incorrect charges, authority violations or an unreachable objective. Record the affected commit, fixture, expected and observed behavior, severity, fix, test and reviewer. Retain the previous working artifacts and checkpoint copies. Only promote a verified build.
+
+## Evidence
+
+v0.9.0 is a desktop test candidate. The project is playable in solo and live rooms. Public launch qualification remains open. The master and feature prompts define target behavior, including ideas beyond the current implementation.
+
+- **Baseline**. All 41 existing Node tests passed on v0.8. The movement code set full yaw rate in one step, swaps left firing delays on the old mount, and workshop audio ran immediately after sending an order. The v0.9 fixes run in the shared model or use the reply from that model.
+- **Simulation and networking**. All 50 tests passed on Node 24.22.3. Steering was compared at 40 and 60 Hz. An automated Ironcrest drove from Copperwind along the main road and outer loop to all eight destinations in separate simulations. Rivals and caches were disabled to isolate geometry and payout. A separate state test delivered all eight jobs for 960 crowns with four unlocks.
+- **Packaging**. The Vite build and standalone game passed. All 23 embedded JPEGs matched their source files. The playbook has two project prompts, 38 feature prompts and the plan. Search and clipboard copy passed in Chromium.
+- **Solo browser**. Chromium 156 on Linux with software WebGL rendered at 1440 × 900. Checks passed for all three chassis, High and Low graphics, all five weather choices, clocks, trading, walking, gun swaps, folding, journal photos, route tracking, preview rotation, paint, the map and the gun sight. The crew test also used Balanced graphics.
+- **Offline and persistence**. At 1280 × 720, the test loaded only the two built HTML documents from disk using Playwright request interception with networking disabled. A staged checkpoint near Snowbell crossed the delivery line on arrow-key input. Braking, a 120 crown payment, Glacier paint, saved preferences, resume without a second payment and a storage failure warning passed. The journal, paint and settings panels fit without scrolling. Direct file URLs were blocked on this managed desktop. Test double-click launch separately.
+- **Live rooms**. Two Chromium clients passed shared boarding, purchases, cargo, paint, permissions, gunner view, meals and leadership transfer. The separate duel used two browsers and two WebSocket opponents through a forfeit. The simulation and socket tests cover hull destruction and eight clients. These checks used local networking.
+- **Regressions corrected**. The first integration run prevented taking a station or preparing a meal during a duel countdown. The server now accepts preparation while holding back movement and fire. At 720p, the added settings pushed Resume below the panel by 49 px. The actions now share a row and the automated layout check passed.
+
+## Next work orders
+
+1. Revisit 06, 08 and 28 together for camera behavior, gun traverse, clipping, body movement and sight alignment. The current game does not enforce sector limits on all mounts.
+2. Complete 12 and 23–29 with a human drive and recorded graphics measurements. Resolve stuck rivals and unreadable routes before adding encounter variety. Camera shake can be switched off. Full motion accessibility and separate sound levels remain open.
+3. Use 30–38 for keyboard-only audits, reconnect behavior, save recovery across real browsers, hosting, load, deployment tests and an independent full match. The present checkpoint is local to one browser origin. Online matches are in memory. Recovery of a damaged record still requires a separate good copy.

@@ -4,9 +4,25 @@ Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinfor
 
 ![Expedition and house selection](docs/selection.jpg)
 
+## Version 0.9 · Village deliveries
+
+Start a solo expedition or lead a crew. Near Copperwind, press **J** to open the courier journal. Select one of eight jobs and choose **Accept delivery**. The compass points toward the destination. **M** opens the map. If you replace your marker, reopen **J** and choose **Map** to track the cargo again. You can cancel a delivery anywhere without payment. Return to a market to take a new one.
+
+![The eight courier routes in Stonepine Valley](docs/journal.jpg)
+
+Reach the village within 29 metres to deliver automatically. Each village pays **120 crowns once per expedition**. Your first delivery in a region also unlocks one finish for the expedition. Frostfall gives Glacier, Copper gives Ember, Alder gives Reed jade and Westmere gives Orchid. Crews share the job and rewards. Independent battles and duels have no cargo.
+
+Open **B → Paint** to rotate the house and preview all eight roof and trim choices. Four are free from the start. Choose **Apply** to equip an unlocked color. Previewing leaves the real house untouched. Your chosen paint, cargo and deliveries travel with your solo checkpoint.
+
+![Previewing Mulberry paint on a Kestrel](docs/paint.jpg)
+
+For a steady approach, ease off the throttle and use **X** to stop and center the steering. Turning now builds gradually, so a short press makes a fine correction. Use **Esc** to adjust look sensitivity and camera shake. When refitting guns, the ammunition, reload and firing cooldown travel with the module. A gun moved into storage returns its loaded rounds to reserve.
+
+Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.9 is a release candidate for desktop testing.
+
 ## The painted valley
 
-Version 0.8 gives the three walking houses a shared compass crest. Look for the teal roof on Kestrel, vermilion on Hearthwood and violet on Ironcrest. Rivals fly red flags above plum roofs. Brass-framed salvage chests carry the same diamond that marks them on the map.
+Version 0.8 gives the three walking houses a shared compass crest. Look for the teal roof on Kestrel, vermilion on Hearthwood and violet on Ironcrest. AI rivals fly red flags above plum roofs. Brass-framed salvage chests carry the same diamond that marks them on the map.
 
 For a clear view of the lighting, start **Solo** and press **H** to hide the HUD. Hold the right mouse button and turn towards the lake. In **Esc**, compare **Sunset** and **Night** with clear weather, then switch back to **Cycle** and **Auto**. On **High**, the water can mirror the houses, clouds and passing flocks. Press **V** to see the valley from the wheelhouse.
 
@@ -124,14 +140,16 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 
 | Control | Action |
 | --- | --- |
-| W / S | Forward or reverse at the helm, walk forward or back on foot |
+| W / S or ↑ / ↓ | Forward or reverse at the helm, walk forward or back on foot |
 | F | Leave the wheel or gun, take an empty wheel while walking |
 | V | Toggle chase and wheelhouse views, or change character perspective on foot |
 | E | Use a nearby station, trade when at the helm near a market |
 | T | Trade or find the nearest outpost |
 | Hold Y | See nearby shops from chase view, click a counter to trade |
 | I / P | Open ammunition locker or pantry |
-| A / D | Steer or sidestep |
+| A / D or ← / → | Steer or sidestep |
+| X | Brake and center steering |
+| J | Courier journal, delivery details and route markers |
 | Shift | Boost stride |
 | Space | Fold legs or stand |
 | Right drag / wheel | Orbit or aim / adjust chase distance |
@@ -197,11 +215,14 @@ To see the scene above, set **Graphics** to **High** and switch **Time of day** 
 | `npm run dev` | Vite development server with the arena attached |
 | `npm test` | Node simulation tests and real WebSocket integration checks |
 | `npm run build` | Optimized client in `dist/` |
-| `npm run portable` | Build the client and a self-contained `dist/OpenWorldWar.html` |
+| `npm run portable` | Build the client, the solo game `dist/OpenWorldWar.html` and searchable `dist/Playbook.html` |
+| `npm run test:offline` | Open both HTML files with networking disabled, test a delivery and resume the checkpoint |
 | `npm run test:browser` | Exercise the portable build in Chromium after running the portable command |
 | `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
 | `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
-The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to check all lighting and weather presets and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
+The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to check all lighting and weather presets and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. The liveness endpoint is `GET /healthz`. Use HTTPS and WSS on the public internet.
+
+If the game cannot validate an existing checkpoint it asks before replacing it. Cancel to leave that record alone. A storage warning means the browser may be unable to write progress. Solo saves belong to that browser and origin. A new expedition starts a new set of unlocks. Online rooms live in memory and end when empty or when the server restarts.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.
