@@ -4,17 +4,27 @@
 
 The desktop browser prototype contains one deterministic landscape, one animated house design, a complete solo round against five bots and an in-memory multiplayer arena. All textures and fonts ship locally. There are no external asset calls during play. This build targets keyboard and mouse.
 
-To continue in another workspace, clone the published repository if available, extract the source ZIP, or restore the Git bundle with the commands below. The bundle contains the main branch and its commits. A source ZIP omits Git history. Save data lives in the browser and does not transfer with a checkout.
+The downloadable handoff ZIP includes a source folder, a portable solo HTML file and a Git bundle. The source folder is a snapshot. The bundle preserves main and the full commit history. Save data lives in the browser and does not transfer with the code.
+
+To resume with history, extract the ZIP and run these commands from the folder containing OpenWorldWar.bundle. Use a new folder name for the clone to keep the snapshot unchanged.
 
 ```sh
-git clone -b main OpenWorldWar.bundle OpenWorldWar
-cd OpenWorldWar
+git clone -b main OpenWorldWar.bundle OpenWorldWar-dev
+cd OpenWorldWar-dev
 npm ci
 npm test
 npm run dev
 ```
 
 The first clone of a bundle points origin at the local bundle file. Before pushing, check `git remote -v` and update origin to the intended repository. Use an account with write access. Never put a token in the source or remote URL.
+
+After the owner creates the empty public repository, a restored clone can publish through normal GitHub authentication. Check that the remote is empty before the first push. If it contains commits, fetch and review those changes first.
+
+```sh
+git remote set-url origin https://github.com/KarmSorathiya378/OpenWorldWar.git
+git ls-remote origin
+git push -u origin main
+```
 
 ## How it works
 
@@ -56,4 +66,3 @@ The solo save key is `oww:solo:1`. Saves exclude transient projectiles and event
 ## Suggested next session
 
 Start with `npm ci`, `npm test`, `npm run portable` and `npm run test:browser`. Review the two images under `docs/`, play a full solo round, record frame timings on the target machine and use those results to prioritize the next iteration. The repository does not contain credentials, an account database or deployment secrets.
-
