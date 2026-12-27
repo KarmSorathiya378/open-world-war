@@ -20,7 +20,7 @@ export const maps = {
   sky: load('sky'),
 }
 function ground(scene) {
-  const geo = new T.PlaneGeometry(1050, 1050, 640, 640).rotateX(-Math.PI / 2)
+  const geo = new T.PlaneGeometry(2220, 2220, 640, 640).rotateX(-Math.PI / 2)
   const pos = geo.attributes.position,
     colors = [],
     uv = geo.attributes.uv
@@ -34,10 +34,10 @@ function ground(scene) {
       forest = noise(0.029 * x + 11, 0.029 * z),
       v = noise(x * 0.093, z * 0.093)
     const path = 1 - ease(2.7, 5.6, d + v * 1.25)
-    const c = color('#b2ad49')
-      .lerp(color('#649643'), forest)
-      .lerp(color('#3b7134'), v * 0.55)
-    c.multiplyScalar(0.55 + 0.5 * noise(x / 14, z / 14) + 0.16 * v)
+    const c = color('#a5aa4e')
+      .lerp(color('#51893f'), forest)
+      .lerp(color('#31643c'), v * 0.55)
+    c.multiplyScalar(0.6 + 0.52 * noise(x / 14, z / 14) + 0.19 * v)
     c.lerp(color('#c59d73'), Math.max(path, 1 - ease(0.25, 2.3, y)))
     colors.push(c.r, c.g, c.b)
   }
@@ -58,6 +58,10 @@ function ground(scene) {
     vec3 earth=texture2D(dirt,st*.083).rgb;
     vec3 stoneCol=texture2D(stone,st*.07).rgb;
     float path = smoothstep(.48,.84,vColor.r/(vColor.g+.01)-.43+grass.r*.85);
+    float roadX=13.*sin(st.y/26.)+17.*sin(st.y/84.)-4.*sin(st.y/10.);
+    float edge=abs(st.x-roadX)+grass.r*1.4;
+    float tracks=smoothstep(.22,.81,abs(edge-1.75));
+    path=max(path,1.-smoothstep(3.4,5.0,edge));
     float rocky = smoothstep(.15,.37,1.-(inverseTransformDirection(normalize(vNormal),viewMatrix).y)+earth.r*.7);
     diffuseColor.rgb*=mix(vec3(.23+grass.g*5.3+texture2D(map,st*.37).r*1.7), vec3(.27+earth.r*3.15),path);
     `,
@@ -65,7 +69,7 @@ function ground(scene) {
         .replace(
           '#include <color_fragment>',
           `
-    diffuseColor.rgb*=vColor.rgb;
+    diffuseColor.rgb*=mix(vColor.rgb,vec3(.51,.32,.155)*(.68+tracks*.33),1.-smoothstep(3.2,5.17,edge));
     diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.2,rocky);
     `,
         )
@@ -111,8 +115,8 @@ function ground(scene) {
     let n = 0
     for (let j = 0; j < 16; j++)
       for (let i = 0; i < 16; i++) {
-        const r = Math.hypot((i - 7.5) * 65.625 - x, (j - 7.5) * 65.625 - z)
-        const ids = tiles[r < 108 ? 0 : r < 188 ? 1 : r < 310 ? 2 : 3],
+        const r = Math.hypot((i - 7.5) * 138.75 - x, (j - 7.5) * 138.75 - z)
+        const ids = tiles[r < 192 ? 0 : r < 336 ? 1 : r < 583 ? 2 : 3],
           base = (i + j * 641) * 40
         for (const id of ids) index.array[n++] = base + id
       }
@@ -132,7 +136,7 @@ function ranges(scene) {
   for (let j = 0; j <= k; j++)
     for (let i = 0; i <= n; i++) {
       const a = (i * Math.PI * 2) / n,
-        r = 405 + j * 6,
+        r = 954 + j * 10,
         x = Math.sin(a) * r,
         z = Math.cos(a) * r
       const ridged = (f) => 1 - Math.abs(2 * noise(x / f + 8, z / f) - 1)
@@ -145,11 +149,11 @@ function ranges(scene) {
             ridged(21) * 21 +
             ridged(10) * 7 +
             Math.sin(a * 18) * 17) *
-          (0.48 + (j / k) * 0.43)
+          (1.16 + (j / k) * .8)
       verts.push(x, y, z)
       const tint = color(0x435366)
         .lerp(color(0x948b7a), ridged(36))
-        .lerp(color(0xeaf4ff), ease(87, 138, y + ridged(24) * 38 + ridged(9) * 19))
+        .lerp(color(0xeaf4ff), ease(182, 296, y + ridged(47) * 53 + ridged(16) * 36))
       colors.push(...tint.toArray())
       if (i < n && j < k) {
         const h = i + (n + 1) * j
@@ -191,7 +195,7 @@ function water(scene) {
  #include <colorspace_fragment>
  }`,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(990, 990).rotateX(-Math.PI / 2), material)
+  const mesh = new T.Mesh(new T.PlaneGeometry(2180, 2180).rotateX(-Math.PI / 2), material)
   scene.add(mesh)
   return material.uniforms.time
 }
@@ -242,18 +246,18 @@ function plants(scene) {
     rocks = [],
     bushes = []
   const dummy = new T.Object3D()
-  for (let i = 0; i < 10700; i++) {
-    const x = (r() - 0.5) * 890,
-      z = (r() - 0.5) * 890,
+  for (let i = 0; i < 22700; i++) {
+    const x = (r() - 0.5) * (i<6900?890:2010),
+      z = (r() - 0.5) * (i<6900?890:2010),
       y = height(x, z)
     const d = Math.abs(x - road(z))
-    if (y < 0.2 || d < 5.4 || Math.hypot(x, z) < 18 || Math.hypot(x, z) > 540) continue
+    if (y < 0.2 || d < 5.4 || Math.hypot(x, z) < 18 || Math.hypot(x, z) > 1030) continue
     if (Math.abs(x) < 21 && z > 0 && z < 35) continue
     const patch = noise(x / 52 + 3, z / 52 - 6) + 0.33 * noise(x / 12, z / 12)
     if (r() < 0.21) {
       rocks.push([x, y, z, (0.28 + r() ** 3 * 3.1) * (y > 18 ? 1.9 : 1)])
     } else if (patch > 0.62 && r() < 0.87 && !(x < 0 && x > -70 && z < 0 && z > -50)) {
-      const h = (4 + 10 * r()) * (0.64 + 0.35 * patch)
+      const h = (6 + 17 * r()) * (0.64 + 0.35 * patch)
       trees[i % 3].push([x, y, z, h])
     } else if (r() < 0.29) bushes.push([x, y, z, 0.35 + r() * 0.9])
   }
@@ -539,15 +543,40 @@ function village(scene) {
   scene.add(mesh)
   return mills
 }
+// Silk observation balloons are landmarks above the passes.
+function airFleet(scene){
+ const fleet=[]
+ for(const [x,z] of [[-154,-245],[62,-362],[-514,295],[477,-377]]){
+  const g=new T.Group()
+  const dome=new T.SphereGeometry(1,24,20).toNonIndexed(),colors=[]
+  for(let i=0;i<dome.attributes.position.count;i++){
+   const u=dome.attributes.uv.getX(i), v=dome.attributes.uv.getY(i)
+   const k=Math.floor((u+.0001)*12)
+   const c=color((v>.25&&v<.30)||v>.93?0xfcc063:k%2?0xd26632:0xffdd9d)
+   colors.push(c.r,c.g,c.b)
+  }
+  dome.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const balloon=new T.Mesh(dome,new T.MeshLambertMaterial({vertexColors:true}))
+  balloon.scale.set(6.5,8.4,6.5);g.add(balloon)
+  const cargo=new T.Mesh(new T.BoxGeometry(4,2,3),new T.MeshLambertMaterial({color:0x633d2b}))
+  cargo.position.y=-11;g.add(cargo)
+  for(let i=0;i<4;i++){
+   const rope=new T.Mesh(new T.CylinderGeometry(.085,.065,6,5),cargo.material)
+   rope.position.set(i%2?1.6:-1.6,-8,i<2?-1:1);g.add(rope)
+  }
+  g.userData.origin=x;g.position.z=z;scene.add(g);fleet.push(g)
+ }
+ return fleet
+}
 export function landscape(scene) {
   const sky = new T.Mesh(
-    new T.SphereGeometry(1360, 48, 36),
+    new T.SphereGeometry(2960, 48, 36),
     new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, fog: false }),
   )
   sky.renderOrder = 5
   sky.rotation.y = 2.2
   scene.add(sky)
-  scene.fog = new T.FogExp2(0xaccfe5, 0.00194)
+  scene.fog = new T.FogExp2(0xaccfe5, 0.00091)
   const hemi = new T.HemisphereLight(0xc1dcff, 0xccab92, 1.42)
   const sun = new T.DirectionalLight(0xffe0ac, 2.75)
   sun.castShadow = true
@@ -560,12 +589,17 @@ export function landscape(scene) {
   const groundMesh = ground(scene)
   ranges(scene)
   const treeFocus = plants(scene)
+  const airships=airFleet(scene)
   const waves = water(scene),
     grass = meadow(scene),
     mills = village(scene)
   return {
     groundMesh,
     update(p, t, settings) {
+      for(const [j,g] of airships.entries()){
+       g.position.x=g.userData.origin+Math.sin(t*.025+j)*47
+       g.position.y=64+j*16+Math.sin(t*.23+j)*1.6
+     }
       treeFocus.set(p.x, height(p.x, p.z) + 4, p.z)
       groundMesh.userData.focus(p.x, p.z)
       sun.position.set(p.x - 58, 66, p.z + 58)
@@ -577,10 +611,10 @@ export function landscape(scene) {
       for (const m of mills) m.rotation.z = t * 0.35
       const late = settings.sunset
       sun.color.set(late ? 0xff9f58 : 0xffe0ac)
-      sun.position.y = late ? 25 : 66
+      sun.target.position.y=height(p.x,p.z);sun.position.y = (late ? 25 : 66)+sun.target.position.y
       hemi.intensity = late ? 1.05 : 1.42
       hemi.color.set(late ? 0xd1bdfe : 0xc1dcff)
-      scene.fog.color.set(late ? 0xf5b090 : 0xb4d4ee)
+      scene.fog.color.set(late ? 0xf5b090 : 0xbcd7e6)
       sky.material.color.set(late ? 0xffad88 : 0xffffff)
     },
   }

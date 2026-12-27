@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
-import { slots, deck, materials } from './game.js'
+import { slots, deck, materials,scale,classes } from './game.js'
 
 const metal = 0x303941,
   black = 0x1d2124,
@@ -92,7 +92,7 @@ function prefab(key, build) {
   }
   return prototypes.get(key).clone()
 }
-function timber(g, enemy) {
+function timber(g, enemy,size) {
   const { box, cyl, finish } = kit()
   // Riveted undercarriage and continuous balcony
   box(black, 0, -0.52, 0, 4.85, 0.8, 4.85)
@@ -127,10 +127,10 @@ function timber(g, enemy) {
     cyl(0xffce6c, 0, 4.23, s * 2.77, 0.7, 0.1, 'z', 'glow')
     box(trim, 0, 4.23, s * 2.84, 0.055, 0.73, 0.05)
     box(trim, 0, 4.23, s * 2.84, 0.73, 0.055, 0.05)
-    const red = enemy ? 0x66768a : 0xe25837
+    const red = enemy ? 0x66768a : classes[size].roof
     box(red, s * 1.35, 4.38, 0, 3.53, 0.24, 5.65, 0, 0, -s * 0.664, 'roof')
     for (let k = -5; k <= 5; k++)
-      box(enemy ? metal : 0x8a3021, s * 1.37, 4.48, k * 0.54, 3.47, 0.06, 0.05, 0, 0, -s * 0.664)
+      box(enemy ? metal : classes[size].roof, s * 1.37, 4.48, k * 0.54, 3.47, 0.06, 0.05, 0, 0, -s * 0.664)
     box(beam, s * 2.71, 3.28, 0, 0.19, 0.24, 5.83)
     box(brass, s * 2.79, 3.3, 0, 0.06, 0.09, 5.86)
     // Wooden balustrades
@@ -155,7 +155,32 @@ function timber(g, enemy) {
       cyl(metal, s * 2.77, 1.98, z, 0.15, 0.28)
     }
   }
-  cyl(enemy ? metal : 0x944026, 0, 5.48, 0, 0.34, 5.94, 'z', 'base')
+  cyl(enemy ? metal : classes[size].roof, 0, 5.48, 0, 0.34, 5.94, 'z', 'base')
+  // Curved copper steam lines, trim, and pressure tanks under the deck.
+  for(const s of both){
+   cyl(0x67452b,s*1.42,-.68,0,1.04,5.65,'z')
+   for(let j=-2;j<=2;j++)cyl(brass,s*1.42,-.68,1.21*j,1.09,.11,'z')
+   for(const f of both){
+    cyl(metal,s*1.42,-.68,f*2.89,.96,.17,'z')
+    cyl(brass,s*1.42,-.68,f*3,.71,.13,'z')
+    cyl(black,s*1.42,-.68,f*3.1,.46,.12,'z')
+    for(let n=0;n<8;n++)cyl(gold,s*1.42+.4*Math.sin(.785*n),-.68+.4*Math.cos(.785*n),f*3,.058,.12,'z')
+   }
+   for(let j=-4;j<=4;j++)box(brass,s*2.65,3.09,j*.62,.13,.36,.16,0,0,-s*.6)
+   // Side lookout with a narrow awning
+   box(beam,s*1.8,4.11,.05,1,1.08,1.45)
+   for(let j=-1;j<=1;j++)box(0xffcf80,s*2.31,4.18,.05+j*.4,.05,.62,.31,0,0,0,'glow')
+   box(classes[size].roof,s*1.77,4.81,.05,1.46,.15,1.84,0,0,-s*.14)
+   box(brass,s*2.48,4.67,.05,.07,.08,1.83)
+   if(size>=1){
+    cyl(metal,s*2.19,4.39,-1.72,.45,2.2)
+    for(let j=0;j<3;j++)cyl(brass,s*2.19,5.42-.23*j,-1.72,.53,.10)
+   }
+   if(size===2){
+    cyl(0x38465a,s*2.9,1.34,2.64,.83,2.6)
+    for(let j=0;j<5;j++)cyl(brass,s*2.9,.34+.56*j,2.64,.89,.095)
+   }
+  }
   // Chimney and flared rain cap
   box(metal, -1.39, 4.51, 0.57, 0.95, 0.18, 0.94)
   box(0x874332, -1.39, 5.55, 0.57, 0.66, 2.4, 0.68)
@@ -335,11 +360,12 @@ function link(node, start, end) {
   node.quaternion.setFromUnitVectors(up, end.clone().sub(start).normalize())
 }
 export class Rig {
-  constructor(scene, enemy) {
+  constructor(scene, enemy,size=0) {
     this.root = group(scene)
     this.body = group(this.root)
-    this.enemy = enemy
-    this.body.add(prefab('house' + enemy, (g) => timber(g, enemy)))
+    this.enemy = enemy;this.size=size
+    this.body.scale.set(classes[size].scale,1,classes[size].scale)
+    this.body.add(prefab('house' + enemy+size, (g) => timber(g, enemy,size)))
     this.phase = 0
     this.legs = []
     this.faces = []
@@ -409,15 +435,15 @@ export class Rig {
         this.body.add(gun)
       }
       this.turrets[i].rotation.set(
-        i === p.slot ? p.pitch : 0,
-        i === p.slot ? p.yaw - p.aim : i === 1 ? -0.56 : i === 2 ? 0.56 : 0,
+        p.bearings[i]?.[1]??0,
+        p.bearings[i] ? p.yaw - p.bearings[i][0] : i === 1 ? -0.56 : i === 2 ? 0.56 : 0,
         0,
         'YXZ',
       )
     }
     for (const leg of this.legs) {
       const { s, f, hip, knee, pad } = leg
-      const target = offset(p, s * (2.73 + 1.65 * lift), f * (2.23 + 0.84 * lift))
+      const target = offset(p, scale(p)*s * (2.73 + 1.65 * lift), scale(p)*f * (2.23 + 0.84 * lift))
       let phase = (this.phase + (s * f > 0 ? 0.5 : 0)) % 1
       if (!leg.anchor || Math.hypot(leg.anchor.x - target.x, leg.anchor.z - target.z) > 7) {
         leg.anchor = V(target.x, height(target.x, target.z), target.z)
@@ -426,7 +452,7 @@ export class Rig {
       if (phase < 0.49 && pace > 0.055 && lift === 1) {
         if (!leg.start) {
           leg.start = foot.clone()
-          const future = offset({ ...p, yaw: p.yaw + p.turn * 0.31 }, s * 4.38, f * 3.07 - p.vel * 0.31)
+          const future = offset({ ...p, yaw: p.yaw + p.turn * 0.31 }, scale(p)*s * 4.38, scale(p)*f * 3.07 - p.vel * 0.31)
           leg.goal = V(future.x, height(future.x, future.z), future.z)
         }
         foot.lerpVectors(leg.start, leg.goal, ease(0, 0.49, phase))
@@ -454,7 +480,7 @@ export class Rig {
       axis.normalize()
       const normal = V(s, 0, f * 0.28).applyAxisAngle(up, -p.yaw)
       normal.addScaledVector(axis, -normal.dot(axis)).normalize()
-      const extension = mix(0.73, 2.39, lift)
+      const extension = mix(0.73, 2.39+(scale(p)-1)*.96, lift)
       knee.position
         .copy(mid)
         .addScaledVector(normal, Math.sqrt(Math.max(0.18, extension * extension - d * d * 0.25)))
