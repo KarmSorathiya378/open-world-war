@@ -1,8 +1,12 @@
 # Open World War
 
-Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends, or battle other pilots in separate houses.
+Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
 ![Expedition and house selection](docs/selection.jpg)
+
+## Browser and server
+
+The desktop client uses JavaScript modules, Three.js and WebGL 2. HTML provides the canvas and interface. Vite builds the client, while Node.js runs shared combat and exchanges WebSocket messages with each player. The portable edition embeds the client and assets in one HTML file for solo play.
 
 ## Play
 
@@ -31,13 +35,24 @@ All three houses are available in every mode. Extra berths may stay empty. Duo m
 - **Solo** starts a new expedition or continues a local save.
 - **Duo** and **Crew** put everyone on one house against eight AI opponents. Choose **Leader**, select the house and choose **Invite only** or **Open crew**. Create a crew and give friends the six-character code. Members choose **Member**, enter the code and select **Join by code**. The leader's house size applies. **Find open crew** instead matches the selected mode and house size on that server.
 - **Depart together** becomes available when at least two people are aboard and every member has selected **Ready up**. Late arrivals can join an active expedition with an empty berth. The first remaining player takes leadership on disconnect.
-- **Crew → Rival houses** gives each player an independent house. Enter the same 4–8 character arena code to meet. Up to eight players can join and redeploy after destruction. Co-op crews and this PvP mode are separate.
+- **Crew → Rival houses** gives each player an independent house. Enter the same 4–8 character arena code to meet. Up to eight players can join and redeploy after destruction. For team battles, use the crew duel flow below.
 
 ![Leader and member ready in the four-berth Ironcrest](docs/lobby.jpg)
 
-![Stonepine Valley from the chase camera](docs/game.jpg)
+## Duel another crew
+
+1. Two leaders each assemble a **Duo** or **Crew** on the same server. Each team needs at least two pilots. All members select **Ready up**.
+2. Both leaders choose **Duel another crew**. One selects **Create challenge** and gives the opposing leader the seven-character code starting with D. Keep the six-character boarding codes with your own crews.
+3. The other leader enters that challenge code and selects **Accept duel**. The server locks the rosters and starts a five-second countdown. The two houses can be different sizes.
+4. Steer, shoot and repair with your crew. One driver and up to three gunners can work together. Destroy the opposing house to win. Leadership passes to a remaining player if the leader disconnects. A crew forfeits if everyone leaves.
+
+![Challenge options](docs/challenge.jpg)
+
+![Crew battle in the valley](docs/duel.jpg)
 
 ## First expedition
+
+![Stonepine Valley from the chase camera](docs/game.jpg)
 
 1. Follow the gold diamonds. Passing within 6.6 metres of a crate collects timber, metal and gears.
 2. Open the workshop and reinforce your exposed pine panels. Your sides and leg assembly start with steel.
@@ -80,7 +95,7 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 
 ## Combat and construction
 
-The four wall directions and the leg assembly each have an armor material and wear value. Pine, hardwood, steel and titanium absorb 0%, 23%, 55% and 72% of base damage before weapon penetration. A worn-out section loses much of its protection. Destroyed leg armor cuts walking speed until repaired. Replacing a panel restores that section. Repairs restore up to 320 hull points and reduce wear across the house.
+The four wall directions and the leg assembly each have an armor material and wear value. Pine, hardwood, steel and titanium absorb 0%, 23%, 55% and 72% of base damage before weapon penetration. A worn-out section loses much of its protection. Destroyed leg armor cuts walking speed until repaired. Windows break, timber splinters and steel plates bend as wear builds up. Replacing a panel restores that section. Repairs restore up to 320 hull points and reduce wear across the house.
 
 | Weapon | Base hit | Magazine | Reload | Role |
 | --- | ---: | ---: | ---: | --- |
@@ -101,6 +116,7 @@ Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or un
 | `npm run portable` | Build the client and a self-contained `dist/OpenWorldWar.html` |
 | `npm run test:browser` | Exercise the portable build in Chromium after running the portable command |
 | `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
+| `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
 The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
 
