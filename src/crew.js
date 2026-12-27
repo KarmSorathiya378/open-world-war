@@ -55,6 +55,7 @@ export function doJob(w, u, a) {
     u.seat = id
     return true
   }
+  if (cmd === 'trade' && w.crew[0] !== u) return false
   if (cmd === 'buy' && w.crew[0] !== u && id !== 'repair') return false
   if (cmd === 'sit' && u.seat !== 'helm') return false
   if (cmd === 'slot') {

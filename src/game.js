@@ -13,6 +13,7 @@ import {
   offset,
 } from './land.js'
 
+import { trade, owned, gold } from './trade.js'
 export const guns = [
   {
     name: 'Siege cannon',
@@ -103,7 +104,10 @@ export const classes = [
     roof: 0x46577e,
   },
 ]
-export const hull = (p) => classes[p.size].hull
+export const hull = (p) => classes[p.size].hull + (owned(p, 'frame') ? 200 : 0)
+export const reloadTime = (p, gun) => gun.reload * (owned(p, 'breech') ? 0.8 : 1)
+export const powerFor = (p, kind) =>
+  guns[kind].power * (1 + p.levels[kind] * 0.22) * (owned(p, 'rifling') ? 1.12 : 1)
 export const scale = (p) => classes[p.size].scale
 export const maxHP = 1000
 export function fit(p, size) {
@@ -153,6 +157,8 @@ export function actor(id, x = 0, z = 0, bot = false) {
     decor: [true, true, true, false],
     owned: [true, true, true, false],
     stash: [120, 85, 18],
+    crowns: 240,
+    fittings: [],
     kills: 0,
     loot: 0,
     rail: false,
@@ -232,7 +238,7 @@ export function buy(p, kind, i, j) {
       } else {
         p.weapons[i] = j
         p.ammo[i] = 0
-        p.reload[i] = guns[j].reload
+        p.reload[i] = reloadTime(p, guns[j])
       }
       return true
     }
@@ -263,6 +269,7 @@ export function action(w, p, a) {
     p.vel = 0
   }
   if (op === 'slot' && valid(i, 3)) p.slot = i
+  if (op === 'trade') return trade(p, i, hull(p), guns)
   if (op === 'buy') return buy(p, i, j, k)
   if (op === 'meal' && p.food > 0 && p.boost <= 0) {
     p.food--
@@ -279,7 +286,7 @@ export function reload(p, slot) {
   if (!p.reload[slot]) {
     const id = p.weapons[slot],
       g = guns[id]
-    if (p.ammo[slot] < g.clip && (p.bot || p.reserve[id] > 0)) p.reload[slot] = g.reload
+    if (p.ammo[slot] < g.clip && (p.bot || p.reserve[id] > 0)) p.reload[slot] = reloadTime(p, g)
   }
 }
 function ai(w, p) {
@@ -371,7 +378,7 @@ function updateWalker(w, p, input, dt) {
         vy: v * Math.sin(pitch),
         vz: -c * Math.cos(aim),
         life: 3.6,
-        power: g.power * (1 + p.levels[kind] * 0.22) * (p.bot ? 0.29 : 1),
+        power: powerFor(p, kind) * (p.bot ? 0.29 : 1),
       }
       w.shots.push(shot)
       w.events.push({ type: 'fire', ...shot })
@@ -387,9 +394,10 @@ function updateWalker(w, p, input, dt) {
   }
   if (!p.bot)
     for (const box of w.chests)
-      if (box.ready <= w.time && distance(box, p) < 6.6) {
+      if (box.ready <= w.time && distance(box, p) < (owned(p, 'winch') ? 11 : 6.6)) {
         box.ready = w.time + 95
         p.loot++
+        p.crowns = gold(p) + 40
         p.food++
         guns.forEach((g, i) => (p.reserve[i] += g.clip))
         reward(p, [45, 32, 7])
@@ -417,6 +425,7 @@ function impact(w, b, direct) {
     p.attacker = b.owner
     if (!p.hp && source) {
       source.kills++
+      source.crowns = gold(source) + 100
       reward(source, [65, 55, 12])
     }
     w.events.push({

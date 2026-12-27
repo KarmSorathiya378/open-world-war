@@ -83,8 +83,29 @@ export const cottages = [
   [13, -9],
   [-11, -8],
 ]
+// A market is three 6 m stalls on one timber platform. Rotation points the counters toward the road.
+export const markets = [
+  ['Copperwind', 19, -6, -Math.PI / 2],
+  ['Northpass', -5, -412, 0],
+  ['Foxglove', -310, 227, 0],
+  ['Eastbank', 540, -177, Math.PI],
+  ['Mosslight', 72, 451, Math.PI],
+  ['Reedhaven', -170, 176, 0],
+].map(([name, x, z, angle]) => ({ name, x, z, angle, y: height(x, z) }))
+export function marketNear(p) {
+  return markets.find((m) => distance(m, p) <= 24)
+}
 // Shared by the renderer, server-side projectile checks and camera.
 export const buildings = []
+for (const m of markets)
+  for (const dx of [-6, 0, 6]) {
+    buildings.push({
+      x: m.x + dx * Math.cos(m.angle),
+      z: m.z - dx * Math.sin(m.angle),
+      r: 3.6,
+      top: m.y + 8.3,
+    })
+  }
 for (const [x, z] of millSites) {
   if (height(x, z) < 0.5) continue
   buildings.push({ x, z, r: 3.2, top: height(x, z) + 11.7 })

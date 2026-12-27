@@ -128,9 +128,15 @@ export function attachArena(server) {
             return
           }
           if (w.duel?.result) return
-          if (m.action) doJob(w, player, m.action)
+          if (m.action) {
+            const done = doJob(w, player, m.action)
+            if (m.action[0] === 'trade') send({ receipt: done ? m.action[1] : false })
+          }
           if (w.duel?.countdown) return
-        } else if (m.action) action(w, player, m.action)
+        } else if (m.action) {
+          const done = action(w, player, m.action)
+          if (m.action[0] === 'trade') send({ receipt: done ? m.action[1] : false })
+        }
         if (m.input) {
           const { go, turn, fast, fire, x, y, z } = m.input
           if (![go, turn].every(Number.isFinite)) return
