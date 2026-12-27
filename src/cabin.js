@@ -19,6 +19,58 @@ function hoop(parent, x, y, z, r, width, color) {
   parent.add(mesh)
   return mesh
 }
+const dials = new Map()
+function gauge(panel, x, z, index) {
+  if (!dials.has(index)) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 384
+    const c = canvas.getContext('2d')
+    c.translate(192, 192)
+    const lacquer = c.createRadialGradient(-37, -58, 6, 0, 0, 193)
+    lacquer.addColorStop(0, '#fffae7')
+    lacquer.addColorStop(0.67, '#ffdda0')
+    lacquer.addColorStop(1, '#c78c47')
+    c.fillStyle = lacquer
+    c.fillRect(-192, -192, 384, 384)
+    c.strokeStyle = '#372b20'
+    c.lineWidth = 4
+    c.beginPath()
+    c.arc(0, 0, 178, 0, 2 * Math.PI)
+    c.stroke()
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    for (let n = 0; n <= 40; n++) {
+      const a = -2.25 + n * 0.1125
+      const warning = index === 1 ? n >= 34 : n <= 6
+      c.fillStyle = warning ? '#b22c0c' : '#231b13'
+      c.save()
+      c.rotate(a)
+      c.fillRect(n % 5 === 0 ? -4 : -2, -164, n % 5 === 0 ? 8 : 4, n % 5 === 0 ? 31 : 13)
+      c.restore()
+      if (n % 10 === 0) {
+        c.font = 'bold 28px Georgia'
+        c.fillText(String(n * (index === 1 ? 0.5 : 2.5)), Math.sin(a) * 110, -Math.cos(a) * 110)
+      }
+    }
+    c.fillStyle = '#362514'
+    c.font = 'bold 38px Georgia'
+    c.fillText(['LIFT', 'M/S', 'HULL', 'AMMO'][index], 0, 91)
+    c.fillStyle = '#99552c'
+    c.font = 'bold 20px Georgia'
+    c.fillText('◆', 0, 134)
+    const map = new T.CanvasTexture(canvas)
+    map.colorSpace = T.SRGBColorSpace
+    dials.set(
+      index,
+      new T.Mesh(new T.CircleGeometry(0.122, 48), new T.MeshBasicMaterial({ map, toneMapped: false })),
+    )
+  }
+  const dial = dials.get(index).clone()
+  dial.position.set(x, 1.226, z + 0.062)
+  panel.add(dial)
+  hoop(panel, x, 1.226, z + 0.056, 0.127, 0.008, brass)
+}
+
 function wheelhouse(g, size) {
   const k = kit(),
     { box, cyl, ball } = k,
@@ -26,9 +78,11 @@ function wheelhouse(g, size) {
     b = 2.31 * size
   const plank = maps.wood.clone()
   plank.repeat.set(2, 4)
+  const grain = maps.oakNormal.clone()
+  grain.repeat.copy(plank.repeat)
   const floor = new T.Mesh(
     new T.BoxGeometry(2 * a, 0.13, 2 * b),
-    new T.MeshLambertMaterial({ map: plank, color: 0xe8bc92 }),
+    new T.MeshStandardMaterial({ map: plank, normalMap: grain, roughness: 0.65, color: 0xe8bc92 }),
   )
   floor.position.y = -0.065
   floor.receiveShadow = true
@@ -132,23 +186,22 @@ function wheelhouse(g, size) {
   const needles = []
   for (const s of [-1, 1]) {
     for (const x of [0.69, 1.035]) {
-      cyl(iron, s * x, 1.195, wz - 0.14, 0.332, 0.22, 'z')
-      cyl(brass, s * x, 1.195, wz - 0.012, 0.3, 0.08, 'z')
-      cyl(0xffedba, s * x, 1.195, wz + 0.04, 0.246, 0.035, 'z', 'glow')
-      for (let j = -5; j <= 5; j++)
-        box(
-          iron,
-          x * s + Math.sin(j * 0.45) * 0.094,
-          1.195 + Math.cos(j * 0.45) * 0.094,
-          wz + 0.064,
+      cyl(iron, s * x, 1.226, wz - 0.14, 0.332, 0.22, 'z')
+      cyl(brass, s * x, 1.226, wz - 0.012, 0.3, 0.08, 'z')
+      cyl(iron, s * x, 1.226, wz + 0.039, 0.268, 0.033, 'z')
+      gauge(g, s * x, wz, needles.length)
+      for (let i = 0; i < 12; i++) {
+        cyl(
+          gold,
+          s * x + 0.142 * Math.sin(i * 0.524),
+          1.226 + 0.142 * Math.cos(i * 0.524),
+          wz + 0.03,
           0.008,
-          0.026,
-          0.01,
-          0,
-          0,
-          -j * 0.45,
+          0.008,
+          'z',
         )
-      const needle = group(g, x * s, 1.195, wz + 0.08),
+      }
+      const needle = group(g, x * s, 1.226, wz + 0.075),
         dial = kit()
       dial.box(0x7b251c, 0, 0.035, 0, 0.012, 0.109, 0.014)
       dial.cyl(iron, 0, 0, 0.011, 0.027, 0.023, 'z')
@@ -165,12 +218,33 @@ function wheelhouse(g, size) {
   for (let i = 0; i < 8; i++) {
     const r = (i * Math.PI) / 4
     parts.box(0x844b26, 0.29 * Math.sin(r), 0.29 * Math.cos(r), 0, 0.043, 0.54, 0.051, 0, 0, -r)
+    for (const radius of [0.164, 0.318, 0.481, 0.514]) {
+      parts.box(brass, radius * Math.sin(r), radius * Math.cos(r), 0, 0.051, 0.014, 0.059, 0, 0, -r)
+    }
     parts.ball(gold, 0.388 * Math.sin(r), 0.388 * Math.cos(r), 0.022, 0.062)
     parts.ball(oak, 0.555 * Math.sin(r), 0.555 * Math.cos(r), 0, 0.073)
   }
   parts.cyl(brass, 0, 0, 0, 0.232, 0.14, 'z')
   parts.cyl(walnut, 0, 0, 0.083, 0.17, 0.06, 'z')
   parts.cyl(gold, 0, 0, 0.127, 0.093, 0.05, 'z')
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4
+    parts.box(
+      brass,
+      0.053 * Math.sin(a),
+      0.053 * Math.cos(a),
+      0.12,
+      0.014,
+      i % 2 ? 0.032 : 0.057,
+      0.011,
+      0,
+      0,
+      -a,
+    )
+    parts.cyl(iron, 0.101 * Math.sin(a), 0.101 * Math.cos(a), 0.073, 0.014, 0.012, 'z')
+  }
+  parts.cyl(iron, 0, 0, 0.154, 0.048, 0.009, 'z')
+  parts.box(brass, 0, 0, 0.161, 0.022, 0.022, 0.008, 0, 0, 0.785)
   parts.finish(wheel)
   // Leather gloves sit on the wheel grips in first-person view.
   const hands = group(wheel),
@@ -183,7 +257,19 @@ function wheelhouse(g, size) {
     h.ball(0x784932, x - 0.054 * s, 0.058, 0.089, 0.063, 0.129, 0.062)
     h.cyl(0x452817, x, -0.055, 0.121, 0.132, 0.16, 'z', 'base')
     h.cyl(brass, x, -0.055, 0.196, 0.155, 0.028, 'z')
-    h.box(0x1b393a, x, -0.138, 0.336, 0.175, 0.185, 0.34, 0.43)
+    for (let j = 0; j < 4; j++) {
+      h.ball(0x563121, x + 0.049 * s, 0.073 - j * 0.032, 0.041, 0.086, 0.043, 0.101)
+      h.ball(0x92664b, x + 0.071 * s, 0.073 - j * 0.032, 0.068, 0.039, 0.013, 0.061)
+    }
+    // Build the sleeve with a bent elbow and raised leather seams.
+    h.ball(0x224341, x, -0.104, 0.273, 0.205, 0.201, 0.237)
+    h.ball(0x193d3c, x + 0.029 * s, -0.184, 0.39, 0.219, 0.265, 0.287)
+    h.cyl(0x37241b, x, -0.091, 0.233, 0.211, 0.055, 'z')
+    h.cyl(brass, x, -0.094, 0.253, 0.217, 0.014, 'z')
+    h.cyl(brass, x, -0.083, 0.203, 0.21, 0.012, 'z')
+    for (const side of [-1, 1]) h.ball(gold, x + 0.073 * side, -0.021, 0.234, 0.018)
+    for (let j = 0; j < 3; j++)
+      h.ball(0x28504b, x + 0.013 * s, -0.117 - 0.022 * j, 0.306 + 0.034 * j, 0.227, 0.217, 0.096)
   }
   h.finish(hands)
   wheel.userData.hands = hands

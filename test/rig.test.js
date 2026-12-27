@@ -43,4 +43,10 @@ test('A planted foot follows the terrain, damaged panels change and a repaired w
   assert.ok(buy(p, 'repair'))
   rig.update(p, 3, 0.016)
   assert.equal(rig.faces[0].name, stages[0])
+  p.fittings = ['frame', 'garden', 'winch']
+  rig.update(p, 4, 0.016)
+  for (const id of p.fittings) assert.ok(rig.gear.get(id).children.length && rig.gear.get(id).visible)
+  p.fittings = []
+  rig.update(p, 5, 0.016)
+  for (const g of rig.gear.values()) assert.equal(g.visible, false)
 })

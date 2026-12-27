@@ -1,12 +1,12 @@
 import * as T from 'three'
-import { height, road, ease, noise, rng, millSites, cottages } from './land.js'
+import { height, road, ease, noise, rng, millSites, cottages, markets } from './land.js'
 
 export const V = (x, y, z) => new T.Vector3(x, y, z)
 const color = (hex) => new T.Color(hex)
 const loader = new T.TextureLoader()
-function load(file) {
+function load(file, linear = false) {
   const t = loader.load(window.OWW_MAPS?.[file] ?? './' + file + '.jpg')
-  t.colorSpace = T.SRGBColorSpace
+  t.colorSpace = linear ? T.NoColorSpace : T.SRGBColorSpace
   t.wrapS = t.wrapT = T.RepeatWrapping
   t.anisotropy = 2
   return t
@@ -18,6 +18,14 @@ export const maps = {
   roof: load('red_slate_roof_tiles_01'),
   wood: load('brown_planks_04'),
   sky: load('sky'),
+  oakNormal: load('brown_planks_04_nor_gl', true),
+  slateNormal: load('red_slate_roof_tiles_01_nor_gl', true),
+  plateNormal: load('metal_plate_nor_gl', true),
+  plate: load('metal_plate_diff'),
+  rough: load('metal_plate_rough', true),
+  rockNormal: load('rock_wall_08_nor_gl', true),
+  dirtNormal: load('dirt_aerial_02_nor_gl', true),
+  grassNormal: load('aerial_grass_rock_nor_gl', true),
 }
 function ground(scene) {
   const geo = new T.PlaneGeometry(2220, 2220, 640, 640).rotateX(-Math.PI / 2)
@@ -43,12 +51,20 @@ function ground(scene) {
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.computeVertexNormals()
-  const mat = new T.MeshLambertMaterial({ vertexColors: true, map: maps.grass })
+  const mat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    map: maps.grass,
+    roughness: 0.91,
+    envMapIntensity: 0.19,
+  })
   mat.onBeforeCompile = (s) => {
     s.uniforms.dirt = { value: maps.dirt }
     s.uniforms.stone = { value: maps.stone }
+    s.uniforms.grassN = { value: maps.grassNormal }
+    s.uniforms.dirtN = { value: maps.dirtNormal }
+    s.uniforms.rockN = { value: maps.rockNormal }
     s.fragmentShader =
-      'uniform sampler2D dirt, stone;\n' +
+      'uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -59,7 +75,7 @@ function ground(scene) {
     vec3 stoneCol=texture2D(stone,st*.07).rgb;
     float path = smoothstep(.48,.84,vColor.r/(vColor.g+.01)-.43+grass.r*.85);
     float roadX=13.*sin(st.y/26.)+17.*sin(st.y/84.)-4.*sin(st.y/10.);
-    float edge=abs(st.x-roadX)+grass.r*1.4;
+    float edge=abs(st.x-roadX)+grass.r*1.4+sin(st.y*.57+sin(st.x))*.29;
     float tracks=smoothstep(.22,.81,abs(edge-1.75));
     path=max(path,1.-smoothstep(3.4,5.0,edge));
     float rocky = smoothstep(.15,.37,1.-(inverseTransformDirection(normalize(vNormal),viewMatrix).y)+earth.r*.7);
@@ -69,8 +85,19 @@ function ground(scene) {
         .replace(
           '#include <color_fragment>',
           `
-    diffuseColor.rgb*=mix(vColor.rgb,vec3(.51,.32,.155)*(.68+tracks*.33),1.-smoothstep(3.2,5.17,edge));
-    diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.2,rocky);
+    diffuseColor.rgb*=mix(vColor.rgb,vec3(.46,.26,.124)*(.54+tracks*.47),1.-smoothstep(3.2,5.17,edge));
+    diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.15,rocky);
+    float shade=.87+.15*sin(st.x*.032+sin(st.y*.048))*sin(st.y*.053+st.x*.034);
+    diffuseColor.rgb*=shade;
+    `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+    vec3 fine=mix(texture2D(grassN,st*.099).xyz,texture2D(dirtN,st*.083).xyz,path);
+    fine=mix(fine,texture2D(rockN,st*.07).xyz,rocky)*2.-1.;
+    float strength=mix(.62,.18,smoothstep(18.,110.,length(vViewPosition)));
+    normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y)*strength);
     `,
         )
   }
@@ -169,41 +196,76 @@ function ranges(scene) {
       '#include <map_fragment>',
       `
       float slope = inverseTransformDirection(normalize(vNormal),viewMatrix).y;
-      float cover = smoothstep(.33,.81,slope);
+      float cover = smoothstep(.36,.81,slope);
       vec3 rock = texture2D(map, vMapUv).rgb;
-      diffuseColor.rgb *= mix(vec3(.38) + rock*1.68,vec3(1.09),cover);
+      diffuseColor.rgb *= mix(vec3(.14) + rock*1.28,vec3(1.09),cover);
+    `,
+    )
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <fog_fragment>',
+      `
+      float farHaze = smoothstep(165., 1850., vFogDepth);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb, vec3(.60,.734,.859), farHaze*.72);
     `,
     )
   }
   const mountains = new T.Mesh(geo, stone)
   scene.add(mountains)
 }
-function water(scene) {
+// Match the lake beds to the full-resolution ground grid, including partially submerged cells.
+function water(scene, terrain) {
   const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, sky: { value: maps.sky } },
+    uniforms: { time: { value: 0 }, sky: { value: maps.sky }, ripple: { value: maps.dirtNormal } },
     vertexShader: `
  varying vec3 w;
- void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}
+ varying float depth;
+ void main(){
+   depth=-position.y;
+   w=vec3(position.x,0.,position.z);
+   gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
+ }
  `,
     fragmentShader: `
- uniform float time;uniform sampler2D sky;varying vec3 w;
+ uniform float time;uniform sampler2D sky,ripple;
+ varying vec3 w;
+ varying float depth;
  void main(){
  vec2 uv=w.xz;
- float wave=sin(uv.x*1.3+uv.y*3.+sin(uv.x*12.+uv.y*4.)+time)*.04+sin(uv.x*3.-uv.y*4.-time)*.032+sin(uv.x*6.+uv.y*13.+time*1.6)*.013;
+ vec2 swell=texture2D(ripple,uv*.024+vec2(.009,-.02)*time).xy-.5;
+ vec2 detail=texture2D(ripple,uv.yx*.061+vec2(-.019,.013)*time+swell*.042).yx-.5;
+ float dist=distance(cameraPosition,w);
+ float phase=dot(uv,vec2(1.3,2.7))+time*1.43+3.*swell.x;
+ vec2 wave=swell*.33+detail*.43+vec2(.032,.021)*sin(phase);
+ vec3 n=normalize(vec3(wave.x,1.,wave.y));
  vec3 v=normalize(w-cameraPosition);
- vec3 n=normalize(vec3(wave,1.,wave*1.7));
  vec3 r=reflect(v,n);
- vec3 hue=texture2D(sky,vec2(atan(r.z,r.x)/6.283+.5,.5+asin(r.y)/3.14159)).rgb;
- float f=pow(1.-max(0.,dot(-v,n)),4.);
- vec3 c=mix(vec3(.014,.164,.18),hue*vec3(.53,.83,1.),f*.77);
- c+=vec3(1.,.87,.6)*pow(max(dot(r,normalize(vec3(-.7,.26,-.6))),0.),400.);
- c=mix(c,vec3(.53,.70,.8),smoothstep(60.,410.,distance(w,cameraPosition)));
+ vec3 hue=texture2D(sky,vec2(.5-(atan(r.z,r.x)+2.2)/6.283,.5+asin(clamp(r.y,.012,1.))/3.14159)).rgb;
+ float f=.11+.57*pow(1.-max(0.,dot(-v,n)),4.);
+ vec3 bed=mix(vec3(.16,.47,.38),vec3(.009,.109,.166),smoothstep(.0,2.45,depth+detail.x*.45));
+ vec3 c=mix(bed,hue*vec3(.39,.69,.89),f);
+ float gleam=clamp(dot(r,normalize(vec3(-.81,.29,-.56))),0.,1.);
+ c+=vec3(1.,.87,.6)*(.19*pow(gleam,20.)+1.45*pow(gleam,670.));
+ float foam=1.-smoothstep(.012,.14,abs(depth+.04*sin(phase)+.24*detail.x));
+ c=mix(c,vec3(.7,.94,.89),foam*clamp(.36+swell.x*1.8,.07,.85));
+ c=mix(c,vec3(.53,.70,.8),smoothstep(110.,600.,dist));
  gl_FragColor=vec4(c,1.);
+ #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(2180, 2180).rotateX(-Math.PI / 2), material)
-  scene.add(mesh)
+  const geo = new T.BufferGeometry(),
+    ids = [],
+    pos = terrain.geometry.attributes.position
+  const indices = terrain.geometry.index.array
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2]
+    if (pos.getY(a) < 0.4 || pos.getY(b) < 0.4 || pos.getY(c) < 0.4) ids.push(a, b, c)
+  }
+  geo.setAttribute('position', pos)
+  geo.setIndex(ids)
+  scene.add(new T.Mesh(geo, material))
   return material.uniforms.time
 }
 // Build a cutout spruce from tiers of asymmetric, individually shaded boughs.
@@ -233,7 +295,7 @@ function spruce(seed) {
           yy = y + dy * k - Math.pow(k, 5) * 25
         const width = (5 + 18 * t) * (1 - k * 0.44)
         const shade = b * (0.63 + r() * 0.57 + 0.16 * k)
-        c.fillStyle = `rgb(${shade * 89},${shade * 118},${shade * 74})`
+        c.fillStyle = `rgb(${shade * 109},${shade * 139},${shade * 89})`
         c.beginPath()
         c.moveTo(xx, yy - width * 0.53)
         c.lineTo(xx + (r() - 0.45) * width * 2.5, yy + width * (0.34 + r() * 1.34))
@@ -282,8 +344,11 @@ function plants(scene) {
     [6, -54, 12],
   ])
     trees[0].push([x, height(x, z), z, h])
+  function clearRoad([x, , z]) {
+    return !markets.some((m) => Math.abs(m.x - x) < 12 && Math.abs(m.z - z) < 12)
+  }
   for (let i = 0; i < 3; i++) {
-    const list = trees[i]
+    const list = trees[i].filter(clearRoad)
     const mesh = new T.InstancedMesh(
       new T.PlaneGeometry(0.54, 1).translate(0, 0.5, 0),
       new T.MeshLambertMaterial({ map: spruce(i + 100), side: T.DoubleSide, alphaTest: 0.42 }),
@@ -292,6 +357,10 @@ function plants(scene) {
     // Cull only trees between the camera and the player's deck.
     mesh.material.onBeforeCompile = (shader) => {
       shader.uniforms.deckPosition = focus
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\n normal*=faceDirection;',
+      )
       shader.vertexShader =
         'uniform vec3 deckPosition;\n' +
         shader.vertexShader.replace(
@@ -333,8 +402,8 @@ function plants(scene) {
     if (y > 0.2 && Math.abs(x - road(z)) > 1.1) rocks.push([x, y, z, 0.035 + 0.24 * r() ** 4])
   }
   for (const [list, isRock] of [
-    [rocks, true],
-    [bushes, false],
+    [rocks.filter(clearRoad), true],
+    [bushes.filter(clearRoad), false],
   ]) {
     const mat = new T.MeshLambertMaterial({ flatShading: true, map: isRock ? maps.stone : null })
     const mesh = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), mat, list.length)
@@ -366,6 +435,10 @@ function meadow(scene) {
   const time = { value: 0 }
   material.onBeforeCompile = (s) => {
     s.uniforms.time = time
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal*=faceDirection;',
+    )
     s.vertexShader =
       'uniform float time;\n' +
       s.vertexShader.replace(
@@ -393,11 +466,12 @@ function meadow(scene) {
         h = height(a, b),
         d = Math.abs(a - road(b))
       if (h < 0.28 || d < 2.8 + r() * 1.8) continue
+      if (markets.some((m) => Math.abs(m.x - a) < 10 && Math.abs(m.z - b) < 10)) continue
       const patch = noise(a * 0.35, b * 0.35),
         len = (0.12 + r() * 0.35) * (0.52 + patch)
-      const tint = color(0xe4cc58)
-        .lerp(color(0x88b234), noise(a / 12 + 3, b / 12))
-        .multiplyScalar(0.55 + r() * 0.7)
+      const tint = color(0xc2b652)
+        .lerp(color(0x749746), noise(a / 12 + 3, b / 12))
+        .multiplyScalar(0.46 + r() * 0.63)
       const flower =
         r() < 0.1 && patch > 0.42
           ? color(
@@ -589,18 +663,31 @@ function airFleet(scene) {
   return fleet
 }
 export function landscape(scene) {
+  // Downsample the sky only for diffuse and glossy image-based lighting.
+  function illuminate() {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 256
+    c.getContext('2d').drawImage(maps.sky.image, 0, 0, 512, 256)
+    const env = new T.CanvasTexture(c)
+    env.colorSpace = T.SRGBColorSpace
+    env.mapping = T.EquirectangularReflectionMapping
+    scene.environment = env
+    scene.environmentIntensity = 0.82
+    scene.environmentRotation.y = 2.2
+  }
   const sky = new T.Mesh(
     new T.SphereGeometry(2960, 48, 36),
-    new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, fog: false }),
+    new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, fog: false, toneMapped: false }),
   )
   sky.renderOrder = 5
   sky.rotation.y = 2.2
   scene.add(sky)
-  scene.fog = new T.FogExp2(0xaccfe5, 0.00091)
+  scene.fog = new T.FogExp2(0xaccfe5, 0.00108)
   const hemi = new T.HemisphereLight(0xc1dcff, 0xccab92, 1.42)
   const sun = new T.DirectionalLight(0xffe0ac, 2.75)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.mapSize.set(2048, 2048)
   Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 2, far: 220 })
   sun.shadow.normalBias = 0.036
   sun.shadow.bias = -0.00023
@@ -610,19 +697,20 @@ export function landscape(scene) {
   ranges(scene)
   const treeFocus = plants(scene)
   const airships = airFleet(scene)
-  const waves = water(scene),
+  const waves = water(scene, groundMesh),
     grass = meadow(scene),
     mills = village(scene)
   return {
     groundMesh,
     update(p, t, settings) {
+      if (!scene.environment && maps.sky.image) illuminate()
       for (const [j, g] of airships.entries()) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
         g.position.y = 64 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
       }
       treeFocus.set(p.x, height(p.x, p.z) + 4, p.z)
       groundMesh.userData.focus(p.x, p.z)
-      sun.position.set(p.x - 58, 66, p.z + 58)
+      sun.position.set(p.x - 72, 66, p.z + 34)
       sun.target.position.set(p.x, 0, p.z)
       sky.position.set(p.x, -30, p.z)
       waves.value = grass.time.value = t
@@ -630,10 +718,11 @@ export function landscape(scene) {
       if (grass.mesh.visible) grass.place(p.x, p.z)
       for (const m of mills) m.rotation.z = t * 0.35
       const late = settings.sunset
-      sun.color.set(late ? 0xff9f58 : 0xffe0ac)
+      sun.color.set(late ? 0xffa65e : 0xffd596)
+      sun.intensity = late ? 3.6 : 3.25
       sun.target.position.y = height(p.x, p.z)
-      sun.position.y = (late ? 25 : 66) + sun.target.position.y
-      hemi.intensity = late ? 1.05 : 1.42
+      sun.position.y = (late ? 23 : 52) + sun.target.position.y
+      hemi.intensity = late ? 1.2 : 1.53
       hemi.color.set(late ? 0xd1bdfe : 0xc1dcff)
       scene.fog.color.set(late ? 0xf5b090 : 0xbcd7e6)
       sky.material.color.set(late ? 0xffad88 : 0xffffff)

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
 import { slots, deck, materials, scale, classes, guns } from './game.js'
@@ -14,15 +15,87 @@ const metal = 0x303941,
   cream = 0xffdf99,
   silver = 0xb1bdbb
 const boxGeo = new T.BoxGeometry(),
-  tubeGeo = new T.CylinderGeometry(0.5, 0.5, 1, 12),
+  bevelGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.052),
+  tubeGeo = new T.CylinderGeometry(0.5, 0.5, 1, 18),
   ballGeo = new T.IcosahedronGeometry(0.5, 1)
-const mats = {
-  base: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0.13 }),
-  alloy: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.52 }),
-  wood: new T.MeshLambertMaterial({ map: maps.wood, vertexColors: true }),
-  roof: new T.MeshLambertMaterial({ map: maps.roof, vertexColors: true }),
-  glow: new T.MeshBasicMaterial({ vertexColors: true }),
+// Preserve the builder's painted palette, adding detail from measured surface scans.
+function surface(map, normalMap, amount, roughness, metalness, grain) {
+  const material = new T.MeshStandardMaterial({
+    map,
+    normalMap,
+    normalScale: new T.Vector2(amount, amount),
+    vertexColors: true,
+    roughness,
+    metalness,
+    envMapIntensity: metalness > 0.4 ? 1.6 : 0.46,
+  })
+  if (metalness > 0.4) material.roughnessMap = maps.rough
+  material.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
+    vec3 scan=texture2D(map,vMapUv).rgb;
+    float luma=dot(scan,vec3(.299,.587,.114));
+    diffuseColor.rgb*=clamp(vec3(${grain})+luma*vec3(${metalness > 0.4 ? '8.3' : '3.85'}),.27,2.15);
+    `,
+    )
+  }
+  material.customProgramCacheKey = () => String(grain)
+  return material
 }
+const mats = {
+  base: new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.74,
+    metalness: 0.09,
+    envMapIntensity: 0.48,
+  }),
+  alloy: surface(maps.plate, maps.plateNormal, 0.4, 0.86, 0.61, 0.76),
+  wood: surface(maps.wood, maps.oakNormal, 0.66, 0.81, 0.04, 0.39),
+  roof: surface(maps.roof, maps.slateNormal, 0.78, 0.54, 0.18, 0.45),
+  glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+}
+mats.glow.defines = { USE_UV: '' }
+mats.glow.onBeforeCompile = (s) => {
+  s.fragmentShader = s.fragmentShader.replace(
+    '#include <color_fragment>',
+    `
+ #include <color_fragment>
+ float border=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));
+ vec3 amber=mix(vec3(1.,.42,.20),vec3(1.34,1.22,1.07),smoothstep(.0,.42,border));
+ diffuseColor.rgb*=amber*(.72+.41*vUv.y);
+ `,
+  )
+}
+const metals = new Set([
+  metal,
+  black,
+  edge,
+  brass,
+  gold,
+  silver,
+  0x475058,
+  0x1c2524,
+  0x884b27,
+  0xab6e35,
+])
+const timberColors = new Set([
+  beam,
+  trim,
+  0x966339,
+  0xa77747,
+  0xb6612e,
+  0xc57234,
+  0x8d4d2a,
+  0x773b21,
+  0x412317,
+  0x74432c,
+  0x653a28,
+  0x925426,
+  0x472e18,
+  0xa75c2a,
+  0x844b26,
+])
 const tmp = new T.Object3D()
 export function group(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group()
@@ -34,11 +107,31 @@ export function group(parent, x = 0, y = 0, z = 0) {
 export function kit() {
   const batches = {}
   function add(geo, tint, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, key = 'base') {
+    if (key === 'base' && geo === boxGeo) {
+      if (metals.has(tint)) key = 'alloy'
+      else if (timberColors.has(tint)) key = 'wood'
+    }
+    const isBox = geo === boxGeo
+    if (isBox && Math.min(w, h, d) > 0.195 && Math.max(w, h, d) < 4 && key !== 'glow') geo = bevelGeo
     tmp.position.set(x, y, z)
     tmp.scale.set(w, h, d)
     tmp.rotation.set(rx, ry, rz, 'YXZ')
     tmp.updateMatrix()
     const g = geo.index ? geo.toNonIndexed() : geo.clone()
+    // UV scale follows local dimensions so long beams keep a consistent grain.
+    if (isBox && ['wood', 'alloy', 'roof'].includes(key)) {
+      const uv = g.attributes.uv,
+        n = g.attributes.normal
+      for (let i = 0; i < uv.count; i++) {
+        const ax = Math.abs(n.getX(i)) > 0.6 ? d : w,
+          ay = Math.abs(n.getY(i)) > 0.6 ? d : h
+        const vertical = key === 'wood' && ay > ax
+        const unit = key === 'alloy' ? 1.65 : key === 'roof' ? 3.35 : 2.4
+        const u = (uv.getX(i) * ax) / unit,
+          v = (uv.getY(i) * ay) / unit
+        uv.setXY(i, (vertical ? v : u) + x * 0.47 + y * 0.91, (vertical ? -u : v) + y * 0.41 + z * 0.39)
+      }
+    }
     g.applyMatrix4(tmp.matrix)
     const c = new T.Color(tint),
       arr = new Float32Array(g.attributes.position.count * 3)
@@ -144,6 +237,14 @@ function timber(g, enemy, size) {
       )
     box(beam, s * 2.71, 3.28, 0, 0.19, 0.24, 5.83)
     box(brass, s * 2.79, 3.3, 0, 0.06, 0.09, 5.86)
+    // Copper rain pipes, end caps and collars.
+    cyl(0x9f552c, s * 2.769, 3.236, 0, 0.157, 5.924, 'z')
+    for (const f of both) {
+      cyl(brass, s * 2.765, 3.236, f * 2.924, 0.214, 0.113, 'z')
+      cyl(0x9f552c, s * 2.451, 1.739, f * 2.325, 0.131, 2.94)
+      for (const y of [0.343, 1.42, 2.945]) cyl(brass, s * 2.451, y, f * 2.325, 0.188, 0.099)
+      box(brass, s * 2.574, 3.138, f * 2.325, 0.366, 0.127, 0.134, 0, 0, s * 0.42)
+    }
     // Wooden balustrades
     for (let j = -4; j <= 4; j++) {
       const x = j * 0.76
@@ -226,7 +327,7 @@ function side(g, i, mat, wear) {
       const length = charred && damaged ? width * 0.68 : width
       const x = (width - length) * 0.5 * (j % 2 ? 1 : -1)
       box(
-        tint.clone().multiplyScalar(charred ? 1.1 : 2.65 + (j % 3) * 0.16),
+        tint.clone().multiplyScalar(charred ? 0.23 : 0.66 + (j % 3) * 0.07),
         x,
         0.3 + j * 0.232,
         0.038,
@@ -309,6 +410,16 @@ function side(g, i, mat, wear) {
     box(beam, x, 2, 0.34, 0.077, 1.39, 0.07)
     box(cream, x, 1.26, 0.29, w + 0.27, 0.09, 0.34)
     box(beam, x, 2.83, 0.32, w + 0.31, 0.12, 0.38)
+    box(brass, x, 2.89, 0.475, w + 0.32, 0.036, 0.086)
+    if (!shattered)
+      for (const f of both) {
+        const px = x + f * (w * 0.5 + 0.183)
+        box(trim, px, 2, 0.268, 0.228, 1.411, 0.107)
+        for (let n = 0; n < 9; n++)
+          box(0x965534, px, 1.413 + 0.144 * n, 0.335, 0.187, 0.128, 0.072, -0.34, 0, 0, 'wood')
+        for (const y of [1.426, 2.565]) box(black, px, y, 0.375, 0.241, 0.05, 0.031)
+        box(beam, x + f * w * 0.365, 2.032, 0.327, 0.03, 1.302, 0.061)
+      }
   }
   if (damaged)
     for (let k = 0; k < 7; k++)
@@ -370,6 +481,78 @@ function dress(g, i, enemy) {
   }
   finish(g)
 }
+// Gear is attached to the sprung body and follows the house through every fold.
+function fitting(g, id) {
+  const { box, ball, cyl, finish } = kit()
+  if (id === 'frame')
+    for (const s of both) {
+      box(brass, 0, -0.361, s * 3.358, 6.99, 0.139, 0.15)
+      box(brass, s * 3.46, -0.36, 0, 0.154, 0.14, 6.62)
+      for (const m of both) {
+        const x = 2.83 * m
+        box(metal, x, -0.036, s * 3.372, 0.41, 0.73, 0.186)
+        box(brass, x, 0.48, s * 3.375, 0.153, 1.79, 0.175, 0, 0, -m * 0.48)
+        box(brass, x - 0.707 * m, 0.47, s * 3.375, 0.153, 1.79, 0.175, 0, 0, m * 0.48)
+        for (const h of [-0.22, 0.09])
+          for (const k of both) cyl(gold, x + k * 0.122, h, s * 3.477, 0.082, 0.05, 'z')
+        box(brass, s * 3.482, 0.42, m * 2.64, 0.155, 1.91, 0.156, 0.46 * m)
+        box(brass, s * 3.482, 0.42, m * 1.88, 0.155, 1.91, 0.156, -0.46 * m)
+      }
+    }
+  if (id === 'winch') {
+    cyl(black, 0, -0.556, 3.276, 0.57, 1.456, 'x')
+    for (let j = -6; j <= 6; j++) cyl(0xb78144, j * 0.083, -0.56, 3.276, 0.61, 0.064, 'x')
+    for (const s of both) {
+      box(metal, 0.694 * s, -0.316, 3.235, 0.157, 0.84, 0.424)
+      cyl(brass, 0.615 * s, -0.555, 3.277, 0.718, 0.131, 'x')
+      cyl(edge, 0.819 * s, -0.555, 3.277, 0.325, 0.237, 'x')
+    }
+    box(black, 0, -0.712, 3.597, 0.107, 0.38, 0.092)
+    box(brass, 0.075, -0.899, 3.597, 0.254, 0.104, 0.111)
+    box(brass, 0.217, -0.819, 3.597, 0.097, 0.233, 0.109, 0, 0, -0.37)
+  }
+  if (id === 'garden')
+    for (const s of both)
+      for (const f of both) {
+        const x = s * 2.302,
+          z = f * 2.903
+        cyl(brass, x, 2.295, z, 0.494, 0.252)
+        cyl(beam, x, 2.154, z, 0.326, 0.104)
+        cyl(gold, x, 2.427, z, 0.564, 0.055)
+        for (const k of both) box(black, x + k * 0.137, 2.861, z, 0.027, 0.919, 0.027, 0, 0, k * 0.26)
+        for (let j = 0; j < 14; j++) {
+          const a = j * 2.4,
+            u = x + 0.255 * Math.sin(a),
+            v = z + 0.26 * Math.cos(a)
+          const h = 2.53 + 0.091 * Math.cos(j * 2)
+          ball(j % 2 ? 0x4e8237 : 0x83a839, u, h, v, 0.265, 0.225, 0.263)
+          if (j % 3 === 0) {
+            for (let n = 0; n < 6; n++) {
+              ball(
+                n % 2 ? 0x416836 : 0x678e36,
+                u + 0.109 * Math.sin(a + n * 0.2),
+                h - 0.115 * n,
+                v + 0.113 * Math.cos(a + n * 0.2),
+                0.124,
+                0.181,
+                0.126,
+              )
+            }
+          }
+          const blossom = j % 2 ? 0xfe608d : 0xffc059
+          for (let n = 0; n < 4; n++)
+            ball(
+              blossom,
+              u + 0.059 * Math.sin(n * 1.57),
+              h + 0.086 + 0.06 * Math.cos(n * 1.57),
+              v + 0.071 * f,
+              0.105,
+            )
+          ball(cream, u, h + 0.086, v + 0.102 * f, 0.069)
+        }
+      }
+  finish(g)
+}
 function weapon(g, kind) {
   const { box, cyl, finish } = kit()
   cyl(black, 0, -0.36, 0, 1.27, 0.25)
@@ -377,6 +560,13 @@ function weapon(g, kind) {
   box(metal, 0, 0.08, 0.07, 1.13, 0.82, 1.37)
   box(edge, 0, 0.49, 0, 0.97, 0.062, 1.26)
   for (const s of both) cyl(brass, s * 0.55, 0.08, 0, 0.53, 0.21, 'x')
+  for (const s of both) {
+    cyl(black, s * 0.681, 0.08, 0, 0.381, 0.08, 'x')
+    cyl(brass, s * 0.731, 0.08, 0, 0.168, 0.056, 'x')
+    for (let j = -2; j <= 2; j++) box(edge, 0.566 * s, 0.169, j * 0.173, 0.051, 0.362, 0.069, -0.299)
+    box(brass, s * 0.47, 0.557, 0.016, 0.047, 0.083, 1.182)
+    for (let j = -2; j <= 2; j++) cyl(silver, s * 0.349, 0.539, j * 0.216, 0.055, 0.072)
+  }
   if (kind === 2) {
     box(black, 0, 0.12, -0.09, 1.46, 0.93, 1.85)
     for (let x = -1; x <= 1; x++)
@@ -390,6 +580,8 @@ function weapon(g, kind) {
       const x = a * 0.26,
         diam = kind === 3 ? 0.32 : d
       cyl(metal, x, 0.1, -1.63, diam, 2.91, 'z')
+      for (let k = 0; k < 7; k++)
+        cyl(k % 2 ? black : brass, x, 0.1, -1.19 - k * 0.085, diam * 1.08, 0.037, 'z')
       for (const z of [-0.74, -1.1, -2.7, -3])
         cyl(z === -1.1 ? brass : edge, x, 0.1, z, diam * 1.22, 0.18, 'z')
       cyl(black, x, 0.1, -3.12, diam * 0.72, 0.11, 'z')
@@ -456,6 +648,7 @@ export class Rig {
     this.faces = []
     this.turrets = []
     this.trim = []
+    this.gear = new Map()
     for (let j = 0; j < 4; j++) {
       this.trim.push(prefab('decor' + j + enemy, (g) => dress(g, j, enemy)))
       this.body.add(this.trim[j])
@@ -489,6 +682,15 @@ export class Rig {
       -p.turn * 0.033,
       'YXZ',
     )
+    for (const key of ['frame', 'winch', 'garden']) {
+      const installed = !!p.fittings?.includes(key)
+      if (installed && !this.gear.has(key)) {
+        const node = prefab('fitting:' + key, (g) => fitting(g, key))
+        this.gear.set(key, node)
+        this.body.add(node)
+      }
+      if (this.gear.has(key)) this.gear.get(key).visible = installed
+    }
     this.body.updateMatrixWorld()
     for (let j = 0; j < 4; j++) {
       const wear = p.wear[j] >= 100 ? 2 : p.wear[j] >= 50 ? 1 : 0
