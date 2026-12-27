@@ -223,3 +223,51 @@ test(
     assert.equal(c.data.duel.forfeit, true)
   },
 )
+
+test(
+  'Eight clients steer two Ironcrests and operate six guns with independent ammunition',
+  { timeout: 25000 },
+  async (t) => {
+    const join = await session(t)
+    async function prepare() {
+      const captain = await join({ operation: 'create', mode: 'team', size: 2 })
+      const members = await Promise.all(
+        [1, 2, 3].map(() => join({ operation: 'join', code: captain.data.lobby.code })),
+      )
+      for (const m of members) m.post({ ready: true })
+      await captain.until((w) => w.crew.length === 4 && w.crew.every((c) => c.ready))
+      return [captain, ...members]
+    }
+    const [one, two] = await Promise.all([prepare(), prepare()])
+    one[0].post({ challenge: 'host' })
+    const offer = await one[0].until((w) => w.lobby.duelCode)
+    two[0].post({ challenge: offer.lobby.duelCode })
+    const both = [one, two].flat()
+    await Promise.all(both.map((c) => c.until((w) => w.duel?.countdown)))
+    for (const crew of [one, two]) {
+      for (const [i, c] of crew.slice(1).entries()) c.post({ action: ['seat', 'gun' + i] })
+    }
+    // Let the server count down on its own clock, checking a new snapshot every tick.
+    for (let n = 0; n < 3 && one[0].data.duel.countdown; n++) {
+      const until = one[0].data.time
+      for (let i = 0; i < 50 && one[0].data.time === until; i++) await once(one[0], 'message')
+    }
+    await Promise.all(both.map((c) => c.until((w) => !w.duel.countdown)))
+    for (const crew of [one, two]) {
+      const opponent = crew[0].data.actors[1]
+      crew[0].post({ input: { go: 1, turn: 0 } })
+      for (const m of crew.slice(1))
+        m.post({
+          input: { go: 0, turn: 0, x: opponent.x, y: deck(opponent) + 1, z: opponent.z, fire: true },
+        })
+    }
+    for (const client of both) {
+      const snapshot = await client.until((w) =>
+        w.actors.every((p) => p.ammo[0] < 5 && p.ammo[1] < 60 && p.ammo[2] < 6 && p.vel > 0),
+      )
+      assert.equal(new Set(snapshot.crew.map((c) => c.seat)).size, 4)
+      assert.equal(snapshot.actors[0].id, one.includes(client) ? 1 : 2)
+    }
+    await one[0].until((w) => w.actors.every((p) => p.hp < 1750))
+  },
+)

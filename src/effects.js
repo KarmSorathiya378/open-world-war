@@ -94,9 +94,73 @@ export function effects(scene, settings) {
       puff(pos, v.clone().multiplyScalar(4), 0xff981f, 0.37, 0.92 * s, 1, true)
     }
   }
+  // Reuse one small pool of timber splinters and incandescent metal sparks.
+  const splinters = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshLambertMaterial({ color: 0xc3793c }),
+    96,
+  )
+  const sparks = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial({ color: 0xffdc78 }),
+    96,
+  )
+  const transform = new T.Object3D()
+  const chips = []
+  for (const pool of [splinters, sparks]) {
+    pool.count = 0
+    pool.frustumCulled = false
+    pool.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    scene.add(pool)
+  }
+  function fragments(hit) {
+    if (settings.quality === 0) return
+    const metal = hit.mat >= 2
+    const count = hit.kill ? 32 : hit.hit > 40 ? 15 : 6
+    for (let i = 0; i < count && chips.length < 96; i++) {
+      const r = Math.random() * Math.PI * 2,
+        s = (metal ? 8 : 4) * (1 + Math.random())
+      chips.push({
+        pool: metal ? sparks : splinters,
+        pos: V(hit.x, hit.y, hit.z),
+        vel: V(Math.sin(r) * s, Math.random() * 7, Math.cos(r) * s),
+        angle: r,
+        age: 0,
+        life: (metal ? 0.39 : 1.14) * (0.7 + Math.random() * 0.6),
+      })
+    }
+  }
+  function updateFragments(dt) {
+    sparks.count = splinters.count = 0
+    for (let i = chips.length - 1; i >= 0; i--) {
+      const chip = chips[i],
+        { vel, pos, pool } = chip
+      chip.age += dt
+      if (chip.age >= chip.life) {
+        chips[i] = chips.at(-1)
+        chips.pop()
+        continue
+      }
+      vel.y -= dt * 9.81
+      pos.addScaledVector(vel, dt)
+      transform.position.copy(pos)
+      const fade = 1 - chip.age / chip.life
+      if (pool === sparks) {
+        transform.lookAt(pos.x + vel.x, pos.y + vel.y, pos.z + vel.z)
+        transform.scale.set(0.048, 0.048, 0.88 * fade)
+      } else {
+        transform.rotation.set(chip.age * 9, chip.angle, chip.age * 6.4)
+        transform.scale.set(0.135, 0.085, 0.66).multiplyScalar(Math.min(1, fade * 4))
+      }
+      transform.updateMatrix()
+      pool.setMatrixAt(pool.count++, transform.matrix)
+    }
+    for (const pool of [splinters, sparks]) if (pool.count) pool.instanceMatrix.needsUpdate = true
+  }
   const geo = new T.SphereGeometry(0.16, 6, 4),
     mat = new T.MeshBasicMaterial({ color: 0xffde60 })
   function update(dt, w) {
+    updateFragments(dt)
     for (let i = particles.length - 1; i >= 0; i--) {
       const f = particles[i]
       f.t += dt
@@ -127,5 +191,5 @@ export function effects(scene, settings) {
       if (b.kind === 2) puff(m.position, V(0, 0.4, 0), 0xe3d6c7, 0.45, 1, 0.64)
     }
   }
-  return { unlock, sound, step, smoke, blast, burst, update }
+  return { unlock, sound, step, smoke, blast, burst, fragments, update }
 }

@@ -182,7 +182,12 @@
 #dispatch .rival {
   margin-top: 34px;
 }
+#versus[hidden],
+#countdown[hidden] {
+  display: none;
+}
 #versus {
+  display: block;
   position: absolute;
   top: calc(var(--pad) + 58px);
   left: var(--pad);

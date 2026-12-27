@@ -361,7 +361,9 @@ function updateWalker(w, p, input, dt) {
     if (fire && !p.delays[s] && !p.reload[s] && p.ammo[s]) {
       const v = g.speed,
         c = Math.cos(pitch) * v
+      w.shotId = (w.shotId ?? 0) + 1
       const shot = {
+        id: w.shotId,
         ...m,
         kind,
         owner: p.id,

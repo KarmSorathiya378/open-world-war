@@ -8,6 +8,7 @@ import { Cabin } from './cabin.js'
 import { height, clamp, wrap, distance, radius, blocked } from './land.js'
 import { makeUI } from './ui.js'
 import { effects } from './effects.js'
+import { MotionBuffer } from './motion.js'
 
 const canvas = document.getElementById('world')
 const scene = new T.Scene(),
@@ -65,6 +66,7 @@ let view = 'outside',
   solo,
   roam = person(1, true)
 const cabin = new Cabin(scene)
+const motion = new MotionBuffer()
 function me() {
   return w.crew?.find((m) => m.id === pilot) ?? roam
 }
@@ -161,8 +163,8 @@ function enter() {
   clearInput()
   finishAt = 0
   range = 32 + 5 * p.size
-  orbit = 0.129
-  off = w.duel ? 0 : -0.48
+  orbit = w.duel ? 0.39 : 0.129
+  off = w.duel ? -0.29 : -0.48
   view = me().seat === 'walk' ? 'person' : 'outside'
   sight = false
   look = me().look || 0
@@ -246,6 +248,7 @@ function connect(payload) {
     (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
   )
   socket = ws
+  motion.clear()
   ws.onopen = () => send({ ...payload, compact: true })
   ws.onmessage = (e) => {
     if (ws !== socket) return
@@ -276,6 +279,7 @@ function connect(payload) {
       menu.lobby()
       return
     }
+    motion.receive(w, performance.now())
     if (choosing || (p.hp && ui.panel === 'dead')) enter()
     else if (w.crew && previous !== me().seat) showSeat(me().seat)
     handleEvents()
@@ -445,7 +449,7 @@ function placeCamera(dt, now) {
     camera.lookAt(p.x + Math.sin(dir), y + 6.42 + Math.tan(sightPitch), p.z - Math.cos(dir))
   } else {
     camera.fov = 52
-    let h = y + 1.48
+    let h = y + (w.duel ? 3.2 : 1.48)
     const x = p.x - Math.sin(dir) * range * Math.cos(orbit),
       z = p.z + Math.cos(dir) * range * Math.cos(orbit)
     let camY = Math.max(height(x, z) + 2, h + range * Math.sin(orbit))
@@ -520,7 +524,9 @@ function handleEvents() {
       fx.sound('craft')
     }
     if (ev.type === 'hit') {
+      fx.fragments(ev)
       if (ev.id === p.id) {
+        if (p.wear[ev.part] >= 100) ui.toast(parts[ev.part] + ' breached · Open pantry to repair')
         ui.hurt()
         impact = 0.42
       }
@@ -551,7 +557,7 @@ function pin(a, y, icon) {
   if (pt.z > 1 || pt.z < 0 || Math.abs(pt.x) > 0.94 || Math.abs(pt.y) > 0.74) return ''
   const x = (pt.x + 1) * 50,
     h = (1 - pt.y) * 50
-  if (!sight && Math.abs(x - 50) < 12 && h > 24 && h < 82) return ''
+  if (!w.duel && !sight && Math.abs(x - 50) < 12 && h > 24 && h < 82) return ''
   return `<div class="${icon}" style="left:${x}%;top:${h}%;--v:${a.hp ? (100 * a.hp) / (a.bot ? 470 : hull(a)) : 0}%">${Math.floor(distance(a, p))} m<i></i></div>`
 }
 const chest = crate()
@@ -615,6 +621,7 @@ function loop(now) {
     requestAnimationFrame(loop)
     return
   }
+  if (w.multiplayer) motion.draw(w, now)
   placeCamera(dt, now)
   const cmd = paused ? { go: 0, turn: 0 } : input()
   if (w.multiplayer) {
@@ -647,7 +654,7 @@ function loop(now) {
   }
   if (Math.hypot(p.x, p.z) > radius - 6 && cmd.go) ui.toast('Valley boundary · Turn back')
   else if (p.sit && p.lift === 0 && cmd.go) ui.toast('Press Space to stand before driving')
-  else if (cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
+  else if (!w.duel?.countdown && cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
     ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
   env.update(p, w.time, settings)

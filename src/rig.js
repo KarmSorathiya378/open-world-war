@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
-import { slots, deck, materials, scale, classes } from './game.js'
+import { slots, deck, materials, scale, classes, guns } from './game.js'
 
 const metal = 0x303941,
   black = 0x1d2124,
@@ -211,21 +211,56 @@ function timber(g, enemy, size) {
   cyl(brass, -1.39, 7.19, 0.57, 0.73, 0.14)
   finish(g)
 }
-function side(g, i, mat, damaged) {
+function side(g, i, mat, wear) {
+  const damaged = wear === 2
   const end = i % 2 === 0
   const { box, cyl, finish } = kit()
   const width = end ? 4.44 : 4.7,
     face = materials[mat],
     tint = new T.Color(face.color)
-  if (damaged) tint.multiplyScalar(0.33)
-  if (mat < 2) box(tint.clone().multiplyScalar(2.85), 0, 1.81, 0, width, 3.25, 0.21, 0, 0, 0, 'wood')
-  else {
+  if (wear) tint.multiplyScalar(damaged ? 0.33 : 0.64)
+  if (mat < 2) {
+    box(trim, 0, 1.81, -0.045, width, 3.25, 0.096)
+    for (let j = 0; j < 14; j++) {
+      const charred = wear && (j === 3 || j === 8 || (damaged && j % 3 === 0))
+      const length = charred && damaged ? width * 0.68 : width
+      const x = (width - length) * 0.5 * (j % 2 ? 1 : -1)
+      box(
+        tint.clone().multiplyScalar(charred ? 1.1 : 2.65 + (j % 3) * 0.16),
+        x,
+        0.3 + j * 0.232,
+        0.038,
+        length,
+        0.224,
+        0.14,
+        0,
+        0,
+        charred ? 0.012 : 0,
+        'wood',
+      )
+    }
+  } else {
     box(black, 0, 1.8, 0, width, 3.21, 0.16)
     for (let j = 0; j < 5; j++)
       for (let k = 0; k < 4; k++) {
         const x = ((j - 2) * width) / 5,
           y = 0.64 + 0.79 * k
-        box(tint, x, y, 0.05, width / 5 - 0.026, 0.765, 0.17, 0, 0, 0, 'alloy')
+        const bent = wear && (j + k) % 4 === 0
+        if (!bent || !damaged)
+          box(
+            tint,
+            x,
+            y,
+            0.05,
+            width / 5 - 0.026,
+            0.765,
+            0.17,
+            bent ? 0.18 : 0,
+            bent ? -0.095 : 0,
+            0,
+            'alloy',
+          )
+        else continue
         for (const f of both) cyl(edge, x + 0.31 * f, y + 0.27, 0.15, 0.065, 0.07, 'z')
       }
   }
@@ -241,7 +276,35 @@ function side(g, i, mat, damaged) {
     const x = s * (end ? 1.45 : 1.15),
       w = end ? 0.89 : 1.35
     box(trim, x, 2, 0.17, w + 0.22, 1.6, 0.21)
-    box(0xffcb71, x, 2, 0.285, w, 1.35, 0.06, 0, 0, 0, 'glow')
+    const shattered = damaged || (wear && s === 1)
+    box(
+      shattered ? 0x241f20 : 0xffcb71,
+      x,
+      2,
+      0.285,
+      w,
+      1.35,
+      0.06,
+      0,
+      0,
+      0,
+      shattered ? 'base' : 'glow',
+    )
+    if (shattered)
+      for (let k = 0; k < 6; k++)
+        box(
+          0x78888a,
+          x + Math.sin(k * 34) * 0.35,
+          1.4 + 0.12 * Math.cos(k * 19),
+          0.32,
+          0.1,
+          0.35,
+          0.02,
+          0,
+          0,
+          k * 1.7,
+          'alloy',
+        )
     for (const h of [1.32, 2.06, 2.67]) box(beam, x, h, 0.34, w + 0.08, 0.07, 0.07)
     box(beam, x, 2, 0.34, 0.077, 1.39, 0.07)
     box(cream, x, 1.26, 0.29, w + 0.27, 0.09, 0.34)
@@ -428,10 +491,11 @@ export class Rig {
     )
     this.body.updateMatrixWorld()
     for (let j = 0; j < 4; j++) {
-      const key = 'panel' + [j, p.armor[j], p.wear[j] === 100].join('-')
+      const wear = p.wear[j] >= 100 ? 2 : p.wear[j] >= 50 ? 1 : 0
+      const key = 'panel' + [j, p.armor[j], wear].join('-')
       if (this.faces[j]?.name !== key) {
         if (this.faces[j]) this.body.remove(this.faces[j])
-        const face = prefab(key, (g) => side(g, j, p.armor[j], p.wear[j] === 100))
+        const face = prefab(key, (g) => side(g, j, p.armor[j], wear))
         face.name = key
         face.rotation.y = Math.PI - (j * Math.PI) / 2
         face.position.set(
@@ -456,12 +520,19 @@ export class Rig {
         this.turrets[i] = gun
         this.body.add(gun)
       }
+      // Recoil travels along the local bore and settles before the next shot.
+      const elapsed = guns[id].cycle - p.delays[i] / (p.bot ? 2.3 : 1)
+      const recoil =
+        Math.max(0, 1 - elapsed / Math.min(0.32, guns[id].cycle)) ** 2 * (id === 1 ? 0.08 : 0.29)
+      const [tx, tz, ty] = slots[i]
+      this.turrets[i].position.set(tx, ty + 0.15, tz)
       this.turrets[i].rotation.set(
         p.bearings[i]?.[1] ?? 0,
         p.bearings[i] ? p.yaw - p.bearings[i][0] : i === 1 ? -0.56 : i === 2 ? 0.56 : 0,
         0,
         'YXZ',
       )
+      this.turrets[i].translateZ(recoil)
     }
     for (const leg of this.legs) {
       const { s, f, hip, knee, pad } = leg
@@ -496,9 +567,16 @@ export class Rig {
         }
       }
       pad.position.copy(foot)
-      pad.rotation.y = -p.yaw
+      // Pitch each foot to the terrain and keep its ankle above the tilted pad.
+      const slope = V(
+        height(foot.x - 0.64, foot.z) - height(foot.x + 0.64, foot.z),
+        1.28,
+        height(foot.x, foot.z - 0.64) - height(foot.x, foot.z + 0.64),
+      ).normalize()
+      pad.quaternion.setFromUnitVectors(up, slope)
+      pad.rotateY(-p.yaw)
       hip.position.copy(this.body.localToWorld(V(s * 2.95, -0.4, f * 2.31)))
-      const ankle = foot.clone().add(V(0, 0.79, 0))
+      const ankle = foot.clone().addScaledVector(slope, 0.79)
       const mid = ankle.clone().lerp(hip.position, 0.5)
       // Solve the outer knee on the plane through the socket and planted ankle.
       const axis = ankle.clone().sub(hip.position),
