@@ -28,7 +28,11 @@ export const lake = (x, z) =>
   Math.hypot((x + 112 + 16 * Math.cos(z / 37)) / 1.05, (z + 58) * 0.67) - 86 + noise(x / 22, z / 25) * 9
 export function height(x, z) {
   const d = Math.hypot(x, z),
-    shore = Math.min(lake(x,z),Math.hypot((x-476)*.74,z-294)-110+18*noise(x/27,z/31),Math.hypot(x+376,(z+558)*.82)-139+21*noise(x/63,z/42))
+    shore = Math.min(
+      lake(x, z),
+      Math.hypot((x - 476) * 0.74, z - 294) - 110 + 18 * noise(x / 27, z / 31),
+      Math.hypot(x + 376, (z + 558) * 0.82) - 139 + 21 * noise(x / 63, z / 42),
+    )
   const w = ease(20, 190, d),
     ridge = ease(825, 1080, d)
   let hills =
@@ -36,7 +40,13 @@ export function height(x, z) {
     (noise(x / 38 - 4, z / 38) - 0.45) * (4 + 9 * w)
   const crags = 1 - Math.abs(noise(x / 97, z / 102) * 2 - 1)
   const rough = noise(x / 16, z / 16) * 1.55 + noise(x / 6, z / 6) * 0.42 + noise(x / 2, z / 2) * 0.14
-  const base = 6 + ease(6, 60, d) * hills + ease(200,460,d)*(noise(x/230,z/202)*36+crags*11)*ease(5,90,Math.abs(x-road(z))) + rough * (0.3 + ease(3, 9, Math.abs(x - road(z))) * 0.7)
+  const base =
+    6 +
+    ease(6, 60, d) * hills +
+    ease(200, 460, d) *
+      (noise(x / 230, z / 202) * 36 + crags * 11) *
+      ease(5, 90, Math.abs(x - road(z))) +
+    rough * (0.3 + ease(3, 9, Math.abs(x - road(z))) * 0.7)
   return (
     mix(-3 + rough * 0.3, Math.max(1.1, base), ease(-12, 26, shore)) +
     ridge * (10 + crags * 33 + rough * 4)
@@ -57,7 +67,16 @@ export const millSites = [
   [22, -124],
   [115, 83],
   [-162, 135],
-  [85, -240],[-310,260],[285,-392],[-175,-592],[510,-232],[48,425],[32,670],[-628,87],[704,160],[-714,-240],
+  [85, -240],
+  [-310, 260],
+  [285, -392],
+  [-175, -592],
+  [510, -232],
+  [48, 425],
+  [32, 670],
+  [-628, 87],
+  [704, 160],
+  [-714, -240],
 ]
 export const cottages = [
   [9, 6],

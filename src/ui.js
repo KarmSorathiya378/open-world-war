@@ -16,10 +16,10 @@ import {
   Sunset,
   ArrowUp,
 } from 'lucide'
-import {parts,materials,guns,mounts,decor,prices,hull,classes} from './game'
-import {nearby,slotFor} from './crew'
-import {stationPanel} from './launch'
-import {ShipWheel,Backpack,Apple} from 'lucide'
+import { parts, materials, guns, mounts, decor, prices, hull, classes } from './game'
+import { nearby, slotFor } from './crew'
+import { stationPanel } from './launch'
+import { ShipWheel, Backpack, Apple } from 'lucide'
 import { height, road, radius, noise, clamp } from './land'
 import './ui.css'
 import './deck.css'
@@ -64,7 +64,10 @@ const hints = [
   ['LMB', 'Fire'],
 ]
 const controls = [
-  ['F','Leave or take helm'],['V','Change view'],['E','Use nearby station'],['I / P','Ammunition / pantry'],
+  ['F', 'Leave or take helm'],
+  ['V', 'Change view'],
+  ['E', 'Use nearby station'],
+  ['I / P', 'Ammunition / pantry'],
   ['W / S', 'Drive forward / reverse'],
   ['A / D', 'Turn the house'],
   ['Shift', 'Long stride'],
@@ -126,7 +129,10 @@ function radar(canvas, map, w, p, dir, full) {
   ctx.lineWidth = 0.7 / scale
   for (let j = -950; j < 951; j += 100) {
     ctx.beginPath()
-    ctx.moveTo(j,-950);ctx.lineTo(j,950);ctx.moveTo(-950,j);ctx.lineTo(950,j)
+    ctx.moveTo(j, -950)
+    ctx.lineTo(j, 950)
+    ctx.moveTo(-950, j)
+    ctx.lineTo(950, j)
     ctx.stroke()
   }
   ctx.strokeStyle = '#f1e5b9aa'
@@ -192,7 +198,7 @@ export function makeUI(api) {
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
  <section class="arsenal"><div id="title"></div><div id="slots"></div></section>
- <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel,17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints,16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Ammunition (I)" aria-label="Ammunition">${ic(Backpack,17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple,17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
+ <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Ammunition (I)" aria-label="Ammunition">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
@@ -220,8 +226,8 @@ export function makeUI(api) {
     if (panel) render()
   }
   function render() {
-    const { p, w, settings, room,crew,you } = api.state()
-    const maxHP=hull(p)
+    const { p, w, settings, room, crew, you } = api.state()
+    const maxHP = hull(p)
     let title = '',
       label = 'Stonepine Valley',
       html = ''
@@ -340,14 +346,16 @@ export function makeUI(api) {
       html =
         '<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Gold diamonds are salvage　 •　 Red dots are rivals</footer>'
     }
-    if (['magazine','pantry','online'].includes(panel)){
-      title={magazine:'Ammunition',pantry:'Pantry & stores',online:'Your crew'}[panel]
-      html=stationPanel(panel,p,crew,you,w,room)||`<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots. Share the code to invite rivals.</p>${button('leave','Leave arena','class="primary"')}`
+    if (['magazine', 'pantry', 'online'].includes(panel)) {
+      title = { magazine: 'Ammunition', pantry: 'Pantry & stores', online: 'Your crew' }[panel]
+      html =
+        stationPanel(panel, p, crew, you, w, room) ||
+        `<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots. Share the code to invite rivals.</p>${button('leave', 'Leave arena', 'class="primary"')}`
     }
     if (['confirm', 'dead', 'won'].includes(panel)) {
       title = { confirm: 'Restart expedition?', dead: 'House destroyed', won: 'Valley secured' }[panel]
       html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged</p>`
-      if(w.lobby)html+=button('leave','Return to selection','class="primary"')
+      if (w.lobby) html += button('leave', 'Return to selection', 'class="primary"')
       else if (w.multiplayer)
         html += button('respawn', 'Redeploy', 'class="primary"') + button('leave', 'Return to solo')
       else
@@ -357,18 +365,21 @@ export function makeUI(api) {
           (panel === 'confirm' ? button('settings', 'Cancel') : '')
     }
     overlay.innerHTML = `<div class="panel ${panel}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
-
   }
   function dispatch(e) {
-    const cmd=e.target.closest('[data-command]')
-    if(cmd){api.command(cmd.dataset.command,cmd);if(panel&&panel!=='online')render();return}
+    const cmd = e.target.closest('[data-command]')
+    if (cmd) {
+      api.command(cmd.dataset.command, cmd)
+      if (panel && panel !== 'online') render()
+      return
+    }
     const el = e.target.closest('button[data-do]')
     if (!el) return
     el.blur()
     const [op, a, b, c] = el.dataset.do.split(' '),
       { p, settings } = api.state()
-    if(op==='online'&&!api.state().w.multiplayer)api.command('dispatch')
-    else if(op==='view'||op==='walk')api.command(op)
+    if (op === 'online' && !api.state().w.multiplayer) api.command('dispatch')
+    else if (op === 'view' || op === 'walk') api.command(op)
     else if (op === 'close') open()
     else if (op === 'tab') {
       tab = +a
@@ -380,7 +391,7 @@ export function makeUI(api) {
     } else if (op === 'buy') {
       api.act(['buy', a, +b, +c])
       render()
-    } else if (op === 'slot') api.act(['slot', +a])
+    } else if (op === 'slot') api.command('weapon ' + a)
     else if (op === 'quality' || op === 'sunset' || op === 'sound') {
       settings[op] = op === 'quality' ? +a : !settings[op]
       api.apply()
@@ -397,12 +408,33 @@ export function makeUI(api) {
     else dispatch(e)
   })
   function update(dir, markers) {
-    const { w, p, room,crew,you,view } = api.state(),maxHP=hull(p)
-    const slot=slotFor(p,you)
+    const { w, p, room, crew, you, view } = api.state(),
+      maxHP = hull(p)
+    const slot = slotFor(p, you)
     if (performance.now() > nextToast) $('toast').className = ''
     if (panel === 'map') radar($('bigmap'), map, w, p, 0, true)
-    if (panel === 'workshop'||panel==='magazine'||panel==='pantry' || (panel === 'online' && w.multiplayer)) {
-      const id = JSON.stringify([p.stash, p.weapons, p.decor, p.hp, p.armor,p.levels,p.drive,p.food,p.reserve,p.ammo,p.reload.map(Boolean),Math.ceil(p.boost),crew.map(u=>u.seat),w.actors.length])
+    if (
+      panel === 'workshop' ||
+      panel === 'magazine' ||
+      panel === 'pantry' ||
+      (panel === 'online' && w.multiplayer)
+    ) {
+      const id = JSON.stringify([
+        p.stash,
+        p.weapons,
+        p.decor,
+        p.hp,
+        p.armor,
+        p.levels,
+        p.drive,
+        p.food,
+        p.reserve,
+        p.ammo,
+        p.reload.map(Boolean),
+        Math.ceil(p.boost),
+        crew.map((u) => u.seat),
+        w.actors.length,
+      ])
       if (id !== cache) {
         cache = id
         render()
@@ -422,16 +454,49 @@ export function makeUI(api) {
       $('north').style.transform = 'rotate(' + -dir + 'rad) translateY(-415%) rotate(' + dir + 'rad)'
       prevKey = angle
     }
-const loc=p.x>340?'Copper Highlands':p.x<-340?'Westmere':p.z>310?'Alder Basin':p.z<-340?'Frostfall Pass':'Stonepine Valley'
-    $('location').textContent=loc
-    $('mode').textContent =w.multiplayer?(w.crew?(crew[0]===you?'Leader':'Member')+' · '+crew.length+' aboard':'Battle · '+room):p.kills+' / '+(w.actors.length-1)+' rivals'
-    const onFoot=you.seat==='walk',near=onFoot?nearby(you):null
-    hud.classList.toggle('inside',view!=='outside')
-    hud.classList.toggle('walking',onFoot)
-    $('prompts').textContent=onFoot?(near?'E   '+near.name:'WASD   Walk     •     Drag to look     •     F   Take wheel'):view==='helm'?'WASD   Steer     •     F   Leave wheel     •     V   Chase view':you.seat.startsWith('gun')?'Left click   Fire     •     R   Reload     •     F   Leave gun':''
-    $('station-view').textContent=onFoot?(view==='person'?'First person':'Third person'):view==='helm'?'Chase view':'Wheelhouse'
-    $('station-walk').textContent=onFoot?'Take wheel':'Walk inside'
-    $('online').className=w.multiplayer?'selected':''
+    const loc =
+      p.x > 340
+        ? 'Copper Highlands'
+        : p.x < -340
+          ? 'Westmere'
+          : p.z > 310
+            ? 'Alder Basin'
+            : p.z < -340
+              ? 'Frostfall Pass'
+              : 'Stonepine Valley'
+    $('location').textContent = loc
+    $('mode').textContent = w.multiplayer
+      ? w.crew
+        ? (crew[0] === you ? 'Leader' : 'Member') + ' · ' + crew.length + ' aboard'
+        : 'Battle · ' + room
+      : p.kills + ' / ' + (w.actors.length - 1) + ' rivals'
+    const onFoot = you.seat === 'walk',
+      near = onFoot ? nearby(you) : null
+    hud.classList.toggle('inside', view !== 'outside')
+    hud.classList.toggle('walking', onFoot)
+    hud.classList.toggle('gunning', you.seat.startsWith('gun'))
+    $('prompts').textContent = onFoot
+      ? near
+        ? 'E   ' + near.name
+        : 'WASD   Walk     •     Drag to look     •     F   Take wheel'
+      : view === 'helm'
+        ? 'WASD   Steer     •     F   Leave wheel     •     V   Chase view'
+        : you.seat.startsWith('gun')
+          ? 'Left click   Fire     •     R   Reload     •     F   Leave gun'
+          : ''
+    $('station-view').textContent = onFoot
+      ? view === 'person'
+        ? 'First person'
+        : 'Third person'
+      : view === 'helm'
+        ? 'Chase view'
+        : you.seat.startsWith('gun')
+          ? hud.classList.contains('sight')
+            ? 'Chase view'
+            : 'Gun sight'
+          : 'Wheelhouse'
+    $('station-walk').textContent = onFoot ? 'Take wheel' : 'Walk inside'
+    $('online').className = w.multiplayer ? 'selected' : ''
     radar($('mini'), map, w, p, dir, false)
     const stash = p.stash.join('-')
     if (stash !== prevStock) {
@@ -439,7 +504,7 @@ const loc=p.x>340?'Copper Highlands':p.x<-340?'Westmere':p.z>310?'Alder Basin':p
       prevStock = stash
     }
     $('hp').textContent = p.hp + ' / ' + maxHP
-    $('health').style.width = p.hp / maxHP * 100 + '%'
+    $('health').style.width = (p.hp / maxHP) * 100 + '%'
     $('health').style.background = p.hp < 300 ? '#ff7a5d' : '#89db8a'
     const state =
       p.lift === 0

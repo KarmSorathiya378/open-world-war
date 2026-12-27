@@ -71,20 +71,47 @@ export const prices = {
   rail: [0, 45, 10],
   decor: [12, 0, 1],
 }
-export const classes=[
- {name:'Kestrel',label:'Small',hull:1000,scale:1.18,speed:1.16,berths:2,crates:3,roof:0x408684},
- {name:'Hearthwood',label:'Medium',hull:1350,scale:1.52,speed:1,berths:3,crates:5,roof:0xc45133},
- {name:'Ironcrest',label:'Large',hull:1750,scale:1.84,speed:.82,berths:4,crates:8,roof:0x46577e},
+export const classes = [
+  {
+    name: 'Kestrel',
+    label: 'Small',
+    hull: 1000,
+    scale: 1.18,
+    speed: 1.16,
+    berths: 2,
+    crates: 3,
+    roof: 0x408684,
+  },
+  {
+    name: 'Hearthwood',
+    label: 'Medium',
+    hull: 1350,
+    scale: 1.52,
+    speed: 1,
+    berths: 3,
+    crates: 5,
+    roof: 0xc45133,
+  },
+  {
+    name: 'Ironcrest',
+    label: 'Large',
+    hull: 1750,
+    scale: 1.84,
+    speed: 0.82,
+    berths: 4,
+    crates: 8,
+    roof: 0x46577e,
+  },
 ]
-export const hull=p=>classes[p.size].hull
-export const scale=p=>classes[p.size].scale
+export const hull = (p) => classes[p.size].hull
+export const scale = (p) => classes[p.size].scale
 export const maxHP = 1000
-export function fit(p,size){
- p.size=size
- p.hp=hull(p)
- p.food=classes[size].crates+1
- p.reserve=guns.map(g=>g.clip*classes[size].crates)
- return p
+export function fit(p, size) {
+  p.size = size
+  p.hp = hull(p)
+  p.food = classes[size].crates + 1
+  p.reserve = guns.map((g) => g.clip * classes[size].crates)
+  return p
 }
 export const slots = [
   [0, -1.7, 5.5],
@@ -92,9 +119,9 @@ export const slots = [
   [-3.11, -0.65, 1.34],
 ]
 export const deck = (p) => height(p.x, p.z) + 1.14 + 3.03 * ease(0, 1, p.lift)
-export function muzzle(p, slot=p.slot) {
+export function muzzle(p, slot = p.slot) {
   const [x, z, y] = slots[slot],
-    m = offset(p, x*scale(p), z*scale(p))
+    m = offset(p, x * scale(p), z * scale(p))
   return { ...m, y: deck(p) + y + 0.25 }
 }
 export function actor(id, x = 0, z = 0, bot = false) {
@@ -111,7 +138,13 @@ export function actor(id, x = 0, z = 0, bot = false) {
     aim: 0,
     pitch: 0,
     slot: 0,
-    hp:1000,size:0,food:4,reserve:[15,180,18,9],boost:0,delays:[0,0,0],bearings:[null,null,null],
+    hp: 1000,
+    size: 0,
+    food: 4,
+    reserve: [15, 180, 18, 9],
+    boost: 0,
+    delays: [0, 0, 0],
+    bearings: [null, null, null],
     wear: [0, 0, 0, 0, 0],
     armor: [0, 2, 0, 2, 2],
     weapons: [0, 1, 2],
@@ -145,10 +178,13 @@ export function world(multiplayer = false) {
       [104, -54],
       [70, 146],
       [-94, 175],
-      [-55, -252],[422,-285],[-476,345],[266,605],
+      [-55, -252],
+      [422, -285],
+      [-476, 345],
+      [266, 605],
     ]) {
       const b = actor(actors.length + 1, x, z, true)
-      fit(b,b.id%3)
+      fit(b, b.id % 3)
       b.hp = 470
       b.yaw = heading(b, actors[0])
       b.slot = b.id % 3
@@ -228,24 +264,28 @@ export function action(w, p, a) {
   }
   if (op === 'slot' && valid(i, 3)) p.slot = i
   if (op === 'buy') return buy(p, i, j, k)
-  if(op==='meal'&&p.food>0&&p.boost<=0){p.food--;p.boost=60}
-  if(op==='load'&&valid(i,3))return reload(p,i)
-  if(op==='reload')return reload(p,p.slot)
-  if(op==='supply'&&valid(i,4)&&p.stash[1]>=6){
-   p.stash[1]-=6;p.reserve[i]+=guns[i].clip*2
+  if (op === 'meal' && p.food > 0 && p.boost <= 0) {
+    p.food--
+    p.boost = 60
+  }
+  if (op === 'load' && valid(i, 3)) return reload(p, i)
+  if (op === 'reload') return reload(p, p.slot)
+  if (op === 'supply' && valid(i, 4) && p.stash[1] >= 6) {
+    p.stash[1] -= 6
+    p.reserve[i] += guns[i].clip * 2
   }
 }
-export function reload(p,slot){
- if (!p.reload[slot]) {
-    const id=p.weapons[slot],g=guns[id]
-    if (p.ammo[slot] < g.clip && (p.bot||p.reserve[id]>0)) p.reload[slot] = g.reload
+export function reload(p, slot) {
+  if (!p.reload[slot]) {
+    const id = p.weapons[slot],
+      g = guns[id]
+    if (p.ammo[slot] < g.clip && (p.bot || p.reserve[id] > 0)) p.reload[slot] = g.reload
   }
 }
 function ai(w, p) {
-  const u = w.actors.filter(a=>!a.bot&&a.hp).sort((a,b)=>distance(p,a)-distance(p,b))[0]
-  if(!u)return {}
-  const
-    d = distance(p, u)
+  const u = w.actors.filter((a) => !a.bot && a.hp).sort((a, b) => distance(p, a) - distance(p, b))[0]
+  if (!u) return {}
+  const d = distance(p, u)
   if (!w.active || u.hp <= 0 || (!p.attacker && d > 85)) return {}
   const t = heading(p, u),
     phase = w.time * 0.72 + p.id
@@ -259,22 +299,31 @@ function ai(w, p) {
   }
 }
 function updateWalker(w, p, input, dt) {
-  const {go=0,turn=0,fast=false}=input
- p.boost=Math.max(0,p.boost-dt)
+  const { go = 0, turn = 0, fast = false } = input
+  p.boost = Math.max(0, p.boost - dt)
   p.lift = clamp(p.lift + ((p.sit ? -1 : 1) * dt) / 3.4)
   const mobile = p.lift === 1 && !p.sit
-  p.turn = mobile ? clamp(turn, -1, 1) * 1.12 *classes[p.size].speed : 0
+  p.turn = mobile ? clamp(turn, -1, 1) * 1.12 * classes[p.size].speed : 0
   p.yaw = wrap(p.yaw + dt * p.turn)
-  const speed = (fast ? 10 : 6.2)*classes[p.size].speed*(p.boost?1.2:1) * (1 + 0.15 * p.drive) * (p.wear[4] === 100 ? 0.52 : 1)
+  const speed =
+    (fast ? 10 : 6.2) *
+    classes[p.size].speed *
+    (p.boost ? 1.2 : 1) *
+    (1 + 0.15 * p.drive) *
+    (p.wear[4] === 100 ? 0.52 : 1)
   p.vel = mobile ? mix(p.vel, clamp(go, -1, 1) * speed, 1 - Math.exp(-dt * 4)) : 0
   const next = offset(p, 0, -p.vel * dt)
-  const obstacle = blocked(next, 3.05*scale(p))
+  const obstacle = blocked(next, 3.05 * scale(p))
   if (
     (!obstacle || distance(next, obstacle) > distance(p, obstacle)) &&
     Math.hypot(next.x, next.z) < radius &&
     height(next.x, next.z) > -0.5 &&
     !w.actors.some(
-      (o) => p !== o && o.hp > 0 && distance(next, o) < 3.48*(scale(p)+scale(o)) && distance(next, o) < distance(p, o),
+      (o) =>
+        p !== o &&
+        o.hp > 0 &&
+        distance(next, o) < 3.48 * (scale(p) + scale(o)) &&
+        distance(next, o) < distance(p, o),
     )
   ) {
     p.x = next.x
@@ -283,53 +332,64 @@ function updateWalker(w, p, input, dt) {
   for (let i = 0; i < 3; i++)
     if (p.reload[i]) {
       p.reload[i] = Math.max(0, p.reload[i] - dt)
-      if (!p.reload[i]){
-       const k=p.weapons[i],take=Math.min(p.bot?Infinity:p.reserve[k],guns[k].clip-p.ammo[i])
-       if(!p.bot)p.reserve[k]-=take
-       p.ammo[i]+=take
+      if (!p.reload[i]) {
+        const k = p.weapons[i],
+          take = Math.min(p.bot ? Infinity : p.reserve[k], guns[k].clip - p.ammo[i])
+        if (!p.bot) p.reserve[k] -= take
+        p.ammo[i] += take
       }
     }
-  for(let s=0;s<3;s++){
-    p.delays[s]=Math.max(0,p.delays[s]-dt)
-    const command=input.weapons?.[s]??(s===p.slot?input:null)
-    if(!command){p.bearings[s]=null;continue}
-    const m=muzzle(p,s),kind=p.weapons[s],g=guns[kind]
-    const {x,y,z,fire}=command
-    let pitch,aim
-  if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
-    aim = heading(m, { x, z })
-    pitch = clamp(Math.atan2(y - m.y, Math.max(0.01, distance(m, { x, z }))), -1.25, 1.2)
-  } else {
-    aim = p.yaw
-    pitch = 0
-  }
-  if (fire && !p.delays[s] && !p.reload[s] && p.ammo[s]) {
-    const v = g.speed,
-      c = Math.cos(pitch) * v
-    const shot = {
-      ...m,
-      kind,
-      owner: p.id,
-      vx: c * Math.sin(aim),
-      vy: v * Math.sin(pitch),
-      vz: -c * Math.cos(aim),
-      life: 3.6,
-      power: g.power * (1 + p.levels[kind] * 0.22) * (p.bot ? 0.29 : 1),
+  for (let s = 0; s < 3; s++) {
+    p.delays[s] = Math.max(0, p.delays[s] - dt)
+    const command = input.weapons?.[s] ?? (s === p.slot ? input : null)
+    if (!command) {
+      p.bearings[s] = null
+      continue
     }
-    w.shots.push(shot)
-    w.events.push({ type: 'fire', ...shot })
-    p.delays[s] = g.cycle * (p.bot ? 2.3 : 1)
-    if (--p.ammo[s] === 0) reload(p,s)
-  }
+    const m = muzzle(p, s),
+      kind = p.weapons[s],
+      g = guns[kind]
+    const { x, y, z, fire } = command
+    let pitch, aim
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      aim = heading(m, { x, z })
+      pitch = clamp(Math.atan2(y - m.y, Math.max(0.01, distance(m, { x, z }))), -1.25, 1.2)
+    } else {
+      aim = p.yaw
+      pitch = 0
+    }
+    if (fire && !p.delays[s] && !p.reload[s] && p.ammo[s]) {
+      const v = g.speed,
+        c = Math.cos(pitch) * v
+      const shot = {
+        ...m,
+        kind,
+        owner: p.id,
+        vx: c * Math.sin(aim),
+        vy: v * Math.sin(pitch),
+        vz: -c * Math.cos(aim),
+        life: 3.6,
+        power: g.power * (1 + p.levels[kind] * 0.22) * (p.bot ? 0.29 : 1),
+      }
+      w.shots.push(shot)
+      w.events.push({ type: 'fire', ...shot })
+      p.delays[s] = g.cycle * (p.bot ? 2.3 : 1)
+      if (--p.ammo[s] === 0) reload(p, s)
+    }
 
-    p.bearings[s]=[aim,pitch]
-    if(s===p.slot){p.aim=aim;p.pitch=pitch}
+    p.bearings[s] = [aim, pitch]
+    if (s === p.slot) {
+      p.aim = aim
+      p.pitch = pitch
+    }
   }
   if (!p.bot)
     for (const box of w.chests)
       if (box.ready <= w.time && distance(box, p) < 6.6) {
         box.ready = w.time + 95
-        p.loot++;p.food++;guns.forEach((g,i)=>p.reserve[i]+=g.clip)
+        p.loot++
+        p.food++
+        guns.forEach((g, i) => (p.reserve[i] += g.clip))
         reward(p, [45, 32, 7])
         w.events.push({ type: 'loot', id: p.id })
       }
@@ -380,15 +440,15 @@ function advance(w, b, dt) {
     b.y += (b.vy * dt) / n
     b.z += (b.vz * dt) / n
     for (const p of w.actors) {
-      if (!p.hp || p.id === b.owner || distance(p, b) > 5.2*scale(p)) continue
+      if (!p.hp || p.id === b.owner || distance(p, b) > 5.2 * scale(p)) continue
       const h = b.y - deck(p)
       if (h < -0.5 - p.lift * 3.65 || h > 5.95) continue
       const dx = b.x - p.x,
         dz = b.z - p.z,
         c = Math.cos(p.yaw),
         s = Math.sin(p.yaw)
-      const x = Math.abs(dx * c + dz * s)/scale(p),
-        z = Math.abs(dz * c - dx * s)/scale(p)
+      const x = Math.abs(dx * c + dz * s) / scale(p),
+        z = Math.abs(dz * c - dx * s) / scale(p)
       if (h < -0.48 ? x < 1.75 || z < 0.9 || x > 4.2 || z > 3.6 : x > 3.32 || z > 3.3) continue
       impact(w, b, p)
       return false
