@@ -43,7 +43,8 @@ function startDuel(teams) {
   // Pilot IDs are local to a crew. Projectile ownership uses the two distinct house IDs.
   arena.actors = teams.map(({ w }, index) => {
     const p = w.actors[0],
-      z = index ? -68 : 0
+      // Both road positions are ~33 m from Copperwind, outside trading and pickup range.
+      z = index ? -21.4 : 27
     Object.assign(p, { id: index + 1, x: road(z), z })
     return p
   })

@@ -5,6 +5,7 @@ import { once } from 'node:events'
 import WebSocket from 'ws'
 import { attachArena } from '../arena.js'
 import { expedition, crewInput, doJob, nearby, person } from '../src/crew.js'
+import { markets, marketNear, distance } from '../src/land.js'
 import { challenges, stepDuel } from '../duel.js'
 import { classes, guns, step, deck } from '../src/game.js'
 
@@ -177,6 +178,11 @@ test('A duel runs once per tick, shares hit events and freezes both houses on a 
   board.request(b, a.w.lobby.duelCode)
   const enemy = b.w.actors[0],
     home = a.w.actors[0]
+  assert.ok(Math.abs(distance(home, markets[0]) - distance(enemy, markets[0])) < 1)
+  for (const house of [home, enemy]) {
+    assert.equal(marketNear(house), undefined)
+    assert.ok(a.w.chests.every((c) => distance(house, c) > 6.6))
+  }
   assert.equal(doJob(a.w, a.w.crew[1], ['seat', 'gun1']), true)
   assert.equal(doJob(a.w, a.w.crew[0], ['slot', 1]), false)
   a.inputs[1] = a.inputs[2] = { x: enemy.x, y: deck(enemy) + 1, z: enemy.z, fire: true }
