@@ -42,7 +42,7 @@ export function bakeMap() {
       if ((h * 2) % 6 < 0.45) b *= 0.78
       const terrain = biomeAt(x, z)
       b *= 0.83 + 0.22 * noise(x / 21, z / 21)
-      const rgb = h < 0.1 ? [49, 114, 151] : regions[terrain.id].map
+      const rgb = h < 0.1 ? [21, 157, 222] : regions[terrain.id].map
       if (Math.hypot(x, z) > radius) b *= 0.27
       const index = 4 * (j * 720 + i)
       pixels.data[index] = rgb[0] * b
@@ -71,7 +71,7 @@ export function radar(canvas, map, w, p, dir, full, selected) {
     s = canvas.width,
     scale = s / (full ? span : 250)
   ctx.save()
-  ctx.fillStyle = '#1e302c'
+  ctx.fillStyle = '#0e2c4c'
   ctx.fillRect(0, 0, s, s)
   ctx.translate(s / 2, s / 2)
   if (!full) ctx.rotate(-dir)

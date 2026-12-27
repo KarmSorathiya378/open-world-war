@@ -30,11 +30,11 @@ export const road = (z) =>
   14 * (1 - ease(13, 52, Math.abs(z - 666)))
 export const roadDistance = (x, z) => Math.min(Math.abs(x - road(z)), trailAt(x, z).distance)
 export const regions = {
-  valley: { name: 'Stonepine Valley', map: [89, 113, 66] },
-  alpine: { name: 'Frostfall Range', map: [180, 203, 213] },
-  mesa: { name: 'Copper Badlands', map: [184, 105, 66] },
-  marsh: { name: 'Alder Wetlands', map: [62, 120, 103] },
-  grove: { name: 'Westmere Woods', map: [155, 105, 49] },
+  valley: { name: 'Stonepine Valley', map: [102, 161, 68] },
+  alpine: { name: 'Frostfall Range', map: [180, 221, 247] },
+  mesa: { name: 'Copper Badlands', map: [222, 106, 50] },
+  marsh: { name: 'Alder Wetlands', map: [29, 159, 127] },
+  grove: { name: 'Westmere Woods', map: [189, 113, 29] },
 }
 
 // Feather both the valley edge and the diagonal watersheds. Sampling in

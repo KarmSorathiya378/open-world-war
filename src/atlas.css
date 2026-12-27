@@ -1,7 +1,7 @@
 .panel.map {
   width: min(94vw, 1010px, calc(65vh + 360px));
   padding: 22px 27px;
-  background: linear-gradient(135deg, #203234, #111f23);
+  background: linear-gradient(135deg, #133c60, #081634);
 }
 .map header {
   margin-bottom: 12px;
@@ -43,7 +43,7 @@
   display: grid;
   place-items: center;
   color: #fbe5b9;
-  background: #162426;
+  background: #0a1b38;
   width: 26px;
   height: 26px;
   border: 1px solid;
@@ -65,7 +65,7 @@
 }
 .atlas button small {
   font: 500 13px Barlow;
-  color: #b1c6c0;
+  color: #bbdced;
   margin: 2px 0 0;
 }
 .atlas aside > small {

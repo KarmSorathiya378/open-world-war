@@ -4,9 +4,9 @@ import { V, maps } from './environment.js'
 import { scale, deck, hull, guns } from './game.js'
 import { clamp, mix } from './land.js'
 
-const brass = 0xc89142,
-  gold = 0xffcb6c,
-  iron = 0x21312f,
+const brass = 0xf39c36,
+  gold = 0xffdb5e,
+  iron = 0x232346,
   oak = 0x773b21,
   walnut = 0x412317,
   ivory = 0xffe3a8
@@ -140,8 +140,8 @@ function wheelhouse(g, size) {
   }
   box(iron, 0, 0.031, 0, 2.16, 0.04, b * 1.48)
   box(brass, 0, 0.056, 0, 2.08, 0.018, b * 1.46)
-  box(0x743126, 0, 0.069, 0, 1.98, 0.015, b * 1.41)
-  for (let i = -2; i <= 2; i++) box(0xc5894e, 0, 0.085, i * 0.54, 0.32, 0.014, 0.32, 0, 0.785)
+  box(0x98293c, 0, 0.069, 0, 1.98, 0.015, b * 1.41)
+  for (let i = -2; i <= 2; i++) box(0xffbf54, 0, 0.085, i * 0.54, 0.32, 0.014, 0.32, 0, 0.785)
   // Aft gun station and storage
   box(iron, 0, 0.55, b - 0.32, 1.2, 1.06, 0.64)
   box(brass, 0, 1.08, b - 0.32, 1.25, 0.06, 0.71)
@@ -181,7 +181,7 @@ function wheelhouse(g, size) {
   }
   box(brass, 0, 2.62, 0.62 * size, a * 2, 0.052, 0.21)
   box(walnut, 0, 0.43, wz - 0.38, 2.66, 0.78, 0.68)
-  box(0x24504d, 0, 0.68, wz - 0.29, 2.59, 0.62, 0.58)
+  box(0x086583, 0, 0.68, wz - 0.29, 2.59, 0.62, 0.58)
   box(oak, 0, 1.02, wz - 0.28, 2.79, 0.125, 0.78)
   const needles = []
   for (const s of [-1, 1]) {
@@ -262,14 +262,14 @@ function wheelhouse(g, size) {
       h.ball(0x92664b, x + 0.071 * s, 0.073 - j * 0.032, 0.068, 0.039, 0.013, 0.061)
     }
     // Build the sleeve with a bent elbow and raised leather seams.
-    h.ball(0x224341, x, -0.104, 0.273, 0.205, 0.201, 0.237)
-    h.ball(0x193d3c, x + 0.029 * s, -0.184, 0.39, 0.219, 0.265, 0.287)
+    h.ball(0x117687, x, -0.104, 0.273, 0.205, 0.201, 0.237)
+    h.ball(0x115478, x + 0.029 * s, -0.184, 0.39, 0.219, 0.265, 0.287)
     h.cyl(0x37241b, x, -0.091, 0.233, 0.211, 0.055, 'z')
     h.cyl(brass, x, -0.094, 0.253, 0.217, 0.014, 'z')
     h.cyl(brass, x, -0.083, 0.203, 0.21, 0.012, 'z')
     for (const side of [-1, 1]) h.ball(gold, x + 0.073 * side, -0.021, 0.234, 0.018)
     for (let j = 0; j < 3; j++)
-      h.ball(0x28504b, x + 0.013 * s, -0.117 - 0.022 * j, 0.306 + 0.034 * j, 0.227, 0.217, 0.096)
+      h.ball(0x178891, x + 0.013 * s, -0.117 - 0.022 * j, 0.306 + 0.034 * j, 0.227, 0.217, 0.096)
   }
   h.finish(hands)
   wheel.userData.hands = hands
@@ -280,7 +280,7 @@ function wheelhouse(g, size) {
 function pilot(parent, id) {
   const body = group(parent),
     k = kit(),
-    coat = [0x264b52, 0x824538, 0x586841, 0x3e5777][(id - 1) % 4],
+    coat = [0x077e95, 0xd34d30, 0x45915b, 0x6654b5][(id - 1) % 4],
     skin = 0xbd7750
   k.ball(coat, 0, 1.13, 0, 0.57, 0.79, 0.379)
   k.cyl(coat, 0, 0.945, 0, 0.45, 0.246)
@@ -292,18 +292,30 @@ function pilot(parent, id) {
   k.cyl(iron, 0, 1.75, 0, 0.46, 0.05)
   k.cyl(coat, 0, 1.818, 0, 0.394, 0.125)
   k.cyl(brass, 0, 1.79, 0, 0.411, 0.043)
-  k.cyl(0x984426, 0, 1.432, 0, 0.391, 0.093)
+  k.cyl(0xe7462e, 0, 1.432, 0, 0.423, 0.102, 'y', 'base')
+  k.box(0xde4024, -0.173, 1.305, 0.211, 0.102, 0.356, 0.047, 0.13, 0, -0.51)
+  k.box(gold, 0, 1.793, -0.217, 0.072, 0.072, 0.031, 0, 0, 0.785)
+  k.box(iron, 0, 1.747, -0.161, 0.323, 0.033, 0.236, 0.14)
+  k.ball(skin, 0, 1.596, -0.179, 0.059, 0.071, 0.067)
+  k.box(walnut, 0, 1.549, -0.15, 0.069, 0.012, 0.018)
+  for (let n = 0; n < 3; n++) k.ball(gold, 0, 1.133 + n * 0.087, -0.194, 0.031)
   k.box(oak, 0, 1.201, 0.188, 0.362, 0.41, 0.127)
   k.box(brass, 0, 1.232, 0.268, 0.281, 0.047, 0.035)
   const limbs = []
   for (const s of [-1, 1]) {
-    k.ball(iron, s * 0.066, 1.644, -0.157, 0.034)
+    k.ball(skin, s * 0.161, 1.611, 0, 0.068, 0.107, 0.062)
+    k.ball(iron, s * 0.066, 1.644, -0.157, 0.041, 0.054, 0.029)
+    k.ball(ivory, s * 0.066 + 0.006, 1.656, -0.172, 0.011)
+    k.box(walnut, s * 0.069, 1.688, -0.149, 0.071, 0.018, 0.023, 0, 0, s * 0.07)
+    k.box(gold, s * 0.133, 1.264, -0.155, 0.034, 0.308, 0.03, 0, 0, -s * 0.41)
     k.box(0x603720, 0.16 * s, 1.23, 0.13, 0.063, 0.45, 0.084, 0, 0, -0.21 * s)
     const arm = group(body, 0.271 * s, 1.357, 0),
       leg = group(body, 0.121 * s, 0.893, 0),
       a = kit(),
       l = kit()
-    a.ball(coat, 0, -0.205, 0, 0.187, 0.555, 0.19)
+    a.ball(coat, 0, -0.205, 0, 0.197, 0.555, 0.205)
+    a.ball(brass, 0, -0.025, 0, 0.238, 0.118, 0.218)
+    a.cyl(gold, 0, -0.104, 0, 0.197, 0.035)
     a.cyl(coat, 0, -0.494, 0, 0.143, 0.291)
     a.cyl(brass, 0, -0.585, 0, 0.149, 0.038)
     a.ball(skin, 0, -0.7, 0, 0.14, 0.196, 0.17)

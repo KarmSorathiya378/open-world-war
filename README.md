@@ -4,6 +4,12 @@ Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinfor
 
 ![Expedition and house selection](docs/selection.jpg)
 
+## The painted valley
+
+Version 0.8 gives the three walking houses a shared compass crest. Look for the teal roof on Kestrel, vermilion on Hearthwood and violet on Ironcrest. Rivals fly red flags above plum roofs. Brass-framed salvage chests carry the same diamond that marks them on the map.
+
+For a clear view of the lighting, start **Solo** and press **H** to hide the HUD. Hold the right mouse button and turn towards the lake. In **Esc**, compare **Sunset** and **Night** with clear weather, then switch back to **Cycle** and **Auto**. On **High**, the water can mirror the houses, clouds and passing flocks. Press **V** to see the valley from the wheelhouse.
+
 ## Browser and server
 
 The desktop client uses JavaScript modules, Three.js and WebGL 2. HTML provides the canvas and interface. Vite builds the client, while Node.js runs shared combat and exchanges WebSocket messages with each player. The portable edition embeds the client and assets in one HTML file for solo play.
@@ -178,7 +184,7 @@ Pausing solo play freezes the clock. Resuming a save restores the expedition tim
 
 Follow the road to a village to see the windmills turn, or step into shallow water to send ripples across the lake. Each market has its own roof details, from Copperwind’s gold flags to Foxglove’s flowers.
 
-Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. The sky, shadows and lake highlights follow the sun and moon. Rock faces show through the snow on steep slopes. Shadows under the hull and feet follow the walker’s stance. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and disables the shadow map and meadow plants, and reduces the number of raindrops and snowflakes. Soft ground shading remains.
+Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. The sky, shadows and lake highlights follow the sun and moon. Rock faces show through the snow on steep slopes. Shadows under the hull and feet follow the walker’s stance. The lakes use terrain depth to grade the water from turquoise to deep blue. Wind lifts the surface into swells, foam gathers along the shore and rain or footsteps send ripples across it. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and the number of raindrops and snowflakes. It also disables the shadow map, meadow plants and birds. Soft ground shading remains.
 
 ![Sunset from the road beside Copperwind on the High preset](docs/high.jpg)
 

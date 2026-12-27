@@ -9,7 +9,7 @@
   transform: translateX(-50%);
   font: 600 17px Barlow;
   color: #ffdf9b;
-  background: #0b1c1cee;
+  background: #081d42ef;
   border: 1px solid #dfbc7799;
   padding: 14px 21px;
   border-radius: 5px;
@@ -46,7 +46,7 @@
   color: #fff3de;
   border: 1px solid #c9a36790;
   box-shadow: 0 26px 80px #01090fb3;
-  background: radial-gradient(circle at 66% 0%, #263c3f, #0e1e20 70%);
+  background: radial-gradient(circle at 66% 0%, #194572, #081b40 70%);
   scrollbar-width: thin;
 }
 .bazaar .portrait {
@@ -70,7 +70,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 45%, #060f1140 60%, #0b191afa 98%);
+  background: linear-gradient(transparent 45%, #07164340 60%, #081531fa 98%);
   z-index: -1;
 }
 .portrait > div {
@@ -171,7 +171,7 @@
 }
 .bazaar article button {
   margin-left: auto;
-  background: #f1c985;
+  background: #ffcb51;
   border: 1px solid #ffe6a6;
   color: #1a221e;
   min-width: 88px;

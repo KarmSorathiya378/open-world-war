@@ -89,11 +89,30 @@ export function effects(scene, settings) {
   ctx.fillStyle = gr
   ctx.fillRect(0, 0, 64, 64)
   const map = new T.CanvasTexture(cv)
+  // A round puff with a sunlit edge. Use the radial falloff for glows.
+  const smokeCanvas = document.createElement('canvas')
+  smokeCanvas.width = smokeCanvas.height = 96
+  const paint = smokeCanvas.getContext('2d')
+  const tones = paint.createLinearGradient(0, 6, 0, 92)
+  tones.addColorStop(0, '#fff')
+  tones.addColorStop(0.53, '#e4ebff')
+  tones.addColorStop(0.55, '#c5d2f6')
+  tones.addColorStop(1, '#7e8cc2')
+  paint.fillStyle = tones
+  paint.beginPath()
+  for (let i = 0; i < 9; i++) {
+    const x = 48 + 22 * Math.sin(i * 2.4),
+      y = 48 + 21 * Math.cos(i * 2.4)
+    paint.moveTo(x, y)
+    paint.arc(x, y, 19 + 4 * Math.cos(i * 1.78), 0, Math.PI * 2)
+  }
+  paint.fill()
+  const plumes = new T.CanvasTexture(smokeCanvas)
   function puff(pos, velocity, color, life, size, alpha, glow = false) {
     if (particles.length > 170) return
     const m = new T.Sprite(
       new T.SpriteMaterial({
-        map,
+        map: glow ? map : plumes,
         color,
         transparent: true,
         depthWrite: false,
@@ -108,10 +127,10 @@ export function effects(scene, settings) {
     puff(
       pos,
       V(breeze * 3.2 + Math.random() * 0.6, 1.12, 0.16),
-      dark ? 0x241e1b : 0xdad5cc,
+      dark ? 0x292749 : 0xf6ecff,
       3.65,
       2.5,
-      0.47,
+      0.39,
     )
   }
   function spray({ x, z }) {
@@ -130,15 +149,15 @@ export function effects(scene, settings) {
   function step(pos) {
     sound('step')
     if (pos.y < 0) return spray(pos)
-    puff(pos, V(0, 0.54, 0), 0xc8975a, 0.73, 2.8, 0.62)
+    puff(pos, V(0, 0.54, 0), 0xffb873, 0.66, 2.32, 0.44)
   }
   function blast(b, p) {
     const pos = V(b.x, b.y, b.z),
       v = V(b.vx, b.vy, b.vz).normalize()
     sound(b.kind === 1 ? 'gun' : 'blast', Math.min(1, 15 / (distance(p, b) + 1)))
     pos.addScaledVector(v, 3)
-    puff(pos, v, 0xffc136, 0.2, b.kind === 1 ? 2 : 5, 1, true)
-    puff(pos, v, 0x876f60, 0.84, 2, 0.59)
+    puff(pos, v, 0xffdc47, 0.2, b.kind === 1 ? 2 : 5, 1, true)
+    puff(pos, v, 0xf3be9b, 0.84, 2, 0.59)
   }
   function burst(b, p, big = false) {
     const pos = V(b.x, b.y, b.z),
@@ -147,8 +166,8 @@ export function effects(scene, settings) {
     puff(pos, V(0, 1, 0), 0xff9922, 0.35, 8 * s, 1, true)
     for (let i = 0; i < (big ? 16 : 5); i++) {
       const v = V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(s * 4)
-      puff(pos, v, 0x50453a, 1.26, 3 * s, 0.7)
-      puff(pos, v.clone().multiplyScalar(4), 0xff981f, 0.37, 0.92 * s, 1, true)
+      puff(pos, v, 0x39305b, 1.26, 3 * s, 0.7)
+      puff(pos, v.clone().multiplyScalar(4), 0xffba1f, 0.41, 1.25 * s, 1, true)
     }
   }
   // Reuse one small pool of timber splinters and incandescent metal sparks.

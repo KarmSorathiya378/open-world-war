@@ -32,10 +32,10 @@ const icon = (def, n = 20) =>
         '/>',
     )
     .join('')}</svg>`
-const star = `<svg class="rose" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="30" cy="30" r="20"/><circle cx="30" cy="30" r="23"/><path d="M12 12L48 48M12 48L48 12"/><path stroke-width="1" fill="#132427" d="M30 0 36 24 60 30 36 36 30 60 24 36 0 30 24 24Z"/><path fill="currentColor" d="M30 1 36 24 30 30 59 30 36 36 30 30 30 59 24 36 30 30 1 30 24 24 30 30Z"/><circle cx="30" cy="30" r="4" fill="#132427"/></svg>`
+const star = `<svg class="rose" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="30" cy="30" r="20"/><circle cx="30" cy="30" r="23"/><path d="M12 12L48 48M12 48L48 12"/><path stroke-width="1" fill="#0a2c56" d="M30 0 36 24 60 30 36 36 30 60 24 36 0 30 24 24Z"/><path fill="currentColor" d="M30 1 36 24 30 30 59 30 36 36 30 30 30 59 24 36 30 30 1 30 24 24 30 30Z"/><circle cx="30" cy="30" r="4" fill="#132427"/></svg>`
 const button = (cmd, txt, cls = '', disabled = false) =>
   `<button class="${cls}" data-command="${cmd}" ${disabled ? 'disabled' : ''}>${txt}</button>`
-const mast = `<div class="mast">${star}<span>Open World War</span></div>`
+const mast = `<div class="mast">${star}<span>Open World <b>War</b></span></div>`
 const selected = (on) => (on ? 'chosen' : '')
 function engraving(i) {
   return `<svg class="elevation" viewBox="0 0 92 58" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">

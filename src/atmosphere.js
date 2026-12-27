@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cloudBank } from './clouds.js'
 import { ease, noise, rng, mix, radius } from './land.js'
 
 // Make one repeatable cloud field. Wrap each octave at its own lattice boundary.
@@ -58,10 +59,11 @@ export function atmosphere(scene, maps) {
     breeze: { value: 0 },
     skyTime: { value: 0 },
     vapor: { value: cloudMap() },
+    bank: { value: cloudBank() },
   }
   const sky = new T.Mesh(
     new T.SphereGeometry(2960, 48, 36),
-    new T.MeshBasicMaterial({ map: maps.sky, side: T.BackSide, fog: false, toneMapped: false }),
+    new T.MeshBasicMaterial({ side: T.BackSide, fog: false, toneMapped: false }),
   )
   sky.renderOrder = 5
   sky.rotation.y = 2.2
@@ -79,7 +81,7 @@ export function atmosphere(scene, maps) {
       varying vec3 skyRay;
       uniform vec3 solar, lunar, hazeColor;
       uniform float day, dusk, cloud, skyTime, mistAmount;
-      uniform sampler2D vapor;
+      uniform sampler2D vapor, bank;
     ` +
       s.fragmentShader.replace(
         '#include <map_fragment>',
@@ -87,19 +89,18 @@ export function atmosphere(scene, maps) {
   vec3 ray=normalize(skyRay);
   float above=max(.0,ray.y);
   float altitude=smoothstep(.0,.65,above);
-  vec3 photo=texture2D(map,vMapUv).rgb;
-  float litCloud=smoothstep(.36,.85,photo.r);
-  vec3 evening=mix(vec3(.92,.29,.09),vec3(.095,.115,.29),altitude);
-  evening+=litCloud*mix(vec3(.62,.36,.16),vec3(.34,.24,.25),altitude);
-  vec3 sky=mix(photo,evening,dusk);
-  sky=mix(sky,mix(vec3(.78,.86,.94),vec3(1.,.54,.26),dusk),.68*exp(-above*5.));
+  vec3 noon=mix(vec3(.21,.81,1.),vec3(.005,.108,.64),smoothstep(.026,.52,above));
+  noon=mix(noon,vec3(.025,.045,.37),smoothstep(.48,.96,above));
+  vec3 evening=mix(vec3(1.,.33,.081),vec3(.53,.12,.34),smoothstep(.05,.46,above));
+  evening=mix(evening,vec3(.038,.026,.235),smoothstep(.22,.8,above));
+  vec3 sky=mix(noon,evening,dusk);
   float sunDist=length(ray-solar);
   vec3 sunTint=mix(vec3(1.,.92,.71),vec3(1.,.48,.135),dusk);
   sky+=sunTint*(.55*exp(-sunDist*3.5)+1.7*exp(-sunDist*23.));
-  sky+=vec3(1.,.92,.72)*(1.-smoothstep(.012,.014,sunDist));
+  sky+=vec3(1.,.92,.72)*(1.-smoothstep(.032,.034,sunDist));
 
   // A sparse star field on the upper hemisphere. Project from below to avoid a seam.
-  vec3 night=mix(vec3(.051,.088,.166),vec3(.002,.006,.025),smoothstep(.0,.52,above));
+  vec3 night=mix(vec3(.045,.161,.31),vec3(.009,.006,.066),smoothstep(.0,.52,above));
   vec2 grid=ray.xz/(1.+above)*315.;
   vec2 cell=floor(grid);
   vec3 h=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
@@ -120,18 +121,33 @@ export function atmosphere(scene, maps) {
   night=mix(night,moonColor*(.62+.74*maria),1.-smoothstep(.025,.027,moonDist));
   sky=mix(night,sky,day);
 
+  // Cylindrical coordinates keep cloud silhouettes upright at every bearing.
+  // Sample an explicit mip to keep the wrap opposite the meridian invisible.
+  vec2 drift=vec2(atan(ray.x,-ray.z)/6.2831853+skyTime*.00094,above);
+  float curl=textureLod(vapor,drift*vec2(17.,3.)+vec2(0.,skyTime*.0017),0.).r-.5;
+  vec4 puff=textureLod(bank,drift+vec2(.002,.012)*curl,.45);
+  vec2 grad=puff.xy*2.-1.;
+  float side=dot(solar.xz,vec2(-ray.z,ray.x));
+  float light=dot(grad,vec2(side*.63,.72))+.29*puff.z+curl*.33;
+  float lightBand=.30*smoothstep(-.42,-.19,light)+.42*smoothstep(-.12,.23,light)+.28*smoothstep(.26,.66,light);
+  vec3 shadeTint=mix(vec3(.20,.51,.90),vec3(.39,.115,.42),dusk);
+  vec3 sunlit=mix(vec3(1.,.992,.9),vec3(1.,.58,.28),dusk);
+  vec3 billow=mix(shadeTint,sunlit,lightBand);
+  billow+=sunTint*.38*smoothstep(.35,.89,grad.y)*(1.-puff.z);
+  billow=mix(mix(vec3(.022,.027,.127),vec3(.129,.236,.47),lightBand),billow,day);
+  sky=mix(sky,billow,puff.a*(1.-smoothstep(.28,.84,cloud)));
   // Two drifting layers share a tileable density field with the cloud shadows.
   vec2 plane=ray.xz/(above+.085);
   vec2 offset=vec2(-.0021,.0008)*skyTime;
   float density=texture2D(vapor,plane*.083+offset).r;
   density+=.38*(texture2D(vapor,plane*.22+offset*1.8).r-.5);
-  float cloudMask=smoothstep(.76,.96,density+cloud*.80);
+  float cloudMask=smoothstep(.78,.98,density+cloud*.80)*smoothstep(.11,.56,cloud);
   cloudMask=max(cloudMask,smoothstep(.45,1.,cloud));
   float lining=exp(-min(sunDist,moonDist)*3.)*(1.-cloud*.76);
   float shade=clamp(.69+.24*altitude+.83*(.5-density)-.60*cloud+lining,.048,1.);
-  vec3 gray=mix(vec3(.043,.072,.14),mix(vec3(.75,.84,.97),vec3(.98,.58,.46),dusk*(1.-cloud)),day);
+  vec3 gray=mix(vec3(.034,.062,.145),mix(vec3(.64,.78,1.),vec3(.98,.58,.46),dusk*(1.-cloud)),day);
   sky=mix(sky,gray*shade,cloudMask);
-  sky=mix(sky,hazeColor,clamp(exp(-above*6.)*(.46+.54*mistAmount)+.32*mistAmount+.48*pow(mistAmount,4.),0.,1.));
+  sky=mix(sky,hazeColor,clamp(exp(-above*6.)*(.32+.68*mistAmount)+.32*mistAmount+.48*pow(mistAmount,4.),0.,1.));
   diffuseColor.rgb=sky;
 `,
       )
@@ -168,24 +184,24 @@ export function atmosphere(scene, maps) {
       sun.target.position.copy(center)
       sun.position.copy(center).addScaledVector(uniforms.sunlight.value, 100)
       sky.position.copy(center)
-      sun.color.set(daytime ? 0xffdfb0 : 0xa9ceff)
-      if (daytime) sun.color.lerp(tint.set(0xffa25c), dusk)
+      sun.color.set(daytime ? 0xffecbf : 0x8eceff)
+      if (daytime) sun.color.lerp(tint.set(0xff9447), dusk)
       sun.intensity =
-        (daytime ? 3.6 + 0.5 * dusk : 1.04) * ease(0, 0.21, Math.abs(elevation)) * (1 - 0.955 * cloud)
-      hemi.intensity = mix(0.77, 1.42 - 0.38 * dusk, day) * (1 - 0.26 * cloud)
+        (daytime ? 4.1 + 0.58 * dusk : 1.32) * ease(0, 0.21, Math.abs(elevation)) * (1 - 0.955 * cloud)
+      hemi.intensity = mix(0.93, 1.69 - 0.36 * dusk, day) * (1 - 0.26 * cloud)
       hemi.color
-        .set(0xc1dcff)
+        .set(0x9cd6ff)
         .lerp(tint.set(0xd1bdfe), dusk)
         .lerp(tint.set(0x719be5), 1 - day)
-      hemi.groundColor.set(0xab927a).lerp(tint.set(0x788cd0), 1 - day)
+      hemi.groundColor.set(0xb99bc5).lerp(tint.set(0x788cd0), 1 - day)
       scene.fog.color
-        .set(0x899fb4)
-        .lerp(tint.set(0xb28c91), dusk)
-        .lerp(tint.set(0x788698), cloud)
+        .set(0x78c6f5)
+        .lerp(tint.set(0xf38994), dusk)
+        .lerp(tint.set(0x829dc2), cloud)
         .lerp(tint.set(0xbecad6), mist)
         .lerp(tint.set(0x52637d), climate.rain * climate.rain * 0.79)
-        .lerp(tint.set(0x273e63), 1 - day)
-      scene.fog.density = 0.00166 + 0.012 * mist * mist + 0.0018 * cloud
+        .lerp(tint.set(0x25356e), 1 - day)
+      scene.fog.density = 0.00205 + 0.012 * mist * mist + 0.0018 * cloud
       uniforms.hazeDensity.value = scene.fog.density
       scene.environmentIntensity = mix(0.15, 0.82 - 0.26 * dusk, day) * (1 - 0.59 * cloud)
     },
@@ -212,7 +228,8 @@ function mountains(map, uniforms) {
       const ridge = (f) => 1 - Math.abs(2 * noise(u / f + 8, v / f) - 1)
       const massif = 0.54 * ridge(428) + 0.29 * ridge(228) + 0.17 * ridge(94)
       const crags = ridge(47) * 27 + ridge(26) * 14 + ridge(12) * 7
-      const y = -20 + ease(0, 32, j) * (38 + massif ** 1.72 * 325 + crags) * (0.74 + (0.53 * j) / k)
+      const y =
+        -20 + ease(0, 32, j) * (38 + massif ** 1.78 * 263 + crags * 0.63) * (0.74 + (0.53 * j) / k)
       const index = i + j * (n + 1)
       pos.setXYZ(index, x, (y * r) / (954 + j * 8.5), z)
       snow[index] = ease(174, 295, y + ridge(60) * 36 + ridge(18) * 23)
@@ -244,9 +261,11 @@ function mountains(map, uniforms) {
         vec3 rock = texture2D(map,p.zy).rgb*weight.x +
           texture2D(map,p.xz).rgb*weight.y + texture2D(map,p.xy).rgb*weight.z;
         float grit = texture2D(map,p.xz*2.2+p.y*.9).g;
-        float slope = face.y + (grit-.17)*.74 + (rock.r-.15)*.9;
-        float cover = smoothstep(.94,1.16,slope*.81+vSnow*.72)*smoothstep(.12,.54,vSnow);
-        diffuseColor.rgb = mix(vec3(.046,.058,.08)+rock*.73,vec3(.78,.88,1.),cover);
+        float slope=face.y+(grit-.17)*.38+(rock.r-.15)*.59;
+        float cover = smoothstep(.86,.958,slope*.81+vSnow*.79)*smoothstep(.12,.54,vSnow);
+        float facet=smoothstep(.27,.41,face.y+grit*.27);
+        vec3 mineral=mix(vec3(.085,.104,.251),vec3(.211,.24,.394),facet)+rock*.21;
+        diffuseColor.rgb=mix(mineral,vec3(.76,.91,1.),cover);
       `,
         )
         .replace(
@@ -255,7 +274,7 @@ function mountains(map, uniforms) {
         vec3 ray = normalize(peak-cameraPosition);
         float haze = .19+.55*smoothstep(660.,2750.,length(peak-cameraPosition));
         haze += .17*(1.-smoothstep(50.,245.,peak.y));
-        vec3 mist = mix(vec3(.54,.69,.83),vec3(.71,.53,.56),dusk);
+        vec3 mist = mix(vec3(.31,.61,.95),vec3(.71,.39,.68),dusk);
         mist = mix(vec3(.105,.18,.32),mist,day);
         float scatter = day*(1.-cloud)*smoothstep(.0,.055,sunlight.y)*exp(-4.*length(ray-sunlight));
         float valleyMist = 1.-smoothstep(35.,188.,peak.y);
@@ -267,7 +286,7 @@ function mountains(map, uniforms) {
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,clamp(obscured,0.,.985));
         // The far rim of the playable terrain is already fully fogged. Fade
         // the base of the backdrop to the same color along those sightlines.
-        float lowHaze=(1.-smoothstep(.047,.156,ray.y))*smoothstep(830.,1570.,length(peak-cameraPosition));
+        float lowHaze=(1.-smoothstep(.088,.19,ray.y))*smoothstep(830.,1570.,length(peak-cameraPosition));
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,lowHaze);
       `,
         )

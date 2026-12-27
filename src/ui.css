@@ -38,7 +38,7 @@ body,
 }
 .fade {
   background:
-    linear-gradient(#0d1c2f69, transparent 18%, transparent 67%, #0b130e33 79%, #060e0cbd),
+    linear-gradient(#06153498, transparent 18%, transparent 67%, #0c1b4233 79%, #061237c9),
     radial-gradient(ellipse at center, transparent 59%, #14130e29);
 }
 button {
@@ -64,7 +64,7 @@ button {
 button:hover:not(:disabled),
 button:focus-visible,
 button.selected {
-  background: #3c4342;
+  background: #163969;
   border-color: var(--gold);
   color: var(--gold);
 }
@@ -125,7 +125,7 @@ section {
 .utils button,
 .utils .stock {
   height: 44px;
-  background: #162227cb;
+  background: #0a1b3ce0;
   border: 1px solid #fff3;
   box-shadow: 0 3px 10px #16202224;
   backdrop-filter: blur(10px);
@@ -220,7 +220,7 @@ section {
   aspect-ratio: 1;
   border-radius: 50%;
   padding: 5px;
-  background: #111b1edb;
+  background: #0b1933e6;
   box-shadow:
     0 4px 15px #0006,
     inset 0 0 0 1px #0007;
@@ -289,7 +289,7 @@ section {
   overflow: hidden;
   position: relative;
   margin: 9px 0 12px;
-  background: #152123ae;
+  background: #091939d8;
   box-shadow: 0 2px 7px #0005;
 }
 .bar:after {
@@ -338,14 +338,14 @@ section {
   border-radius: 6px;
   width: clamp(82px, 7vw, 112px);
   height: 72px;
-  background: #10191bd6;
+  background: #0a1936df;
   backdrop-filter: blur(8px);
   box-shadow: 0 2px 10px #0003;
   padding: 0;
   color: #e5e6df;
 }
 #slots .active {
-  background: linear-gradient(0deg, #614522eb, #20221ce8);
+  background: linear-gradient(0deg, #207981eb, #0b2f63e8);
   border-color: var(--gold);
   box-shadow: inset 0 0 0 1px var(--gold);
 }
@@ -404,7 +404,7 @@ kbd {
   border: 1px solid #fff7;
   border-bottom-width: 2px;
   border-radius: 4px;
-  background: #14202491;
+  background: #0b193abf;
   color: white;
   text-shadow: none;
   text-transform: uppercase;
@@ -504,7 +504,7 @@ button.primary:focus-visible {
   display: block;
 }
 #overlay:not([hidden]) {
-  background: #0610168c;
+  background: #071533a1;
   display: grid;
   place-items: center;
   backdrop-filter: blur(5px);
@@ -514,7 +514,7 @@ button.primary:focus-visible {
   max-height: 92vh;
   overflow: auto;
   padding: 29px 31px;
-  background: linear-gradient(145deg, #263439fa, #121b1efe);
+  background: linear-gradient(145deg, #16395afa, #0d1b36fe);
   border: var(--border);
   border-radius: 12px;
   box-shadow: 0 20px 60px #0006;

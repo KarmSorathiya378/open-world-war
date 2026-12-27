@@ -150,7 +150,7 @@ function preview(size) {
   w = expedition(size)
   p = w.actors[0]
   off = -0.6
-  orbit = 0.116
+  orbit = 0.028
   range = 26 + size * 5
 }
 function choose(back = false) {
@@ -183,7 +183,7 @@ function enter() {
   clearInput()
   finishAt = 0
   range = 32 + 5 * p.size
-  orbit = w.duel ? 0.39 : 0.129
+  orbit = w.duel ? 0.39 : 0.076
   off = w.duel ? -0.29 : -0.48
   view = me().seat === 'walk' ? 'person' : 'outside'
   sight = false
@@ -637,11 +637,23 @@ function handleEvents() {
 }
 function crate() {
   const { box, finish } = kit()
-  box(0x925426, 0, 0.86, 0, 2.64, 1.7, 1.94)
+  // A chamfered treasure chest. It retains the gold diamond used by the map.
+  box(0x613034, 0, 0.78, 0, 2.58, 1.5, 1.86, 0, 0, 0, 'wood')
+  box(0xc75a22, 0, 1.57, 0, 2.69, 0.58, 1.92, 0, 0, 0, 'wood')
+  box(0xf18826, 0, 1.89, 0, 2.54, 0.19, 1.54, 0, 0, 0, 'wood')
   for (const s of [-1, 1]) {
-    box(0x373937, s * 0.91, 0.96, 0, 0.22, 1.94, 2.06)
-    for (const h of [0.16, 1.57]) box(0x472e18, 0, h, s, 2.77, 0.23, 0.13)
-    box(0xffcf54, 0, 0.9, s * 1.06, 0.53, 0.53, 0.1, 0, 0, 0.785, 'glow')
+    box(0x284262, s * 0.97, 1, 0, 0.31, 2.02, 2.03)
+    for (const h of [0.16, 1.31]) {
+      box(0x232346, 0, h, s, 2.76, 0.25, 0.136)
+      box(0xe29536, 0, h, s * 1.076, 2.77, 0.084, 0.048)
+    }
+    for (const f of [-1, 1]) {
+      box(0xffbf54, s * 0.97, 1.89, f * 0.85, 0.354, 0.29, 0.38, 0, 0, 0, 'alloy')
+      box(0xffbf54, s * 0.97, 0.45, f * 1.037, 0.13, 0.13, 0.045, 0, 0, 0.785, 'alloy')
+    }
+    box(0x232346, 0, 1.06, s * 1.088, 0.844, 0.844, 0.135, 0, 0, 0.785)
+    box(0xf39c36, 0, 1.06, s * 1.174, 0.673, 0.673, 0.09, 0, 0, 0.785)
+    box(0xffeb78, 0, 1.06, s * 1.232, 0.472, 0.472, 0.046, 0, 0, 0.785, 'glow')
   }
   return finish(new T.Group())
 }

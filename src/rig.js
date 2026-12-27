@@ -6,13 +6,13 @@ import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
 import { slots, deck, materials, scale, classes, guns } from './game.js'
 
-const metal = 0x303941,
-  black = 0x1d2124,
-  edge = 0x667278,
-  brass = 0xd09345,
-  gold = 0xffbf54,
-  beam = 0x543221,
-  trim = 0x351f18,
+const metal = 0x384674,
+  black = 0x232346,
+  edge = 0x6a8bb0,
+  brass = 0xf39c36,
+  gold = 0xffdb5e,
+  beam = 0x773c27,
+  trim = 0x452337,
   cream = 0xffdf99,
   silver = 0xb1bdbb
 const boxGeo = new T.BoxGeometry(),
@@ -20,19 +20,21 @@ const boxGeo = new T.BoxGeometry(),
   tubeGeo = new T.CylinderGeometry(0.5, 0.5, 1, 18),
   ballGeo = new T.IcosahedronGeometry(0.5, 1)
 // The walker and market kits share materials, including the roofs and exposed metal.
-const wet = { value: 0 },
+const daylight = { value: 1 },
+  wet = { value: 0 },
   frost = { value: 0 }
 export function weatherSurfaces(climate) {
+  daylight.value = (0.34 + 0.66 * climate.day) * (1 - 0.38 * climate.cloud)
   wet.value = climate.wet
   frost.value = climate.frost
 }
 
-// Preserve the builder's painted palette, adding detail from measured surface scans.
+// The surface scan sets broad value changes. Grain follows each local panel.
 function surface(map, normalMap, amount, roughness, metalness, grain) {
   const material = new T.MeshStandardMaterial({
     map,
     normalMap,
-    normalScale: new T.Vector2(amount, amount),
+    normalScale: new T.Vector2(amount * 0.47, amount * 0.47),
     vertexColors: true,
     roughness,
     metalness,
@@ -40,6 +42,7 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
   })
   if (metalness > 0.4) material.roughnessMap = maps.rough
   material.onBeforeCompile = (s) => {
+    edgeLight(s)
     Object.assign(s.uniforms, { wet, frost })
     s.fragmentShader =
       'uniform float wet, frost;\n' +
@@ -47,9 +50,20 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
         .replace(
           '#include <map_fragment>',
           `
-    vec3 scan=texture2D(map,vMapUv).rgb;
+    vec3 scan=texture2D(map,vMapUv,1.5).rgb;
     float luma=dot(scan,vec3(.299,.587,.114));
-    diffuseColor.rgb*=clamp(vec3(${grain})+luma*vec3(${metalness > 0.4 ? '8.3' : '3.85'}),.27,2.15);
+    float value=clamp(${grain}+luma*${metalness > 0.4 ? '8.3' : '3.85'},.42,1.62);
+    float brush=.65+.34*value+.16*smoothstep(.96,1.13,value);
+    ${
+      map === maps.wood
+        ? `
+    float line=vMapUv.y*38.+.75*sin(vMapUv.x*9.+sin(11.*vMapUv.y))+.48*sin(vMapUv.x*4.);
+    float knots=sin(line+1.62*sin(line*.57+vMapUv.x*5.));
+    brush+=(.108*smoothstep(.64,.94,knots)-.14*smoothstep(.74,.98,-knots))*(1.-smoothstep(.18,1.1,fwidth(line)));
+    `
+        : ''
+    }
+    diffuseColor.rgb*=brush;
     `,
         )
         .replace(
@@ -72,6 +86,25 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
   material.customProgramCacheKey = () => String(grain)
   return material
 }
+// Lift deep shadows toward indigo. The narrow colored rim follows the
+// surface normal in view space and is attenuated before distance fog.
+function edgeLight(shader) {
+  shader.uniforms.daylight = daylight
+  shader.fragmentShader =
+    'uniform float daylight;\n' +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+      float grazing = 1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      float skyward = inverseTransformDirection(normal,viewMatrix).y*.5+.5;
+      vec3 rim = mix(vec3(.085,.198,.45),vec3(.98,.72,.31),skyward);
+      float lightness=dot(outgoingLight,vec3(.24,.65,.11));
+      vec3 bounce=vec3(.008,.012,.031)*(1.-smoothstep(.035,.32,lightness));
+      outgoingLight+=(bounce+rim*(.048*smoothstep(.35,.82,grazing)+.26*smoothstep(.78,.97,grazing)))*daylight;
+      #include <opaque_fragment>
+      `,
+    )
+}
 const mats = {
   base: new T.MeshStandardMaterial({
     vertexColors: true,
@@ -79,11 +112,12 @@ const mats = {
     metalness: 0.09,
     envMapIntensity: 0.48,
   }),
-  alloy: surface(maps.plate, maps.plateNormal, 0.4, 0.86, 0.61, 0.76),
+  alloy: surface(maps.plate, maps.plateNormal, 0.4, 0.77, 0.51, 0.76),
   wood: surface(maps.wood, maps.oakNormal, 0.66, 0.81, 0.04, 0.39),
   roof: surface(maps.roof, maps.slateNormal, 0.78, 0.54, 0.18, 0.45),
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 }
+mats.base.onBeforeCompile = edgeLight
 mats.glow.defines = { USE_UV: '' }
 mats.glow.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader.replace(
@@ -91,7 +125,7 @@ mats.glow.onBeforeCompile = (s) => {
     `
  #include <color_fragment>
  float border=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));
- vec3 amber=mix(vec3(1.,.42,.20),vec3(1.34,1.22,1.07),smoothstep(.0,.42,border));
+ vec3 amber=mix(vec3(1.,.31,.12),vec3(1.41,1.36,1.17),smoothstep(.0,.42,border));
  diffuseColor.rgb*=amber*(.72+.41*vUv.y);
  `,
   )
@@ -103,6 +137,10 @@ const metals = new Set([
   brass,
   gold,
   silver,
+  0x303941,
+  0xd09345,
+  0xffbf54,
+  0x667278,
   0x475058,
   0x1c2524,
   0x884b27,
@@ -111,6 +149,8 @@ const metals = new Set([
 const timberColors = new Set([
   beam,
   trim,
+  0x543221,
+  0x351f18,
   0x966339,
   0xa77747,
   0xb6612e,
@@ -215,7 +255,8 @@ function prefab(key, build) {
   return prototypes.get(key).clone()
 }
 function timber(g, enemy, size) {
-  const { box, cyl, finish } = kit()
+  const { box, cyl, ball, finish } = kit()
+  const paint = enemy ? 0x823064 : classes[size].roof
   // Riveted undercarriage and continuous balcony
   box(black, 0, -0.52, 0, 4.85, 0.8, 4.85)
   box(metal, 0, -0.19, 0, 6.85, 0.51, 6.54)
@@ -244,26 +285,53 @@ function timber(g, enemy, size) {
       box(beam, side * 1.31, 4.32, s * 2.76, 3.51, 0.23, 0.24, 0, 0, -side * 0.664)
       box(brass, side * 1.31, 4.46, s * 2.78, 3.49, 0.065, 0.21, 0, 0, -side * 0.664)
     }
-    cyl(trim, 0, 4.23, s * 2.57, 1.06, 0.18, 'z')
-    cyl(brass, 0, 4.23, s * 2.69, 0.89, 0.11, 'z')
-    cyl(0xffce6c, 0, 4.23, s * 2.77, 0.7, 0.1, 'z', 'glow')
-    box(trim, 0, 4.23, s * 2.84, 0.055, 0.73, 0.05)
-    box(trim, 0, 4.23, s * 2.84, 0.73, 0.055, 0.05)
-    const red = enemy ? 0x66768a : classes[size].roof
-    box(red, s * 1.35, 4.38, 0, 3.53, 0.24, 5.65, 0, 0, -s * 0.664, 'roof')
-    for (let k = -5; k <= 5; k++)
-      box(
-        enemy ? metal : classes[size].roof,
-        s * 1.37,
-        4.48,
-        k * 0.54,
-        3.47,
-        0.06,
-        0.05,
-        0,
-        0,
-        -s * 0.664,
-      )
+    // Compass rose, glowing core and copper bezel.
+    cyl(trim, 0, 4.23, s * 2.57, 1.26, 0.18, 'z')
+    cyl(brass, 0, 4.23, s * 2.7, 1.17, 0.11, 'z')
+    cyl(black, 0, 4.23, s * 2.77, 0.97, 0.085, 'z')
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4,
+        h = i % 2 ? 0.39 : 0.58
+      const x = Math.sin(a) * h * 0.69,
+        y = 4.23 + Math.cos(a) * h * 0.69
+      box(i % 2 ? cream : gold, x, y, s * 2.84, 0.112, h, 0.074, 0, 0, -a)
+      box(gold, x * 1.41, 4.23 + (y - 4.23) * 1.41, s * 2.87, 0.149, 0.149, 0.068, 0, 0, a + 0.785)
+    }
+    cyl(0xffe38b, 0, 4.23, s * 2.923, 0.41, 0.086, 'z', 'glow')
+    box(paint, s * 1.35, 4.38, 0, 3.53, 0.24, 5.65, 0, 0, -s * 0.664, 'roof')
+    // Shingles overlap downhill and stagger at every other course.
+    for (let j = 0; j < 6; j++)
+      for (let k = 0; k < 8 + (j % 2); k++) {
+        const half = j % 2 && (k === 0 || k === 8)
+        const z = (k - 3.5 - 0.5 * (j % 2)) * 0.702 + (half ? (k === 0 ? 0.176 : -0.176) : 0)
+        const t = (j + 0.5) / 6
+        const light = 0.71 + 0.49 * (1 - t) + 0.17 * Math.sin(51 * j + 12 * k)
+        const tile = new T.Color(paint).multiplyScalar(light)
+        box(
+          tile,
+          s * (2.71 * t + 0.106),
+          5.44 - 2.12 * t + 0.148,
+          z,
+          0.669,
+          0.096,
+          half ? 0.34 : 0.692,
+          0,
+          0,
+          -s * 0.588,
+          'roof',
+        )
+      }
+    // Flared eaves with inlaid ends and turned finials.
+    for (const f of both) {
+      box(paint, s * 1.37, 4.405, f * 2.885, 3.81, 0.31, 0.16, 0, 0, -s * 0.664, 'wood')
+      box(gold, s * 1.443, 4.54, f * 2.965, 3.89, 0.084, 0.087, 0, 0, -s * 0.664)
+      box(brass, s * 2.84, 3.44, f * 2.9, 0.63, 0.245, 0.265, 0, 0, s * 0.42)
+      ball(gold, s * 3.131, 3.59, f * 2.904, 0.27)
+      box(paint, s * 1.97, 0.74, f * 3.236, 0.683, 0.942, 0.067, 0, 0, 0, 'wood')
+      box(paint, s * 1.97, 0.275, f * 3.238, 0.482, 0.482, 0.078, 0, 0, 0.785, 'wood')
+      box(gold, s * 1.97, 0.68, f * 3.307, 0.349, 0.349, 0.07, 0, 0, 0.785)
+      box(black, s * 1.97, 0.68, f * 3.352, 0.172, 0.172, 0.054, 0, 0, 0.785)
+    }
     box(beam, s * 2.71, 3.28, 0, 0.19, 0.24, 5.83)
     box(brass, s * 2.79, 3.3, 0, 0.06, 0.09, 5.86)
     // Copper rain pipes, end caps and collars.
@@ -283,11 +351,11 @@ function timber(g, enemy, size) {
     }
     for (const a of both) {
       box(beam, a * 2, 1.28, s * 3.18, 2.53, 0.15, 0.17)
-      box(brass, a * 2, 1.36, s * 3.18, 2.54, 0.048, 0.17)
+      box(gold, a * 2, 1.36, s * 3.18, 2.54, 0.087, 0.195)
       box(metal, a * 2, 0.62, s * 3.18, 2.49, 0.09, 0.09)
     }
     box(beam, s * 3.3, 1.28, 0, 0.17, 0.16, 6.52)
-    box(brass, s * 3.3, 1.38, 0, 0.17, 0.04, 6.49)
+    box(gold, s * 3.3, 1.38, 0, 0.194, 0.082, 6.49)
     // Exterior air bottles, straps and pipework
     for (let j = 0; j < 2; j++) {
       const z = 1.48 + j * 0.46
@@ -296,7 +364,13 @@ function timber(g, enemy, size) {
       cyl(metal, s * 2.77, 1.98, z, 0.15, 0.28)
     }
   }
-  cyl(enemy ? metal : classes[size].roof, 0, 5.48, 0, 0.34, 5.94, 'z', 'base')
+  cyl(paint, 0, 5.595, 0, 0.45, 6.12, 'z', 'base')
+  for (const f of both) {
+    cyl(brass, 0, 5.598, 3.042 * f, 0.55, 0.19, 'z')
+    cyl(gold, 0, 5.598, 3.148 * f, 0.28, 0.087, 'z')
+    box(brass, 0, 5.85, 3.01 * f, 0.124, 0.52, 0.124)
+    ball(gold, 0, 6.142, 3.01 * f, 0.228)
+  }
   // Curved copper steam lines, trim, and pressure tanks under the deck.
   for (const s of both) {
     cyl(0x67452b, s * 1.42, -0.68, 0, 1.04, 5.65, 'z')
@@ -321,7 +395,7 @@ function timber(g, enemy, size) {
     box(beam, s * 1.8, 4.11, 0.05, 1, 1.08, 1.45)
     for (let j = -1; j <= 1; j++)
       box(0xffcf80, s * 2.31, 4.18, 0.05 + j * 0.4, 0.05, 0.62, 0.31, 0, 0, 0, 'glow')
-    box(classes[size].roof, s * 1.77, 4.81, 0.05, 1.46, 0.15, 1.84, 0, 0, -s * 0.14)
+    box(paint, s * 1.77, 4.81, 0.05, 1.46, 0.15, 1.84, 0, 0, -s * 0.14)
     box(brass, s * 2.48, 4.67, 0.05, 0.07, 0.08, 1.83)
     if (size >= 1) {
       cyl(metal, s * 2.19, 4.39, -1.72, 0.45, 2.2)
@@ -334,11 +408,11 @@ function timber(g, enemy, size) {
   }
   // Chimney and flared rain cap
   box(metal, -1.39, 4.51, 0.57, 0.95, 0.18, 0.94)
-  box(0x874332, -1.39, 5.55, 0.57, 0.66, 2.4, 0.68)
+  box(0xc7502a, -1.39, 5.55, 0.57, 0.66, 2.4, 0.68)
   for (let i = 0; i < 9; i++) box(0x62332b, -1.39, 4.72 + i * 0.245, 0.57, 0.69, 0.046, 0.7)
   box(black, -1.39, 6.75, 0.57, 0.88, 0.18, 0.9)
   cyl(metal, -1.39, 7, 0.57, 0.61, 0.46)
-  cyl(brass, -1.39, 7.19, 0.57, 0.73, 0.14)
+  cyl(brass, -1.39, 7.19, 0.57, 0.81, 0.22)
   finish(g)
 }
 function side(g, i, mat, wear) {
@@ -489,7 +563,7 @@ function dress(g, i, enemy) {
   if (i === 2) {
     cyl(brass, 1.43, 5.97, 1.68, 0.096, 3.62)
     ball(gold, 1.43, 7.86, 1.68, 0.21)
-    pennant(g, enemy ? 0xc32a25 : 0xffac19, 1.43, 7.16, 1.68)
+    pennant(g, enemy ? 0xdc2046 : 0xff8a11, 1.43, 7.16, 1.68, 2.71)
   }
   finish(g)
 }
@@ -608,7 +682,7 @@ function limb(g, lower) {
   box(black, 0, 0, 0, 0.57, 0.94, 0.69)
   box(metal, 0, -0.02, 0, 0.74, 0.7, 0.81)
   for (const s of both) {
-    box(lower ? 0x475058 : 0x80512b, 0, -0.06, s * 0.41, 0.56, 0.52, 0.08)
+    box(lower ? 0x1189a7 : 0xd87522, 0, -0.06, s * 0.41, 0.56, 0.52, 0.08)
     box(edge, s * 0.36, 0, 0, 0.17, 0.84, 0.63)
     cyl(silver, 0, 0.1, s * 0.59, 0.14, 0.73)
     cyl(brass, 0, -0.17, s * 0.59, 0.23, 0.31)
@@ -626,7 +700,8 @@ function joint(g) {
     cyl(edge, 0, 0, s * 0.63, 1.14, 0.13, 'z')
     cyl(0xab6e35, 0, 0, s * 0.719, 0.83, 0.12, 'z')
     cyl(metal, 0, 0, s * 0.804, 0.62, 0.13, 'z')
-    cyl(silver, 0, 0, s * 0.88, 0.34, 0.09, 'z')
+    cyl(gold, 0, 0, s * 0.88, 0.38, 0.09, 'z')
+    cyl(0x86faff, 0, 0, s * 0.95, 0.22, 0.065, 'z', 'glow')
     for (let j = 0; j < 8; j++)
       cyl(silver, 0.49 * Math.cos(j * 0.785), 0.49 * Math.sin(j * 0.785), s * 0.741, 0.087, 0.109, 'z')
   }

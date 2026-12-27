@@ -1,10 +1,10 @@
 @import '@fontsource/cinzel/latin-600.css';
 @import '@fontsource/cinzel/latin-700.css';
 :root {
-  --gold: #eec379;
-  --glass: #101f23e0;
-  --brass: #dbb36e;
-  --bone: #fff4df;
+  --gold: #ffcb51;
+  --glass: #0b1b3aeb;
+  --brass: #ffc75a;
+  --bone: #fff8df;
   --title: Cinzel, Georgia, serif;
   --pad: clamp(19px, 2.5vw, 50px);
 }
@@ -17,8 +17,8 @@
   pointer-events: none;
   color: var(--bone);
   background:
-    linear-gradient(90deg, #071517fa 0%, #0a1a1cee 21%, rgba(10, 24, 25, 0.75) 32%, transparent 55%),
-    linear-gradient(#0b152035, transparent 22%, transparent 67%, #051215ce 100%);
+    linear-gradient(97deg, #06163ffc 2%, #092250f2 19%, #0c2d59d6 30%, #12376355 40%, transparent 53%),
+    linear-gradient(#142c5c2b, transparent 21%, transparent 64%, #071539e0 100%);
 }
 #dispatch[hidden] {
   display: none;
@@ -53,24 +53,43 @@
   scrollbar-color: #dab4775c transparent;
 }
 .deck-side > .mast {
-  margin-bottom: clamp(25px, 6.2vh, 84px);
+  margin-bottom: clamp(25px, 5.5vh, 78px);
+  font: 800 clamp(31px, 3.07vw, 58px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -0.018em;
+  text-shadow:
+    0 4px #09153b,
+    0 6px 16px #00103285;
+  transform: rotate(-2deg);
+}
+.deck-side .mast b {
+  color: var(--gold);
+  font-weight: inherit;
+}
+.deck-side .mast span {
+  transform: skew(-7deg);
+}
+.deck-side .rose {
+  filter: drop-shadow(0 3px 0 #091538);
+  transform: rotate(15deg);
+  flex-shrink: 0;
 }
 .deck-side:has(.deck-tabs:nth-child(3)) > .mast {
   margin-bottom: 3vh;
 }
 #dispatch label {
   display: block;
-  color: #ecc880;
-  font: 600 14px var(--display);
+  color: #88ede6;
+  font: 700 15px var(--display);
   letter-spacing: 2.9px;
   margin: 0 0 13px;
   text-transform: uppercase;
 }
 #dispatch button {
-  color: #dfded2;
-  background: #0c181c7a;
+  color: #f3f8ff;
+  background: #091b44b3;
   font: 600 16px Barlow;
-  border: 1px solid #c5cfbb49;
+  border: 1px solid #86dafa63;
   border-radius: 3px;
   transition:
     color 0.2s,
@@ -79,13 +98,13 @@
 }
 #dispatch button.chosen,
 #dispatch button:not(:disabled):hover {
-  background: linear-gradient(115deg, #59492f99, #af854024);
-  border-color: #deb16c;
+  background: linear-gradient(110deg, #0f668a, #144578);
+  border-color: var(--gold);
   color: var(--gold);
 }
 #dispatch .deck-tabs {
   display: flex;
-  gap: 0;
+  gap: 5px;
   margin: 0 0 clamp(18px, 3.5vh, 46px);
 }
 #dispatch .deck-tabs + .deck-tabs {
@@ -97,12 +116,20 @@
   min-height: 46px;
   padding: 10px;
   border-radius: 0;
+  font: 700 17px var(--display);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  transform: skew(-5deg);
 }
 #dispatch .deck-tabs button + button {
   margin-left: -1px;
 }
 #dispatch .deck-tabs .chosen {
   z-index: 1;
+  background: #75efda;
+  color: #081f47;
+  border-color: #dcfff9;
+  box-shadow: 0 3px #1e939e;
 }
 .class-list {
   display: grid;
@@ -119,12 +146,32 @@
   position: relative;
 }
 #dispatch .class-list button.chosen {
-  background: linear-gradient(105deg, #8e6a354a, #b786444d);
-  box-shadow: inset 3px 0 var(--gold);
+  border-color: #ffe496;
+  background: linear-gradient(112deg, #136392 10%, #224e85 57%, #14376e);
+  box-shadow:
+    inset 5px 0 var(--gold),
+    inset 0 0 0 1px #ffd563,
+    0 5px 12px #05162b44;
+}
+#dispatch .class-list button::after {
+  content: '';
+  position: absolute;
+  right: 12%;
+  width: 24%;
+  inset-block: 0;
+  background: linear-gradient(
+    119deg,
+    transparent 30%,
+    #ccfbff0a 30% 34%,
+    transparent 34% 37%,
+    #ccfbff0a 37% 63%,
+    transparent 63%
+  );
+  pointer-events: none;
 }
 .elevation {
   width: clamp(57px, 5.5vw, 105px);
-  color: #b3b7a9;
+  color: #a8d3ed;
 }
 .chosen .elevation {
   color: var(--gold);
@@ -138,7 +185,7 @@
 .class-list small {
   display: block;
   font: 500 14px Barlow;
-  color: #cbd0c7;
+  color: #c3e4ff;
   margin-top: 4px;
   letter-spacing: 0.04em;
 }
@@ -156,19 +203,22 @@
   color: #11211d;
 }
 #dispatch .embark {
-  background: linear-gradient(105deg, #f3d398, #dcab5e);
-  border: 1px solid #ffe4b0;
-  color: #212419;
+  background: linear-gradient(174deg, #ffe574 43%, #ffd03e 44%, #ffb825);
+  border: 2px solid #fff4aa;
+  color: #181c43;
   display: flex;
   justify-content: space-between;
   padding: 0 21px;
   width: 100%;
   height: clamp(51px, 6.8vh, 72px);
-  font: 700 18px var(--title);
+  font: 800 23px var(--display);
+  text-transform: uppercase;
   letter-spacing: 0.03em;
-  box-shadow: 0 5px 18px #0002;
+  box-shadow:
+    0 5px #cc6d21,
+    0 9px 21px #0011335c;
 }
-#dispatch .embark:hover:not(:disabled) {
+#dispatch .embark:not(:disabled):hover {
   color: #291d0d;
   background: #ffe4a6;
 }
@@ -222,7 +272,7 @@
   border: none;
   background: none;
   width: 100%;
-  color: #f4d29a;
+  color: #ffdd87;
   margin-top: 6px;
 }
 #dispatch .landmark {
@@ -235,7 +285,10 @@
   font: 600 15px var(--display);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-shadow: 0 1px 6px #051521;
+  padding: 8px 20px;
+  background: linear-gradient(105deg, #092656ee, #0b2a51a8);
+  border-bottom: 2px solid #ffd355;
+  transform: skew(-5deg);
 }
 .landmark svg {
   color: var(--gold);
@@ -245,13 +298,15 @@
   bottom: 6.6vh;
   left: 66.6%;
   transform: translateX(-50%);
-  text-shadow: 0 2px 7px #0a151b;
+  text-shadow:
+    0 3px 0 #0a1e43,
+    0 1px 12px #0c183b;
   white-space: nowrap;
   text-align: center;
 }
 .class-caption h2 {
   margin: 8px 0 11px;
-  font: 600 clamp(32px, 3.45vw, 69px)/1.12 var(--title);
+  font: 700 clamp(32px, 3.45vw, 69px)/1.12 var(--title);
   letter-spacing: 0.04em;
 }
 .class-caption > div {
@@ -357,7 +412,7 @@
   gap: 5px;
 }
 .stations button {
-  background: #102123bc;
+  background: #091c41d6;
   gap: 7px;
   font-size: 14px;
   padding: 8px 10px;
@@ -406,7 +461,7 @@
 }
 #hud .primary,
 .panel .primary {
-  background: #eac27e;
+  background: linear-gradient(170deg, #ffe370 40%, #ffbd2e);
 }
 #hud .hints > div {
   font-size: 13px;
@@ -418,7 +473,7 @@
 .panel {
   border: 1px solid #f4d39960;
   border-radius: 6px;
-  background: linear-gradient(155deg, #1f3133f9, #0b181bfa);
+  background: linear-gradient(155deg, #153961fb, #0b1637fc);
   box-shadow: 0 17px 50px #0007;
 }
 .panel h1 {
@@ -432,7 +487,7 @@
   font-size: 18px;
 }
 #slots .active {
-  background: linear-gradient(#1c2828e3, #67461de8);
+  background: linear-gradient(#095567ea, #15677efa);
 }
 @media (max-height: 800px) {
   .deck-side {
@@ -488,7 +543,7 @@
 }
 @media (max-width: 880px) {
   .deck-side {
-    background: #0b1919c7;
+    background: #04122bc7;
     padding: 16px;
     justify-content: safe center;
   }

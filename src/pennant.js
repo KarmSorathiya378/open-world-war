@@ -12,7 +12,7 @@ export function billow(time, wind = 0.14) {
     const phase = u * 8.5 - time * 3.7
     const ripple = Math.sin(phase + 0.7 * v)
     const tip = Math.max(0, u - 0.72)
-    const x = u - 0.05 * u * ripple - 0.51 * tip * (1 - 2 * Math.abs(v))
+    const x = u - 0.05 * u * ripple - 0.79 * tip * (1 - 2 * Math.abs(v))
     const y = v - 0.11 * u + 0.061 * u * Math.sin(phase * 0.81 + 1.7)
     const z = u * (0.136 * ripple + 0.038 * Math.sin(phase * 2.3 - v)) * (0.8 + wind * 1.35)
     position.setXYZ(i, x, y, z)
@@ -34,9 +34,14 @@ export function pennant(parent, color, x, y, z, width = 2.12) {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <color_fragment>',
       `
-      float d = abs(vUv.x-.29)*2.+abs(vUv.y-.5);
-      if(d<.32 && d>.137) diffuseColor.rgb*=.092;
-      if(abs(vUv.y-.5)>.436 || vUv.x<.055) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.69,.22),.68);
+      vec2 p=abs(vec2((vUv.x-.325)*2.,vUv.y-.5));
+      float star=min(p.x*2.4+p.y,p.x+p.y*2.4);
+      float ring=length(p);
+      float ink=1.-smoothstep(.32,.346,star);
+      ink=max(ink,1.-smoothstep(.016,.029,abs(ring-.218)));
+      vec3 emblem=mix(vec3(.043,.017,.094),vec3(1.,.93,.46),1.-smoothstep(.047,.069,ring));
+      diffuseColor.rgb=mix(diffuseColor.rgb,emblem,ink);
+      if(p.y>.431 || vUv.x<.047) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.79,.32),.9);
     `,
     )
   }

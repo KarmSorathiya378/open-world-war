@@ -8,6 +8,8 @@ The walking lodge, animated machinery, procedural scenery, combat rules, interfa
 
 [Sea of Thieves — Sail Together](https://www.seaofthieves.com/sail-together) informed the crew-size options, choice of open or invited crews and division of steering, gunnery and repairs. This project uses its own walking houses, interface, lobby protocol, game code and visual design.
 
+The 0.8 art update uses original geometry, shaders and procedural patterns. The compass design, moving clouds, wildflowers, foliage, waves and birds are drawn in code. The sky photograph supplies ambient light and reflections on materials. The visible sky is generated at runtime.
+
 ## Poly Haven
 
 [Poly Haven's asset license](https://polyhaven.com/license) makes its assets available under CC0. The renderer uses these photographic sources. The five ground, timber and slate files are accompanied by matching 1K OpenGL normal maps with the suffix `_nor_gl.jpg`. The water shader also uses the Dirt Aerial 02 normals.

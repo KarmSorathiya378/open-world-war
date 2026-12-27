@@ -4,12 +4,12 @@ import { kit } from './rig.js'
 import { markets, distance } from './land.js'
 import { merchants } from './trade.js'
 
-const oak = 0x543221,
-  dark = 0x351f18,
-  copper = 0xd09345,
-  iron = 0x303941,
+const oak = 0x773c27,
+  dark = 0x452337,
+  copper = 0xf39c36,
+  iron = 0x384674,
   linen = 0xffe1ac
-const colors = [0x257b77, 0xb84429, 0x658441]
+const colors = [0x079798, 0xe63621, 0x63a535]
 const sides = [-1, 1]
 
 function sign(parent, x, y, i) {
@@ -136,7 +136,7 @@ function arcade() {
           )
       // Slate gable and fascia boards
       box(
-        [0x456369, 0x93453a, 0x626e4e][i],
+        [0x127998, 0xc3392a, 0x38866c][i],
         x + 1.5 * side,
         5.44 + high,
         -0.48,

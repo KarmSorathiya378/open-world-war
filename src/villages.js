@@ -3,9 +3,9 @@ import { maps } from './environment.js'
 import { kit } from './rig.js'
 import { height, millSites, cottages } from './land.js'
 
-const oak = 0x543221,
-  trim = 0x351f18,
-  brass = 0xd09345,
+const oak = 0x773c27,
+  trim = 0x452337,
+  brass = 0xf39c36,
   sides = [-1, 1]
 
 function cottage(roof, shutters, plaster) {

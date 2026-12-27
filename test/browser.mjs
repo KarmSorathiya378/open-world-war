@@ -66,7 +66,22 @@ try {
   }
   const frame = () => page.evaluate(() => window.nextFrame())
   const tap = (selector) => page.locator(selector).evaluate((el) => el.click())
+  // Let the compositor finish the first WebGL frame before capturing the deck.
+  if (process.env.CAPTURES) await frame()
   await snap('selection')
+  for (const [size, name] of [
+    [1, 'Hearthwood'],
+    [2, 'Ironcrest'],
+    [0, 'Kestrel'],
+  ]) {
+    await tap('[data-command="size ' + size + '"]')
+    assert.equal(await page.locator('.class-caption h2').textContent(), name)
+    assert.equal(await page.locator('.class-list .chosen strong').textContent(), name)
+    if (process.env.CAPTURES && size) {
+      await frame()
+      await snap(name.toLowerCase())
+    }
+  }
   assert.equal(await page.locator('.class-list button').count(), 3)
   await tap('[data-command="start"]')
   await frame()

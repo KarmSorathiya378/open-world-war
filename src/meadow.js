@@ -27,7 +27,7 @@ export function plantTile(i, j, place) {
     const length =
       (1 + region.marsh * 0.51) * (0.17 + r() * 0.34) * (0.52 + patch) * (0.5 + 0.5 * ease(3.5, 6, d))
     place('grass', x, y, z, angle, length, grove, region)
-    if (r() < 0.21 && patch > 0.58) place('flowers', x, y, z, angle, length + 0.08, patch)
+    if (r() < 0.29 && patch > 0.51) place('flowers', x, y, z, angle, length + 0.08, patch)
   }
 }
 
@@ -44,8 +44,8 @@ function clump(kind) {
     // Five cupped petals around a central floret, tilted toward the sky.
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 0.4,
-        x = 0.18 * Math.cos(a),
-        z = 0.18 * Math.sin(a)
+        x = 0.24 * Math.cos(a),
+        z = 0.24 * Math.sin(a)
       vertex(0, 1, 0, 0.68)
       vertex(x - z * 0.43, 1.06 + z * 0.65, z + x * 0.43, 1.82)
       vertex(x + z * 0.43, 1.06 + z * 0.65, z - x * 0.43, 1.45)
@@ -60,7 +60,7 @@ function clump(kind) {
         dz = Math.sin(angle)
       const x = (r() - 0.5) * 0.52,
         z = (r() - 0.5) * 0.52
-      const width = reed ? 0.021 : 0.046,
+      const width = reed ? 0.034 : 0.08,
         lean = 0.12 + r() * (reed ? 0.2 : 0.54)
       const h = 0.49 + r() * 0.62
       vertex(x - width * dz, -0.19, z + width * dx, 0.14)
@@ -119,14 +119,14 @@ export function meadow(scene, wind, focus) {
   const meshes = { grass: clump('grass'), reeds: clump('reeds'), flowers: clump('flowers') }
   const matrix = new T.Matrix4()
   const palette = {
-    grass: [0xc2b652, 0x749746],
-    reeds: [0xba903e, 0x74822e],
-    flowers: [0xffb719, 0xfff3c8, 0xc9a1ff],
+    grass: [0xdeed38, 0x39b64d],
+    reeds: [0xffc636, 0x1da56c],
+    flowers: [0xff9e07, 0xfff6de, 0xb667ff],
   }
   for (const key in palette) palette[key] = palette[key].map((c) => new T.Color(c))
   const tint = new T.Color(),
-    ochre = new T.Color(0xbd7629),
-    jade = new T.Color(0x50845b)
+    ochre = new T.Color(0xff7621),
+    jade = new T.Color(0x27cb79)
   const pool = new Map()
   function tile(i, j) {
     const key = i + ',' + j
@@ -151,7 +151,7 @@ export function meadow(scene, wind, focus) {
     for (const batch of Object.values(parts)) batch.count = 0
     plantTile(i, j, (kind, x, y, z, angle, h, patch, region) => {
       const batch = parts[kind]
-      const width = kind === 'grass' ? 0.52 : h
+      const width = kind === 'grass' ? 0.69 : h * 1.17
       matrix.makeRotationY(angle)
       matrix.scale(scale.set(width, h, width))
       matrix.setPosition(x, y, z)
@@ -162,7 +162,7 @@ export function meadow(scene, wind, focus) {
         tint
           .copy(colors[0])
           .lerp(colors[1], patch)
-          .multiplyScalar(0.59 + 0.35 * Math.sin(angle) ** 2)
+          .multiplyScalar(0.74 + 0.41 * Math.sin(angle) ** 2)
       if (region)
         tint.lerp(ochre, region.grove * 0.55 + region.mesa * 0.9).lerp(jade, region.marsh * 0.74)
       batch.setColorAt(batch.count++, tint)

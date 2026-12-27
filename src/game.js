@@ -82,7 +82,7 @@ export const classes = [
     speed: 1.16,
     berths: 2,
     crates: 3,
-    roof: 0x408684,
+    roof: 0x0091a1,
   },
   {
     name: 'Hearthwood',
@@ -92,7 +92,7 @@ export const classes = [
     speed: 1,
     berths: 3,
     crates: 5,
-    roof: 0xc45133,
+    roof: 0xeb4521,
   },
   {
     name: 'Ironcrest',
@@ -102,7 +102,7 @@ export const classes = [
     speed: 0.82,
     berths: 4,
     crates: 8,
-    roof: 0x46577e,
+    roof: 0x7157c7,
   },
 ]
 export const hull = (p) => classes[p.size].hull + (owned(p, 'frame') ? 200 : 0)

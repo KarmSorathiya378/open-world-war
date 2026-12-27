@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { gulls } from './wildlife.js'
 import { meadow } from './meadow.js'
-import { woodland, windAndClearance, sceneryBatches } from './woodland.js'
+import { woodland, sceneryBatches } from './woodland.js'
 import { badlands } from './badlands.js'
 import { trailAt, villages } from './routes.js'
 import { precipitation } from './precipitation.js'
@@ -31,7 +32,6 @@ function load(file, linear = false) {
   return t
 }
 export const maps = {
-  grass: load('aerial_grass_rock'),
   dirt: load('dirt_aerial_02'),
   stone: load('rock_wall_08'),
   roof: load('red_slate_roof_tiles_01'),
@@ -45,6 +45,49 @@ export const maps = {
   rockNormal: load('rock_wall_08_nor_gl', true),
   dirtNormal: load('dirt_aerial_02_nor_gl', true),
   grassNormal: load('aerial_grass_rock_nor_gl', true),
+}
+// Hand-shaped dabs on a repeating tile. Layer three different
+// stroke sizes so paths, broad slopes and nearby foliage can share the pattern.
+function brushMap() {
+  const size = 512,
+    canvas = document.createElement('canvas'),
+    r = rng(846)
+  canvas.width = canvas.height = size
+  const c = canvas.getContext('2d')
+  c.fillStyle = '#808080'
+  c.fillRect(0, 0, size, size)
+  for (let scale = 0; scale < 3; scale++) {
+    for (let i = 0; i < [320, 1150, 2400][scale]; i++) {
+      const x = r() * size,
+        y = r() * size,
+        a = r() * 0.93 - 0.4
+      const w = [75, 24, 8][scale] * (0.3 + r()),
+        h = w * (0.08 + r() * 0.29)
+      const b = 55 + 140 * r()
+      c.fillStyle = 'rgba(' + b + ',' + b + ',' + b + ',' + [0.64, 0.47, 0.33][scale] + ')'
+      for (const dx of [0, x < size / 2 ? size : -size])
+        for (const dy of [0, y < size / 2 ? size : -size]) {
+          if (
+            (dx && Math.abs(x + dx - size / 2) > size / 2 + w) ||
+            (dy && Math.abs(y + dy - size / 2) > size / 2 + w)
+          )
+            continue
+          c.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), x + dx, y + dy)
+          c.beginPath()
+          c.moveTo(-w, 0)
+          c.lineTo(-w * 0.35, -h)
+          c.lineTo(w, -h * 0.6)
+          c.lineTo(0.62 * w, 0)
+          c.lineTo(w * 0.83, h * 0.25)
+          c.lineTo(-w * 0.74, h)
+          c.fill()
+        }
+    }
+  }
+  const tex = new T.CanvasTexture(canvas)
+  tex.wrapT = tex.wrapS = T.RepeatWrapping
+  tex.anisotropy = 2
+  return tex
 }
 function ground(scene, light) {
   // Preserve the original 3.47 m sampling pitch while adding more edge tiles.
@@ -74,15 +117,15 @@ function ground(scene, light) {
       forest = noise(0.029 * x + 11, 0.029 * z),
       v = noise(x * 0.093, z * 0.093)
     const path = 1 - ease(2.7, 5.6, d + v * 1.25)
-    const c = color('#a5aa4e')
-      .lerp(color('#51893f'), forest)
-      .lerp(color('#31643c'), v * 0.55)
-    c.lerp(color('#ad753e'), grove * 0.63)
-      .lerp(color('#418061'), marsh * 0.81)
-      .lerp(color('#ce804c'), mesa)
+    const c = color('#bbde34')
+      .lerp(color('#44b744'), forest)
+      .lerp(color('#119462'), v * 0.55)
+    c.lerp(color('#eb7928'), grove * 0.81)
+      .lerp(color('#14b087'), marsh * 0.81)
+      .lerp(color('#f38a45'), mesa)
       .lerp(color('#809498'), alpine)
-    c.multiplyScalar(0.6 + 0.52 * noise(x / 14, z / 14) + 0.19 * v)
-    c.lerp(color('#c59d73'), Math.max(path, 1 - ease(0.25, 2.3, y)))
+    c.multiplyScalar(0.59 + 0.54 * noise(x / 14, z / 14) + 0.19 * v)
+    c.lerp(color('#f2b46b'), Math.max(path, 1 - ease(0.25, 2.3, y)))
     colors.push(c.r, c.g, c.b)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -92,7 +135,7 @@ function ground(scene, light) {
   const feet = Array.from({ length: 4 }, () => new T.Vector3())
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
-    map: maps.grass,
+    map: brushMap(),
     roughness: 0.91,
     envMapIntensity: 0.19,
   })
@@ -118,36 +161,37 @@ function ground(scene, light) {
           '#include <map_fragment>',
           `
     vec2 st=vMapUv;
-    vec3 grass=texture2D(map,st*.099).rgb;
+    float paint=texture2D(map,st*.065).r;
+    float stroke=texture2D(map,st.yx*.227).r;
+    vec3 grass=vec3(paint*.24);
     vec3 earth=texture2D(dirt,st*.083).rgb;
     vec3 stoneCol=texture2D(stone,st*.07).rgb;
-    float path = smoothstep(.48,.84,vColor.r/(vColor.g+.01)-.43+grass.r*.85);
     float roadX=13.*sin(st.y/26.)+17.*sin(st.y/84.)-4.*sin(st.y/10.);
     roadX=roadX*(1.-smoothstep(795.,860.,abs(st.y)))-14.*(1.-smoothstep(13.,52.,abs(st.y-666.)));
-    float edge=min(abs(st.x-roadX),district.x)+grass.r*1.4+sin(st.y*.57+sin(st.x))*.29;
-    float tracks=smoothstep(.22,.81,abs(edge-1.75));
-    path=max(path,1.-smoothstep(3.4,5.0,edge));
+    float edge=min(abs(st.x-roadX),district.x)+paint*1.28+sin(st.y*.57+sin(st.x))*.23;
+    float tracks=smoothstep(.18,.68,abs(edge-2.1));
+    float path=1.-smoothstep(3.4,5.0,edge);
     vec3 slope = inverseTransformDirection(normalize(vNormal),viewMatrix);
-    float rocky = smoothstep(.15,.37,1.-slope.y+earth.r*.7);
+    float rocky = smoothstep(.21,.31,1.-slope.y+paint*.175);
     vec3 world = cameraPosition-transpose(mat3(viewMatrix))*vViewPosition;
     vec3 weights = pow(abs(slope),vec3(4.));
     weights /= dot(weights,vec3(1.));
     stoneCol = stoneCol*weights.y + texture2D(stone,world.zy*.074).rgb*weights.x
         + texture2D(stone,world.xy*.074).rgb*weights.z;
-    diffuseColor.rgb*=mix(vec3(.23+grass.g*5.3+texture2D(map,st*.37).r*1.7), vec3(.27+earth.r*3.15),path);
+    diffuseColor.rgb*=.53+.62*paint+.27*stroke+earth.r*.29;
     `,
         )
         .replace(
           '#include <color_fragment>',
           `
-    diffuseColor.rgb*=mix(vColor.rgb,vec3(.46,.26,.124)*(.54+tracks*.47),1.-smoothstep(3.2,5.17,edge));
+    diffuseColor.rgb*=mix(vColor.rgb,vec3(.765,.325,.123)*(.77+tracks*.25),1.-smoothstep(3.2,5.17,edge));
     float deposit=world.y+2.8*sin(st.x*.07+sin(st.y*.09))+.9*sin(st.y*.18)+stoneCol.r*4.;
-    float layers=sin(deposit*1.33+sin(deposit*.42)*1.8);
-    vec3 sandstone=mix(vec3(.34,.098,.037),vec3(.76,.40,.188),.49+.19*layers+.12*sin(deposit*3.7));
-    diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.15*mix(vec3(1.),sandstone*2.2,district.z),rocky);
-    float shade=.87+.15*sin(st.x*.032+sin(st.y*.048))*sin(st.y*.053+st.x*.034);
+    float layers=sin(deposit*.79+sin(deposit*.42)*1.8);
+    vec3 sandstone=mix(vec3(.351,.032,.029),vec3(.92,.25,.071),.37+.27*layers+.08*sin(deposit*2.7));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.086,.076,.20)+stoneCol*.41+paint*.092,sandstone,district.z),rocky);
+    float shade=.83+.12*sin(st.x*.032+sin(st.y*.048))*sin(st.y*.053+st.x*.034);
     float bank = 1.-smoothstep(.05,2.1,world.y+grass.r*.95);
-    vec3 gravel = (vec3(.27,.218,.155)+stoneCol*.93)*(.62+earth.r*2.1);
+    vec3 gravel = vec3(.94,.68,.33)*(.54+stroke*.52+earth.r*.79);
     diffuseColor.rgb = mix(diffuseColor.rgb, gravel, bank);
     diffuseColor.rgb *= .55+.45*smoothstep(0.,.53,world.y+earth.r*.62);
     // Dark wheel ruts hold water longer. Snow collects on gentle slopes above the shoreline.
@@ -159,7 +203,7 @@ function ground(scene, light) {
     powder *= 1.-(1.-smoothstep(2.9,5.,edge))*(.08+.33*(1.-tracks));
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.74,.82,.92)*(.82+.86*grass.g),powder);
     float clouds=texture2D(vapor,st*.00145+vec2(-.0021,.0008)*skyTime).r;
-    shade *= 1.-.32*smoothstep(.32,.76,clouds)*smoothstep(.02,.4,cloud);
+    shade *= 1.-(.2+.17*cloud)*smoothstep(.39,.71,clouds);
     diffuseColor.rgb *= shade * vShade;
     // Local contact occlusion follows the suspension, even beyond the shadow map.
     vec2 center = st-hull.xy;
@@ -187,7 +231,7 @@ function ground(scene, light) {
           `
     vec3 fine=mix(texture2D(grassN,st*.099).xyz,texture2D(dirtN,st*.083).xyz,path);
     fine=mix(fine,texture2D(rockN,st*.07).xyz,rocky)*2.-1.;
-    float strength=mix(.62,.18,smoothstep(18.,110.,length(vViewPosition)));
+    float strength=mix(.26,.062,smoothstep(18.,110.,length(vViewPosition)));
     normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y)*strength*(1.-.86*pool-.42*powder));
     `,
         )
@@ -273,30 +317,41 @@ function ground(scene, light) {
 // Match the lake beds to the full-resolution ground grid, including partially submerged cells.
 function water(scene, terrain, light) {
   const shader = {
-    name: 'AlpineLake',
+    name: 'WindwardLake',
     uniforms: {
       ...Reflector.ReflectorShader.uniforms,
       time: { value: 0 },
-      sky: { value: null },
+
       ripple: { value: null },
       useMirror: { value: false },
       wakes: { value: [] },
     },
     vertexShader: `
  uniform mat4 textureMatrix;
+ uniform float time,breeze;
+ varying vec2 slope;
  varying vec4 projection;
  varying vec3 w;
  varying float depth;
  void main(){
    depth=-position.z;
    vec4 local=vec4(position.xy,0.,1.);
+   // The lake mesh shares the ground grid. Roll long swells across it,
+   // damping both displacement and gradient to zero at the waterline.
+   vec2 p=vec2(position.x,-position.y);
+   vec2 a=vec2(.31,.18), b=vec2(-.14,.51);
+   vec2 phase=vec2(dot(p,a),dot(p,b))-time*vec2(1.28,1.67);
+   vec2 amp=vec2(.18,.087)*smoothstep(.02,1.8,depth)*(.63+1.84*breeze);
+   local.z=dot(sin(phase),amp);
+   slope=-(a*cos(phase.x)*amp.x+b*cos(phase.y)*amp.y);
    projection=textureMatrix*local;
    w=(modelMatrix*local).xyz;
    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
  }
  `,
     fragmentShader: `
- uniform float time;uniform sampler2D sky,ripple,tDiffuse;
+ varying vec2 slope;
+ uniform float time;uniform sampler2D ripple,tDiffuse;
  uniform bool useMirror;
  uniform vec3 sunlight;
  uniform float dusk,day,cloud,rain,breeze,hazeDensity;
@@ -312,7 +367,7 @@ function water(scene, terrain, light) {
  float dist=distance(cameraPosition,w);
  float phase=dot(uv,vec2(1.3,2.7))+time*1.43+3.*swell.x+sin(uv.x*.63+uv.y*.27);
  vec2 wave=swell*.33+detail*.43+vec2(.016,.013)*sin(phase);
- wave*=.87+.87*breeze;
+ wave=wave*(.78+.85*breeze)+slope;
  float spray=0.;
  if(rain>.0 && dist<78.){
    vec2 cell=uv*1.48;
@@ -340,11 +395,13 @@ function water(scene, terrain, light) {
  vec3 n=normalize(vec3(wave.x,1.,wave.y));
  vec3 v=normalize(w-cameraPosition);
  vec3 r=reflect(v,n);
- // A fixed mip level avoids the longitude seam when reflected rays cross the panorama wrap.
- vec3 hue=textureLod(sky,vec2(.5-(atan(r.z,r.x)+2.2)/6.283,.5+asin(clamp(r.y,.012,1.))/3.14159),2.).rgb;
- float f=.11+.57*pow(1.-max(0.,dot(-v,n)),4.);
- vec3 bed=mix(vec3(.16,.47,.38),vec3(.009,.109,.166),smoothstep(.0,2.45,depth+detail.x*.45));
- vec3 reflection=hue*mix(vec3(.39,.69,.89),vec3(1.,.52,.32),dusk);
+ float crest=smoothstep(.001,.17,w.y+.73*swell.x+.44*detail.x);
+ float f=.081+.32*pow(1.-clamp(dot(-v,n),.0,1.),3.);
+ vec3 shallows=mix(vec3(.034,.89,.63),vec3(.003,.48,.56),smoothstep(.0,1.65,depth));
+ vec3 bed=mix(shallows,vec3(.001,.08,.275),smoothstep(.72,3.25,depth+detail.x*.57));
+ bed+=vec3(.0,.174,.164)*crest;
+ vec3 reflection=mix(vec3(.15,.65,1.),vec3(.01,.21,.79),smoothstep(.1,.7,r.y));
+ reflection=mix(reflection,vec3(1.,.34,.22),dusk);
  bed*=mix(vec3(1.),vec3(.88,.61,.69),dusk);
  vec3 lightLevel=mix(vec3(.045,.09,.195),vec3(1.),day)*(1.-.66*cloud);
  bed*=lightLevel;
@@ -354,15 +411,27 @@ function water(scene, terrain, light) {
     vec2 edge=smoothstep(vec2(.0),vec2(.04),min(st,1.-st));
     vec3 image=texture2D(tDiffuse,clamp(st,.001,.999)).rgb;
     reflection=mix(reflection,min(image,vec3(2.2))*vec3(.74,.87,.96),edge.x*edge.y);
-    f=min(.87,f+.2);
+    f=min(.71,f+.12);
  }
  vec3 c=mix(bed,reflection,f);
  float gleam=clamp(dot(r,sunlight),0.,1.);
  vec3 beam=mix(vec3(.32,.6,1.),mix(vec3(1.,.94,.78),vec3(1.,.56,.23),dusk),day);
  c+=beam*(1.-cloud)*smoothstep(0.,.13,sunlight.y)*(.24*pow(gleam,22.)+3.7*pow(gleam,470.));
  c+=spray*lightLevel*vec3(.56,.74,.83);
- float foam=1.-smoothstep(.012,.14,abs(depth+.04*sin(phase)+.24*detail.x));
- c=mix(c,lightLevel*vec3(.7,.94,.89),foam*clamp(.36+swell.x*1.8,.07,.85));
+ // Split the surf into a bright lip and broken bands that wash up the beach.
+ float wash=depth+.065*sin(phase)+.21*detail.x+.28*swell.y;
+ float runup=.23+.114*sin(dot(uv,vec2(.72,.4))-time*1.74);
+ float foam=1.-smoothstep(.06,.16,wash);
+ foam+=1.-smoothstep(.013,.06,abs(wash-runup));
+ foam+=(1.-smoothstep(.017,.067,abs(wash-.49-runup)))*smoothstep(-.046,.04,detail.y+swell.x);
+ float ribbons=sin(uv.x*.81+uv.y*3.9+time*1.4+sin(uv.x*.64+time)+detail.x*5.);
+ float sparkle=smoothstep(.90,.995,ribbons)*smoothstep(.001,.085,swell.x+detail.x)*(.31+.69*crest);
+ float chop=sin(uv.x*.7+uv.y*1.81+time+2.*sin(uv.x*.39)+swell.x*11.);
+ sparkle+=smoothstep(.963,.995,chop)*smoothstep(.028,.152,slope.x+detail.y);
+ foam+=sparkle*(1.-smoothstep(91.,210.,dist));
+ foam+=smoothstep(.31,.54,w.y+.73*swell.x)*breeze;
+ c=mix(c,lightLevel*vec3(.81,1.,1.),clamp(foam,0.,1.));
+ c+=sparkle*beam*pow(gleam,6.)*2.4*(1.-cloud);
 
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
@@ -406,7 +475,6 @@ function water(scene, terrain, light) {
   const uniforms = lake.material.uniforms
   Object.assign(uniforms, light.uniforms)
   uniforms.wakes.value = Array.from({ length: 8 }, () => V(0, 0, -10))
-  uniforms.sky.value = maps.sky
   uniforms.ripple.value = maps.dirtNormal
   // Retain the last projection between updates. No extra scene pass on lower presets.
   const drawReflection = lake.onBeforeRender.bind(lake)
@@ -433,46 +501,6 @@ function water(scene, terrain, light) {
       high = quality === 2
     },
   }
-}
-// Build a cutout spruce from tiers of asymmetric, individually shaded boughs.
-function spruce(seed) {
-  const r = rng(seed),
-    canvas = document.createElement('canvas')
-  canvas.width = 384
-  canvas.height = 768
-  const c = canvas.getContext('2d', { willReadFrequently: true })
-  c.fillStyle = '#65513c'
-  c.beginPath()
-  c.moveTo(192, 0)
-  c.lineTo(201, 768)
-  c.lineTo(182, 768)
-  c.fill()
-  for (let j = 0; j < 58; j++) {
-    const t = 1 - j / 59,
-      y = t * 644 + 10
-    for (let s = 0; s < 6; s++) {
-      const angle = r() * 6.28,
-        dx = Math.cos(angle) * (28 + t * 161) * (0.5 + r() * 0.5),
-        dy = 17 + t * 62 * r() + Math.sin(angle) * 21
-      const b = 0.45 + r() * 0.33 + (0.28 - 0.26 * t) + Math.cos(angle) * 0.13
-      for (let a = 0; a < 42; a++) {
-        const k = a / 42,
-          xx = 192 + dx * k,
-          yy = y + dy * k - Math.pow(k, 5) * 25
-        const width = (5 + 18 * t) * (1 - k * 0.44)
-        const shade = b * (0.63 + r() * 0.57 + 0.16 * k)
-        c.fillStyle = `rgb(${shade * 109},${shade * 139},${shade * 89})`
-        c.beginPath()
-        c.moveTo(xx, yy - width * 0.53)
-        c.lineTo(xx + (r() - 0.45) * width * 2.5, yy + width * (0.34 + r() * 1.34))
-        c.lineTo(xx + width * (r() - 0.5), yy)
-        c.fill()
-      }
-    }
-  }
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  return map
 }
 function plants(scene, groundMesh, wind) {
   const focus = { value: V() }
@@ -567,45 +595,11 @@ function plants(scene, groundMesh, wind) {
     maps.stone,
     groundMesh.userData.shade,
   )
-  for (let i = 0; i < 3; i++) {
-    const list = trees[i].filter(clearing)
-    for (const [x, , z, h] of list) groundMesh.userData.shade(x, z, 3 + h * 0.39, 0.66)
-    const mesh = new T.InstancedMesh(
-      new T.PlaneGeometry(0.62, 1, 1, 3).translate(0, 0.5, 0),
-      new T.MeshLambertMaterial({ map: spruce(i + 100), side: T.DoubleSide, alphaTest: 0.42 }),
-      list.length * 3,
-    )
-    // Cull only trees between the camera and the player's deck.
-    mesh.material.onBeforeCompile = (shader) => {
-      windAndClearance(shader, wind, focus)
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n normal*=faceDirection;',
-      )
-    }
-    // Upward normals keep the cards equally lit regardless of viewing angle.
-    const normals = mesh.geometry.attributes.normal
-    for (let j = 0; j < normals.count; j++) normals.setXYZ(j, 0, 1, 0)
-    list.forEach(([x, y, z, h], idx) => {
-      const a = r() * 3,
-        c = color('#839e96')
-          .lerp(color('#dddf9c'), r())
-          .multiplyScalar(0.94 + r() * 0.48)
-      for (let j = 0; j < 3; j++) {
-        dummy.position.set(x, y - h * 0.07, z)
-        dummy.scale.setScalar(h)
-        dummy.rotation.set(0, a + (j * Math.PI) / 3, 0)
-        dummy.updateMatrix()
-        mesh.setMatrixAt(idx * 3 + j, dummy.matrix)
-        mesh.setColorAt(idx * 3 + j, c)
-      }
-    })
-    sceneryBatches(scene, mesh)
-  }
   woodland(
     scene,
     aspens.filter(clearing),
     bushes.filter(clearing),
+    trees.map((list) => list.filter(clearing)),
     groundMesh.userData.shade,
     wind,
     focus,
@@ -618,7 +612,7 @@ function plants(scene, groundMesh, wind) {
   }
   {
     const list = rocks.filter((v) => v[3] < 0.3 || clearing(v))
-    const mat = new T.MeshLambertMaterial({ flatShading: true, map: maps.stone })
+    const mat = new T.MeshLambertMaterial({ flatShading: true })
     const mesh = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), mat, list.length)
     list.forEach(([x, y, z, h], i) => {
       if (h > 0.7) groundMesh.userData.shade(x, z, 1.5 + h * 1.8, 0.65)
@@ -629,9 +623,9 @@ function plants(scene, groundMesh, wind) {
       mesh.setMatrixAt(i, dummy.matrix)
       mesh.setColorAt(
         i,
-        color(0xffffff)
-          .lerp(color(0xff8c5b), biomeAt(x, z).mesa)
-          .multiplyScalar(1.4 + r() * 2.8),
+        color(0x70607c)
+          .lerp(color(0xb44827), biomeAt(x, z).mesa)
+          .multiplyScalar(0.82 + r() * 0.94),
       )
     })
     sceneryBatches(scene, mesh)
@@ -681,7 +675,7 @@ function fences(scene) {
 function airFleet(scene) {
   const fleet = []
   for (const [x, z] of [
-    [-154, -245],
+    [-275, -178],
     [62, -362],
     [-514, 295],
     [477, -377],
@@ -693,12 +687,12 @@ function airFleet(scene) {
       const u = dome.attributes.uv.getX(i),
         v = dome.attributes.uv.getY(i)
       const k = Math.floor((u + 0.0001) * 12)
-      const c = color((v > 0.25 && v < 0.3) || v > 0.93 ? 0xfcc063 : k % 2 ? 0xd26632 : 0xffdd9d)
+      const c = color((v > 0.25 && v < 0.3) || v > 0.93 ? 0xfcc063 : k % 2 ? 0xfa4915 : 0xffe697)
       colors.push(c.r, c.g, c.b)
     }
     dome.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     const balloon = new T.Mesh(dome, new T.MeshLambertMaterial({ vertexColors: true }))
-    balloon.scale.set(6.5, 8.4, 6.5)
+    balloon.scale.set(8.2, 10.3, 8.2)
     g.add(balloon)
     const cargo = new T.Mesh(new T.BoxGeometry(4, 2, 3), new T.MeshLambertMaterial({ color: 0x633d2b }))
     cargo.position.y = -11
@@ -740,6 +734,7 @@ export function landscape(scene) {
   const treeFocus = plants(scene, groundMesh, wind)
   const groves = scene.children.filter((o) => o.userData.grove)
   const airships = airFleet(scene)
+  const birds = gulls(scene)
   const waves = water(scene, groundMesh, light),
     grass = meadow(scene, wind, treeFocus)
   fences(scene)
@@ -751,15 +746,19 @@ export function landscape(scene) {
       if (!scene.environment && maps.sky.image) illuminate()
       for (const [j, g] of airships.entries()) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
-        g.position.y = 64 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
+        g.position.y = 82 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
       }
       light.update(treeFocus.set(p.x, height(p.x, p.z) + 4, p.z), t, climate)
       for (const batch of groves) {
         const { center, radius } = batch.boundingSphere
-        batch.visible =
-          Math.hypot(center.x - p.x, center.z - p.z) < radius + Math.min(960, 1.65 / scene.fog.density)
+        const distance = Math.hypot(center.x - p.x, center.z - p.z) - radius
+        batch.visible = distance < Math.min(960, 1.65 / scene.fog.density)
+        const lod = batch.userData.lod
+        if (lod && batch.visible)
+          batch.geometry = distance < [0, 100, 170][settings.quality] ? lod.near : lod.far
       }
       groundMesh.userData.focus(p.x, p.z)
+      birds(t, climate, settings.quality)
       showers(camera, p, inside, t, settings.quality, climate)
       waves.update(t, settings.quality)
       grass(p, settings.quality)

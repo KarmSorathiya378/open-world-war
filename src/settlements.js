@@ -4,16 +4,16 @@ import { kit } from './rig.js'
 import { pennant } from './pennant.js'
 import { height } from './land.js'
 
-const oak = 0x543221,
-  iron = 0x303941,
-  gold = 0xd09345,
-  beam = 0x351f18,
+const oak = 0x773c27,
+  iron = 0x384674,
+  gold = 0xf39c36,
+  beam = 0x452337,
   glow = 0xffda86
 const styles = {
-  alpine: { roof: 0x476578, wall: 0x985932, trim: 0xc43e27, spire: 0x416774 },
-  grove: { roof: 0x99372a, wall: 0xf2ca89, trim: 0x537345, spire: 0x52675c },
-  marsh: { roof: 0x35827d, wall: 0x98c2b2, trim: 0xd1563b, spire: 0x913732 },
-  mesa: { roof: 0x984023, wall: 0xeeb173, trim: 0x237272, spire: 0xa74a26 },
+  alpine: { roof: 0x215584, wall: 0x985932, trim: 0xc43e27, spire: 0x416774 },
+  grove: { roof: 0xcb3719, wall: 0xf2ca89, trim: 0x537345, spire: 0x52675c },
+  marsh: { roof: 0x00968d, wall: 0x98c2b2, trim: 0xd1563b, spire: 0x913732 },
+  mesa: { roof: 0xbe4318, wall: 0xeeb173, trim: 0x237272, spire: 0xa74a26 },
 }
 const sides = [-1, 1]
 
@@ -86,6 +86,27 @@ function lodge(biome, variant) {
         -s * slope,
         'roof',
       )
+      // Slipped, overlapping courses with a gold lip on the eaves.
+      if (!snow) {
+        for (let j = 0; j < 6; j++) {
+          const t = (j + 0.5) / 6
+          const tile = new T.Color(roof).multiplyScalar(1.21 - 0.36 * t)
+          box(
+            tile,
+            s * (half * t + Math.sin(slope) * 0.19),
+            eave + (1 - t) * rise + 0.16,
+            0,
+            half / (6 * Math.cos(slope)) + 0.081,
+            0.125,
+            8.09,
+            0,
+            0,
+            -s * (slope - 0.068),
+            'roof',
+          )
+        }
+      }
+      box(gold, s * (half + 0.08), eave, 0, 0.12, 0.13, 8.23)
       if (snow)
         box(
           0xe2ecff,
@@ -142,6 +163,12 @@ function lodge(biome, variant) {
   box(beam, 0, base + 1.41, front + 0.02, 1.56, 2.82, 0.19)
   box(trim, 0, base + 1.33, front + 0.14, 1.27, 2.58, 0.16, 0, 0, 0, 'wood')
   ball(gold, 0.42, base + 1.36, front + 0.29, 0.17)
+  for (const s of sides) {
+    box(beam, 0.39 * s, base + 2.22, front + 0.247, 0.51, 0.078, 0.072, 0, 0, s * 0.25)
+    box(gold, 0.39 * s, base + 0.51, front + 0.247, 0.45, 0.072, 0.072, 0, 0, -s * 0.25)
+  }
+  box(beam, 0, base + 1.97, front + 0.282, 0.61, 0.61, 0.096, 0, 0, 0.785)
+  box(glow, 0, base + 1.97, front + 0.36, 0.42, 0.42, 0.07, 0, 0, 0.785, 'glow')
   box(oak, 0, base, front + 0.67, width + 0.13, 0.26, 1.62)
   const steps = salt ? 6 : 2
   for (let i = 0; i < steps; i++)
