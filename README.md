@@ -132,11 +132,13 @@ Use **Workshop → Weapons** to pick a mount and swap an installed weapon, or un
 
 ## Rendering
 
-Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. Lighting includes sky reflections, sunlight, shadows and filmic tone mapping. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and turns off shadows and meadow blades.
+Version 0.5 adds wind-blown aspens, wildflowers and shoreline reeds. Watch the lodge pennant move, follow the road to a village to see the windmills turn, or step into shallow water to send ripples across the lake. Each market has its own roof details, from Copperwind’s gold flags to Foxglove’s flowers. Hold **Y** near the stalls to see the clock and merchants move.
 
-![The Kestrel with an upgraded frame and garden in the High preset at sunset](docs/high.jpg)
+Three.js renders the playable scene in real time. The cabin has four labeled, moving gauges and a wheel that turns with steering input. Slate, planks, ground and metal use normal maps. The metal also uses a roughness map. The sky, shadows and lake highlights follow the same sun. Rock faces show through the snow on steep slopes. Shadows under the hull and feet follow the walker’s stance. The lakes use the terrain depth for shallow water, animated ripples and a foam edge. High adds planar reflections of the surrounding valley on hardware with floating-point color targets. Reflection updates are limited to 24 Hz independently of the frame rate. Set graphics to Low, Balanced or High under **Esc**. Low reduces pixel density and disables the sun shadow map and meadow plants. Soft ground shading remains.
 
-To see the scene above, set **Graphics** to **High** and switch **Time of day** to **Sunset** under **Esc**. Near the starting outpost, right-drag to frame the lake and use **H** to hide the HUD.
+![Sunset from the road beside Copperwind on the High preset](docs/high.jpg)
+
+To see the scene above, set **Graphics** to **High** and switch **Time of day** to **Sunset** under **Esc**. At the starting outpost, press **H** to hide the HUD. Right-drag to look across the lake.
 
 ## Development
 
@@ -150,6 +152,6 @@ To see the scene above, set **Graphics** to **High** and switch **Time of day** 
 | `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
 | `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
-The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` for a portable test with the high graphics preset. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
+The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to test sunset and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. Use HTTPS and WSS on the public internet.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.

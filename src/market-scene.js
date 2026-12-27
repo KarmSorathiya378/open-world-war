@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { pennant } from './pennant.js'
 import { kit } from './rig.js'
 import { markets, distance } from './land.js'
 import { merchants } from './trade.js'
@@ -70,27 +71,32 @@ function arcade() {
     box(0x844b26, x, 1.85, z + 0.16, 0.49, 0.64, 0.15)
     for (const s of sides) {
       ball(linen, x + s * 0.362, 1.98, z + 0.07, 0.225, 0.51, 0.305)
-      ball(skin, x + s * 0.35, 1.83, z + 0.3, 0.15, 0.16, 0.43)
-      ball(skin, x + s * 0.35, 1.86, z + 0.52, 0.185, 0.134, 0.17)
+      const arm = s > 0 ? kit() : { ball }
+      arm.ball(skin, x + s * 0.35, 1.83, z + 0.3, 0.15, 0.16, 0.43)
+      arm.ball(skin, x + s * 0.35, 1.86, z + 0.52, 0.185, 0.134, 0.17)
+      if (s > 0) pivot(group, arm, 'arm' + i, x + 0.35, 1.84, z + 0.111)
       box(copper, x + 0.18 * s, 2.15, z + 0.237, 0.047, 0.37, 0.04)
     }
     cyl(skin, x, 2.32, z, 0.19, 0.27, 'y', 'base')
-    ball(hair, x, 2.62, z - 0.05, 0.49, 0.58, 0.53)
-    ball(skin, x, 2.53, z + 0.106, 0.423, 0.47, 0.415)
+    const head = kit()
+    head.ball(hair, x, 2.62, z - 0.05, 0.49, 0.58, 0.53)
+    head.ball(skin, x, 2.53, z + 0.106, 0.423, 0.47, 0.415)
     for (const s of sides) {
-      ball(hair, x + s * 0.095, 2.58, z + 0.289, 0.109, 0.036, 0.045)
-      ball(iron, x + s * 0.095, 2.53, z + 0.295, 0.041, 0.038, 0.043)
-      ball(copper, x + s * 0.209, 2.47, z + 0.094, 0.043, 0.085, 0.054)
+      head.ball(hair, x + s * 0.095, 2.58, z + 0.289, 0.109, 0.036, 0.045)
+      head.ball(iron, x + s * 0.095, 2.53, z + 0.295, 0.041, 0.038, 0.043)
+      head.ball(copper, x + s * 0.209, 2.47, z + 0.094, 0.043, 0.085, 0.054)
     }
-    ball(skin, x, 2.49, z + 0.31, 0.074, 0.117, 0.086)
+    head.ball(skin, x, 2.49, z + 0.31, 0.074, 0.117, 0.086)
     if (i === 1) {
-      ball(hair, x, 2.35, z + 0.19, 0.41, 0.35, 0.32)
-      cyl(iron, x, 2.79, z, 0.55, 0.18)
-      cyl(copper, x, 2.735, z, 0.56, 0.046)
+      head.ball(hair, x, 2.35, z + 0.19, 0.41, 0.35, 0.32)
+      head.cyl(iron, x, 2.79, z, 0.55, 0.18)
+      head.cyl(copper, x, 2.735, z, 0.56, 0.046)
     } else {
-      ball(hair, x - 0.04, 2.9, z - 0.13, 0.29, 0.31, 0.31)
-      cyl(colors[i], x, 2.727, z, 0.511, 0.098, 'y', 'base')
+      head.ball(hair, x - 0.04, 2.9, z - 0.13, 0.29, 0.31, 0.31)
+      head.cyl(colors[i], x, 2.727, z, 0.511, 0.098, 'y', 'base')
     }
+    if (i !== 1) head.ball(0x854033, x, 2.426, z + 0.287, 0.1, 0.019, 0.024)
+    pivot(group, head, 'head' + i, x, 2.35, z)
   }
   // Trestles, planks, stepped approach.
   box(dark, 0, 0.34, 0, 17.94, 0.84, 5.8)
@@ -173,8 +179,13 @@ function arcade() {
           0,
           (-a * Math.PI) / 6,
         )
-      box(iron, x + 0.103, center + 0.079, 2.17, 0.064, 0.341, 0.04, 0, 0, -0.94)
-      box(iron, x - 0.049, center + 0.12, 2.17, 0.065, 0.263, 0.04, 0, 0, 0.39)
+      const minute = kit(),
+        hour = kit()
+      minute.box(iron, x + 0.103, center + 0.079, 2.17, 0.064, 0.341, 0.04, 0, 0, -0.94)
+      hour.box(iron, x - 0.049, center + 0.12, 2.17, 0.065, 0.263, 0.04, 0, 0, 0.39)
+      pivot(group, minute, 'minute', x, center, 2.17)
+      pivot(group, hour, 'hour', x, center, 2.17)
+      cyl(copper, x, center, 2.208, 0.095, 0.083, 'z')
     } else
       for (let n = 0; n < 4; n++) box(dark, x, center, 2.172, 0.9, 0.04, 0.05, 0, 0, (n * Math.PI) / 4)
     // Canopy, scallops and a gilded shop sign
@@ -251,17 +262,108 @@ function arcade() {
   }
   return finish(group)
 }
+
+// Keep each skyline within the existing stall footprint. The counters and signs stay in
+// the same places so all locations share the original aiming and collision rules.
+function localDetails(group, name) {
+  const { box, cyl, ball, finish } = kit()
+  for (const s of sides) {
+    const x = s * 6
+    if (name === 'Copperwind' || name === 'Reedhaven') {
+      const dock = name === 'Reedhaven'
+      cyl(oak, x, 7.31, 0, 0.1, 2.04, 'y', 'wood')
+      ball(copper, x, 8.32, 0, 0.21)
+      pennant(group, dock ? 0x2c84a7 : 0xe58525, x, 7.82, 0, 1.33)
+      if (dock) {
+        box(oak, x, 7.29, 0, 3.16, 0.11, 0.14)
+        for (const side of sides) {
+          cyl(iron, x + side * 1.38, 6.66, 0, 0.039, 1.23)
+          ball(0xe9d69b, x + side * 1.38, 6.19, 0, 0.35, 0.62, 0.35)
+          cyl(0xd3592c, x + side * 1.38, 6.19, 0, 0.374, 0.16)
+        }
+      } else {
+        for (let n = 0; n < 6; n++) {
+          const h = 5.89 - n * 0.183
+          for (const a of sides) box(copper, x + a * (0.71 + n * 0.27), h, 2.13, 0.09, 0.39, 0.085)
+        }
+      }
+    } else if (name === 'Northpass') {
+      box(oak, x, 6.38, -0.46, 1.97, 1.66, 1.85)
+      box(0xffc268, x, 6.96, -0.46, 1.83, 0.68, 1.9, 0, 0, 0, 'glow')
+      for (const a of sides) {
+        box(0x355372, x + 0.64 * a, 7.63, -0.46, 1.52, 0.14, 2.5, 0, 0, -a * 0.52, 'roof')
+        box(dark, x + a * 0.4, 6.99, 0.54, 0.097, 0.75, 0.089)
+      }
+    } else if (name === 'Eastbank') {
+      for (const a of sides) {
+        const top = 7.68 + 0.36 * a
+        cyl(iron, x + a * 0.88, top - 1.45, -1.15, 0.8, 2.9)
+        for (const d of [0, 0.24, 1.1]) cyl(copper, x + a * 0.88, top - d, -1.15, 0.93, 0.101)
+        cyl(dark, x + a * 0.88, top + 0.04, -1.15, 0.68, 0.028)
+      }
+    } else {
+      const flowers = name === 'Foxglove'
+      for (const a of sides) {
+        for (let j = 0; j < 6; j++) {
+          const dx = x + a * (0.52 + j * 0.43),
+            y = 6.09 - j * 0.294
+          if (flowers) {
+            ball(0x396338, dx, y, 2.16, 0.68, 0.49, 0.37)
+            for (let k = 0; k < 4; k++) {
+              const h = y + Math.sin(k * 1.6 + j) * 0.15
+              ball(k % 2 ? 0xff928c : 0xd23058, dx + 0.2 * Math.cos(k * 1.6), h, 2.32, 0.17)
+            }
+          } else {
+            const l = 0.24 + (j % 2) * 0.22
+            cyl(iron, dx, y - l * 0.5, 2.23, 0.027, l)
+            cyl(copper, dx, y - l, 2.23, 0.28, 0.066)
+            cyl(0xffc964, dx, y - l - 0.16, 2.23, 0.21, 0.29, 'y', 'glow')
+            cyl(copper, dx, y - l - 0.33, 2.23, 0.25, 0.049)
+          }
+        }
+      }
+    }
+  }
+  finish(group)
+}
+
+function pivot(group, parts, name, x, y, z) {
+  const joint = parts.finish(new T.Group())
+  for (const mesh of joint.children) mesh.geometry.translate(-x, -y, -z)
+  joint.position.set(x, y, z)
+  joint.name = name
+  group.add(joint)
+}
+
 export function createMarkets(scene) {
   const template = arcade()
   const groups = markets.map((m) => {
     const g = template.clone()
+    localDetails(g, m.name)
     g.position.set(m.x, m.y, m.z)
     g.rotation.y = m.angle
     scene.add(g)
-    return g
+    const heads = merchants.map((_, i) => g.getObjectByName('head' + i))
+    const arms = merchants.map((_, i) => g.getObjectByName('arm' + i))
+    const minute = g.getObjectByName('minute'),
+      hour = g.getObjectByName('hour')
+    return { g, heads, arms, minute, hour }
   })
-  return (p) =>
-    groups.forEach((g, i) => {
-      g.visible = distance(markets[i], p) < 315
+  return (p, time) =>
+    groups.forEach(({ g, heads, arms, minute, hour }, i) => {
+      const range = distance(markets[i], p)
+      g.visible = range < 315
+      if (range > 85) return
+      // The mechanical clock runs one game hour per minute of expedition time.
+      minute.rotation.z = (-time * Math.PI) / 30
+      hour.rotation.z = (-time * Math.PI) / 360
+      heads.forEach((head, j) => {
+        const t = time + 2.9 * j + i
+        head.rotation.y = 0.29 * Math.sin(t * 1.18)
+        head.rotation.x = 0.073 * Math.sin(t * 2.1)
+        const wave = range < 28 ? Math.max(0, Math.cos(t * 0.87)) ** 6 : 0
+        arms[j].rotation.x = -1.24 * wave
+        arms[j].rotation.y = wave * (0.33 + 0.38 * Math.sin(t * 8))
+      })
     })
 }

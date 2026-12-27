@@ -6,6 +6,8 @@ import { expedition, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
 import { createMarkets } from './market-scene.js'
+import { villages } from './villages.js'
+import { billow } from './pennant.js'
 import { goods } from './trade.js'
 import { height, clamp, wrap, distance, radius, blocked, marketNear, markets } from './land.js'
 import { makeUI } from './ui.js'
@@ -30,6 +32,7 @@ renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.06
 const env = landscape(scene)
+const updateVillages = villages(scene, env.groundMesh.userData.shade)
 const updateMarkets = createMarkets(scene)
 const settings = { quality: 1, sound: true, sunset: false }
 const fx = effects(scene, settings)
@@ -591,7 +594,12 @@ function handleEvents() {
       if (ev.owner === p.id) impact = ev.kind === 1 ? 0.08 : 0.35
       fx.blast(ev, p)
     }
-    if (ev.type === 'burst') fx.burst(ev, p)
+    if (ev.type === 'burst') {
+      if (ev.y <= 0 && height(ev.x, ev.z) < 0) {
+        env.splash(ev, w.time)
+        fx.spray(ev)
+      } else fx.burst(ev, p)
+    }
     if (ev.type === 'loot' && ev.id === p.id) {
       ui.toast('+40 crowns　 +45 timber　 +32 metal　 +7 gears')
       fx.sound('craft')
@@ -634,8 +642,14 @@ function pin(a, y, icon) {
   return `<div class="${icon}" style="left:${x}%;top:${h}%;--v:${a.hp ? (100 * a.hp) / (a.bot ? 470 : hull(a)) : 0}%">${Math.floor(distance(a, p))} m<i></i></div>`
 }
 const chest = crate()
-function drawEntities(dt) {
-  updateMarkets(p)
+function stepEffect(foot) {
+  if (foot.y < 0) env.splash(foot, w.time)
+  fx.step(foot)
+}
+function drawEntities(dt, time) {
+  billow(time)
+  updateVillages(p, time)
+  updateMarkets(p, time)
   let markers = ''
   for (const [id, rig] of rigs)
     if (
@@ -650,7 +664,7 @@ function drawEntities(dt) {
     if (!a.hp || distance(p, a) >= 230) continue
     if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p, a.size))
     const rig = rigs.get(a.id)
-    rig.update(a, w.time, dt, p === a ? fx.step : null)
+    rig.update(a, w.time, dt, p === a ? stepEffect : null)
     if ((a === p && (sight || inspecting() || view !== 'outside')) || (choosing && a !== p))
       rig.root.visible = false
     if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
@@ -659,6 +673,7 @@ function drawEntities(dt) {
       fx.smoke(rig.body.localToWorld(V(-1.39, 7.3, 0.57)), a.hp < 200)
     }
   }
+  env.contact(rigs.get(p.id))
   for (const mesh of boxes) if (mesh) mesh.visible = false
   for (const [i, c] of w.chests.entries()) {
     const d = distance(p, c)
@@ -681,7 +696,7 @@ function loop(now) {
   if (choosing) {
     placeCamera(dt, now)
     env.update(p, now * 0.001, settings)
-    drawEntities(dt)
+    drawEntities(dt, now * 0.001)
     fx.update(dt, w)
     renderer.render(scene, camera)
     if (!started) {
@@ -733,7 +748,7 @@ function loop(now) {
     ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
   env.update(p, w.time, settings)
-  const markers = drawEntities(dt)
+  const markers = drawEntities(dt, w.time)
   fx.update(dt, w)
   renderer.render(scene, camera)
   if (now - lastUI > 60 || !started) {

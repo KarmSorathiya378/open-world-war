@@ -71,8 +71,22 @@ export function effects(scene, settings) {
   function smoke(pos, dark = false) {
     puff(pos, V(-0.85 + Math.random() * 0.6, 1.12, 0.16), dark ? 0x241e1b : 0xdad5cc, 3.65, 2.5, 0.47)
   }
+  function spray({ x, z }) {
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3
+      puff(
+        V(x, 0.04, z),
+        V(Math.cos(a) * 1.6, 1 + Math.random() * 1.8, Math.sin(a) * 1.6),
+        0xdaefff,
+        0.55,
+        1.35,
+        0.72,
+      )
+    }
+  }
   function step(pos) {
     sound('step')
+    if (pos.y < 0) return spray(pos)
     puff(pos, V(0, 0.54, 0), 0xc8975a, 0.73, 2.8, 0.62)
   }
   function blast(b, p) {
@@ -191,5 +205,5 @@ export function effects(scene, settings) {
       if (b.kind === 2) puff(m.position, V(0, 0.4, 0), 0xe3d6c7, 0.45, 1, 0.64)
     }
   }
-  return { unlock, sound, step, smoke, blast, burst, fragments, update }
+  return { unlock, sound, step, spray, smoke, blast, burst, fragments, update }
 }

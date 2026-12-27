@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { pennant } from './pennant.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix } from './land.js'
 import { slots, deck, materials, scale, classes, guns } from './game.js'
@@ -460,24 +461,7 @@ function dress(g, i, enemy) {
   if (i === 2) {
     cyl(brass, 1.43, 5.97, 1.68, 0.096, 3.62)
     ball(gold, 1.43, 7.86, 1.68, 0.21)
-    for (let j = 0; j < 20; j++) {
-      const x = 1.5 + 0.101 * j,
-        y = 7.1 + 0.095 * Math.sin(j * 0.32)
-      box(
-        enemy ? 0xc32a25 : 0xffac19,
-        x,
-        y,
-        1.68 + 0.19 * Math.sin(j * 0.38),
-        0.127,
-        1.05 - Math.max(0, j - 13) * 0.081,
-        0.045,
-        0,
-        0.2 * Math.cos(j * 0.38),
-        0,
-      )
-    }
-    box(0x4e3829, 2.08, 7.19, 1.94, 0.44, 0.44, 0.035, 0, 0, 0.785)
-    box(0xffce55, 2.08, 7.19, 1.97, 0.22, 0.22, 0.04, 0, 0, 0.785)
+    pennant(g, enemy ? 0xc32a25 : 0xffac19, 1.43, 7.16, 1.68)
   }
   finish(g)
 }
