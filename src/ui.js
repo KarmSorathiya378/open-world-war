@@ -57,7 +57,10 @@ import { ShipWheel, Backpack, Apple } from 'lucide'
 import { goods, merchants, gold, unavailable } from './trade.js'
 import { dayModes, weatherModes, describeClimate } from './climate.js'
 import './market.css'
-import { height, road, radius, noise, clamp, markets, marketNear } from './land'
+import { biomeAt, regions, distance, clamp, marketNear, heading } from './land.js'
+import { villages } from './routes.js'
+import { bakeMap, radar, pickVillage, atlasPanel, metres } from './atlas.js'
+import './atlas.css'
 import './ui.css'
 import './deck.css'
 const $ = (id) => document.getElementById(id)
@@ -122,147 +125,12 @@ const controls = [
   ['H', 'Hide or show HUD'],
   ['Esc', 'Settings / resume'],
 ]
-function bakeMap() {
-  const map = document.createElement('canvas')
-  map.width = map.height = 720
-  const ctx = map.getContext('2d')
-  const pixels = ctx.createImageData(720, 720)
-  const k = 720 / (radius * 2)
-  for (let j = 0; j < 720; j++)
-    for (let i = 0; i < 720; i++) {
-      const x = (i - 360) / k,
-        z = (j - 360) / k,
-        h = height(x, z)
-      let b = clamp(0.96 + (h - height(x - 1, z - 1)) * 0.34, 0.54, 1.24)
-      if ((h * 2) % 6 < 0.45) b *= 0.78
-      const rgb =
-        h < 0.1
-          ? [60, 116, 131]
-          : Math.abs(x - road(z)) < 3
-            ? [197, 168, 114]
-            : noise(x / 22, z / 22) < 0.5
-              ? [66, 91, 61]
-              : [100, 117, 70]
-      const index = 4 * (j * 720 + i)
-      pixels.data[index] = rgb[0] * b
-      pixels.data[index + 1] = rgb[1] * b
-      pixels.data[index + 2] = rgb[2] * b
-      pixels.data[index + 3] = 255
-    }
-  ctx.putImageData(pixels, 0, 0)
-  return map
-}
-function radar(canvas, map, w, p, dir, full) {
-  const ctx = canvas.getContext('2d'),
-    s = canvas.width,
-    scale = s / (full ? 1960 : 250)
-  ctx.save()
-  ctx.fillStyle = '#1e302c'
-  ctx.fillRect(0, 0, s, s)
-  ctx.translate(s / 2, s / 2)
-  if (!full) ctx.rotate(-dir)
-  ctx.scale(scale, scale)
-  if (!full) ctx.translate(-p.x, -p.z)
-  ctx.drawImage(map, -radius, -radius, radius * 2, radius * 2)
-  ctx.strokeStyle = '#fff3'
-  ctx.lineWidth = 0.7 / scale
-  for (let j = -950; j < 951; j += 100) {
-    ctx.beginPath()
-    ctx.moveTo(j, -950)
-    ctx.lineTo(j, 950)
-    ctx.moveTo(-950, j)
-    ctx.lineTo(950, j)
-    ctx.stroke()
-  }
-  ctx.strokeStyle = '#f1e5b9aa'
-  ctx.lineWidth = 2 / scale
-  ctx.beginPath()
-  ctx.arc(0, 0, radius, 0, Math.PI * 2)
-  ctx.stroke()
-  for (const c of w.chests) {
-    if (c.ready > w.time) continue
-    ctx.save()
-    ctx.translate(c.x, c.z)
-    ctx.rotate(0.785)
-    ctx.fillStyle = '#ffd056'
-    ctx.strokeStyle = '#271e15'
-    ctx.lineWidth = 2 / scale
-    const d = (full ? 9 : 16) / scale
-    ctx.fillRect(-d / 2, -d / 2, d, d)
-    ctx.strokeRect(-d / 2, -d / 2, d, d)
-    ctx.restore()
-  }
-  for (const m of markets) {
-    ctx.save()
-    ctx.translate(m.x, m.z)
-    ctx.scale(1 / scale, 1 / scale)
-    if (!full) ctx.rotate(dir)
-    ctx.fillStyle = '#0a3436'
-    ctx.strokeStyle = '#86ffe0'
-    ctx.lineWidth = 2
-    ctx.beginPath()
-    ctx.moveTo(-13, -5)
-    ctx.lineTo(0, -15)
-    ctx.lineTo(13, -5)
-    ctx.lineTo(11, 10)
-    ctx.lineTo(-11, 10)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#9cffec'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 18px sans-serif'
-    ctx.fillText('¤', 0, 4)
-    if (full) {
-      ctx.font = 'bold 16px sans-serif'
-      ctx.lineWidth = 4
-      ctx.strokeStyle = '#0a2023'
-      ctx.strokeText(m.name, 0, -22)
-      ctx.fillStyle = '#cafff2'
-      ctx.fillText(m.name, 0, -22)
-    }
-    ctx.restore()
-  }
-  for (const a of w.actors)
-    if (p !== a && a.hp > 0) {
-      ctx.fillStyle = '#fb5b48'
-      ctx.strokeStyle = '#672922'
-      ctx.beginPath()
-      ctx.arc(a.x, a.z, (full ? 6 : 10) / scale, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.stroke()
-    }
-  ctx.translate(p.x, p.z)
-  ctx.scale(1 / scale, 1 / scale)
-  ctx.save()
-  ctx.rotate(dir)
-  ctx.beginPath()
-  ctx.moveTo(0, 0)
-  ctx.lineTo(-52, -97)
-  ctx.lineTo(52, -97)
-  ctx.fillStyle = '#ffffea3d'
-  ctx.fill()
-  ctx.restore()
-  ctx.rotate(p.yaw)
-  ctx.beginPath()
-  ctx.moveTo(0, -23)
-  ctx.lineTo(16, 17)
-  ctx.lineTo(0, 10)
-  ctx.lineTo(-16, 17)
-  ctx.closePath()
-  ctx.fillStyle = 'white'
-  ctx.strokeStyle = '#102126'
-  ctx.lineWidth = 3
-  ctx.fill()
-  ctx.stroke()
-  ctx.restore()
-}
 export function makeUI(api) {
   const hud = $('hud'),
     map = bakeMap()
   hud.innerHTML = `<div class="fade"></div>
  <section class="mast in-game">${emblem}<span id="location">Stonepine Valley</span><small><span id="mode"></span><span id="conditions"></span></small></section>
- <section id="nav"><div id="ticks"></div><div id="bearing"></div></section>
+ <section id="nav"><div id="ticks"></div><div id="bearing"></div><div id="waypoint" hidden>${ic(ArrowUp, 17)}<span></span></div></section>
  <section class="utils"><div class="stock" id="resources"></div><button data-do="online" id="online" title="Multiplayer" aria-label="Multiplayer">${ic(Users)}</button><button data-do="settings" title="Settings and controls (Esc)" aria-label="Settings">${ic(Settings, 22)}</button></section>
  <section class="lowerleft"><button id="radar" data-do="map" title="Valley map (M)"><canvas id="mini" width="368" height="368"></canvas><b id="north">N</b><kbd>M</kbd></button>
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
@@ -276,7 +144,8 @@ export function makeUI(api) {
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
   const overlay = $('overlay')
-  let panel = '',
+  let waypoint,
+    panel = '',
     tab = 0,
     selected = 0,
     cache = '',
@@ -494,8 +363,8 @@ export function makeUI(api) {
     }
     if (panel === 'map') {
       title = 'Valley map'
-      html =
-        '<canvas id="bigmap" width="760" height="760"></canvas><footer>North up　 •　 Mint houses are markets　 •　 Gold is salvage　 •　 Red is hostile</footer>'
+      label = regions[biomeAt(p.x, p.z).id].name
+      html = atlasPanel(p, waypoint)
     }
     if (['magazine', 'pantry', 'online'].includes(panel)) {
       title = { magazine: 'Ammunition', pantry: 'Pantry & stores', online: 'Your crew' }[panel]
@@ -522,6 +391,17 @@ export function makeUI(api) {
     overlay.innerHTML = `<div class="panel ${panel}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
   }
   function dispatch(e) {
+    const pin = e.target.closest('[data-do^="waypoint "]')
+    if (pin || e.target.id === 'bigmap') {
+      const target = pin ? villages[Number(pin.dataset.do.split(' ')[1])] : pickVillage(e.target, e)
+      if (target) {
+        waypoint = target === waypoint ? null : target
+        render()
+        const { w, p } = api.state()
+        radar($('bigmap'), map, w, p, 0, true, waypoint)
+      }
+      return
+    }
     const cmd = e.target.closest('[data-command]')
     if (cmd) {
       api.command(cmd.dataset.command, cmd)
@@ -580,7 +460,7 @@ export function makeUI(api) {
       open()
       toast('Out of trading range')
     }
-    if (panel === 'map') radar($('bigmap'), map, w, p, 0, true)
+    if (panel === 'map') radar($('bigmap'), map, w, p, 0, true, waypoint)
     if (
       panel === 'market' ||
       panel === 'workshop' ||
@@ -626,16 +506,16 @@ export function makeUI(api) {
       $('north').style.transform = 'rotate(' + -dir + 'rad) translateY(-415%) rotate(' + dir + 'rad)'
       prevKey = angle
     }
-    const loc =
-      p.x > 340
-        ? 'Copper Highlands'
-        : p.x < -340
-          ? 'Westmere'
-          : p.z > 310
-            ? 'Alder Basin'
-            : p.z < -340
-              ? 'Frostfall Pass'
-              : 'Stonepine Valley'
+    const town = villages.find((v) => distance(p, v) < 48)
+    const loc = town?.name ?? regions[biomeAt(p.x, p.z).id].name
+    $('waypoint').hidden = !waypoint
+    if (waypoint) {
+      const range = distance(p, waypoint)
+      $('waypoint').querySelector('span').textContent =
+        waypoint.name + ' · ' + (range < 29 ? 'Arrived' : metres(range))
+      $('waypoint').querySelector('svg').style.transform =
+        'rotate(' + (heading(p, waypoint) - dir) + 'rad)'
+    }
     $('versus').hidden = !w.duel
     $('countdown').hidden = !w.duel?.countdown
     if (w.duel) {
@@ -679,7 +559,7 @@ export function makeUI(api) {
           : 'Wheelhouse'
     $('station-walk').textContent = onFoot ? 'Take wheel' : 'Walk inside'
     $('online').className = w.multiplayer ? 'selected' : ''
-    radar($('mini'), map, w, p, dir, false)
+    radar($('mini'), map, w, p, dir, false, waypoint)
     const stash = p.stash.join('-')
     if (stash !== prevStock) {
       $('resources').innerHTML = stock(p.stash)

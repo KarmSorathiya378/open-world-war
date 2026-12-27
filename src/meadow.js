@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { height, road, noise, rng, markets, ease } from './land.js'
+import { height, roadDistance, biomeAt, noise, rng, markets, ease } from './land.js'
 
 const size = 24
 const extent = 2
@@ -11,7 +11,7 @@ export function plantTile(i, j, place) {
   for (let n = 0; n < attempts; n++) {
     const x = (i + r()) * size,
       z = (j + r()) * size
-    const d = Math.abs(x - road(z))
+    const d = roadDistance(x, z)
     if (d < 3.45 + r() * 1.42) continue
     const y = height(x, z)
     if (y < -0.37 || markets.some((m) => Math.abs(m.x - x) < 9 && Math.abs(m.z - z) < 9)) continue
@@ -22,8 +22,11 @@ export function plantTile(i, j, place) {
       if (patch > 0.38 && grove > 0.26) place('reeds', x, y, z, angle, 0.8 + r() * 0.83, grove)
       continue
     }
-    const length = (0.17 + r() * 0.34) * (0.52 + patch) * (0.5 + 0.5 * ease(3.5, 6, d))
-    place('grass', x, y, z, angle, length, grove)
+    const region = biomeAt(x, z)
+    if (region.alpine + region.mesa > 0.22 && r() < 0.93 * (region.alpine + region.mesa)) continue
+    const length =
+      (1 + region.marsh * 0.51) * (0.17 + r() * 0.34) * (0.52 + patch) * (0.5 + 0.5 * ease(3.5, 6, d))
+    place('grass', x, y, z, angle, length, grove, region)
     if (r() < 0.21 && patch > 0.58) place('flowers', x, y, z, angle, length + 0.08, patch)
   }
 }
@@ -121,7 +124,9 @@ export function meadow(scene, wind, focus) {
     flowers: [0xffb719, 0xfff3c8, 0xc9a1ff],
   }
   for (const key in palette) palette[key] = palette[key].map((c) => new T.Color(c))
-  const tint = new T.Color()
+  const tint = new T.Color(),
+    ochre = new T.Color(0xbd7629),
+    jade = new T.Color(0x50845b)
   const pool = new Map()
   function tile(i, j) {
     const key = i + ',' + j
@@ -144,7 +149,7 @@ export function meadow(scene, wind, focus) {
     entry.key = key
     const { parts } = entry
     for (const batch of Object.values(parts)) batch.count = 0
-    plantTile(i, j, (kind, x, y, z, angle, h, patch) => {
+    plantTile(i, j, (kind, x, y, z, angle, h, patch, region) => {
       const batch = parts[kind]
       const width = kind === 'grass' ? 0.52 : h
       matrix.makeRotationY(angle)
@@ -158,6 +163,8 @@ export function meadow(scene, wind, focus) {
           .copy(colors[0])
           .lerp(colors[1], patch)
           .multiplyScalar(0.59 + 0.35 * Math.sin(angle) ** 2)
+      if (region)
+        tint.lerp(ochre, region.grove * 0.55 + region.mesa * 0.9).lerp(jade, region.marsh * 0.74)
       batch.setColorAt(batch.count++, tint)
     })
     for (const batch of Object.values(parts)) {

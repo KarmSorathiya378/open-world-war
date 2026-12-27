@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { rng, noise } from './land.js'
+import { rng, noise, biomeAt } from './land.js'
 
 // One small cutout of a leafy branch, reused at different angles around the crown.
 function branchMap() {
@@ -114,6 +114,11 @@ export function woodland(scene, trees, shrubs, shade, wind, focus) {
       const tint = shrub
         ? new T.Color(0x54692e).lerp(new T.Color(0xb2ad48), random())
         : new T.Color(0x83ad4b).lerp(new T.Color(0xffb62c), Math.min(1, gold ** 3))
+      const { grove, marsh, mesa } = biomeAt(x, z)
+      tint
+        .lerp(new T.Color(gold > 0.62 ? 0xd44c1b : 0xff9a1a), grove * 0.92)
+        .lerp(new T.Color(0x428453), marsh * 0.9)
+        .lerp(new T.Color(0x8b8d4f), mesa * 0.92)
       dummy.position.set(x, y - (shrub ? 0.07 : 0), z)
       dummy.rotation.set(0, random() * 6.28, 0)
       dummy.scale.set(shrub ? h * 1.35 : h, h, shrub ? h * 1.35 : h)
@@ -155,6 +160,7 @@ export function sceneryBatches(scene, source) {
     batch.castShadow = batch.receiveShadow = true
     batch.computeBoundingSphere()
     batch.boundingSphere.radius += 1 // allow for wind displacement
+    batch.userData.grove = true
     scene.add(batch)
   }
 }
@@ -165,23 +171,24 @@ export function windAndClearance(shader, wind, focus) {
   shader.uniforms.windPower = wind.strength
   shader.uniforms.frost = wind.frost
   shader.fragmentShader =
-    'uniform float frost;\n' +
+    'varying float rime; uniform float frost;\n' +
     shader.fragmentShader.replace(
       '#include <color_fragment>',
       `
       #include <color_fragment>
-      float snowDust=smoothstep(.015,.19,diffuseColor.g)*.79*frost;
+      float snowDust=smoothstep(.015,.19,diffuseColor.g)*.79*max(frost,rime);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.76,.9),snowDust);
     `,
     )
   shader.vertexShader =
-    'uniform vec3 deckPosition; uniform float windTime,windPower;\n' +
+    'varying float rime; uniform vec3 deckPosition; uniform float windTime,windPower;\n' +
     shader.vertexShader
       .replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec3 base=instanceMatrix[3].xyz;
+      rime=smoothstep(380.,710.,-base.z)*smoothstep(-164.,164.,-base.z-abs(base.x));
       float gust=sin(base.z*.17+base.x*.31+windTime*1.4);
       float flutter=sin(position.y*7.+base.x+windTime*2.1);
       transformed.x+=max(position.y,0.)*position.y*((.014*gust+.006*flutter)*(.74+windPower*2.)+.021*windPower);

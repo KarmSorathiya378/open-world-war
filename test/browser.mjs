@@ -180,6 +180,25 @@ try {
   )
   await page.keyboard.press('m')
   assert.ok(await page.locator('#bigmap').count())
+  await frame()
+  assert.equal(await page.locator('.atlas button').count(), 8)
+  await tap('[data-do="waypoint 2"]')
+  assert.equal(await page.locator('[data-do="waypoint 2"]').getAttribute('aria-pressed'), 'true')
+  await snap('atlas')
+  await page.keyboard.press('Escape')
+  await frame()
+  assert.match(await page.locator('#waypoint').innerText(), /Kilnrock/)
+  await page.keyboard.press('m')
+  await frame()
+  const rect = await page.locator('#bigmap').boundingBox()
+  const { villages } = await import('../src/routes.js')
+  const { radius } = await import('../src/land.js')
+  const { x, z } = villages[2]
+  await page.mouse.click(
+    rect.x + rect.width * (0.5 + x / (2 * radius + 92)),
+    rect.y + rect.height * (0.5 + z / (2 * radius + 92)),
+  )
+  assert.equal(await page.locator('.atlas [aria-pressed=true]').count(), 0)
   await page.keyboard.press('Escape')
   await page.keyboard.press('c')
   assert.equal(await page.locator('#hud').getAttribute('class'), 'sight')

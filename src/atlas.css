@@ -1,0 +1,138 @@
+.panel.map {
+  width: min(94vw, 1010px, calc(65vh + 360px));
+  padding: 22px 27px;
+  background: linear-gradient(135deg, #203234, #111f23);
+}
+.map header {
+  margin-bottom: 12px;
+}
+.map h1 {
+  font-size: 32px;
+}
+.atlas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  gap: 24px;
+  align-items: center;
+}
+.atlas #bigmap {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: none;
+  border-radius: 8px;
+  border: 1px solid #ecd69a54;
+  cursor: crosshair;
+}
+.atlas aside {
+  display: grid;
+  gap: 6px;
+}
+.atlas aside label {
+  margin-bottom: 4px;
+}
+.atlas button {
+  display: grid;
+  grid-template-columns: 29px 1fr auto;
+  align-items: center;
+  text-align: left;
+  padding: 8px 11px;
+  background: #ffffff09;
+}
+.atlas button b {
+  display: grid;
+  place-items: center;
+  color: #fbe5b9;
+  background: #162426;
+  width: 26px;
+  height: 26px;
+  border: 1px solid;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.atlas button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #ffbc361a;
+  color: var(--gold);
+}
+.atlas button[aria-pressed='true'] b {
+  background: var(--gold);
+  color: #18282b;
+}
+.atlas button em {
+  font: 500 13px Barlow;
+  color: #cddcdc;
+}
+.atlas button small {
+  font: 500 13px Barlow;
+  color: #b1c6c0;
+  margin: 2px 0 0;
+}
+.atlas aside > small {
+  margin-top: 6px;
+  font: 500 14px/1.2 Barlow;
+  color: #c6d8cf;
+}
+.map-key {
+  display: flex;
+  gap: 19px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  color: #f6deaf;
+  font: 600 15px Barlow;
+}
+.map-key span:first-child {
+  color: #deebeb;
+}
+.map-key span:nth-child(2) {
+  color: #ffd056;
+}
+.map-key span:nth-child(3) {
+  color: #9cffec;
+}
+.map-key span:nth-child(4) {
+  color: #ff8678;
+}
+#waypoint:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 18px;
+  background: #112122df;
+  border: 1px solid #ffdf9340;
+  margin-top: 7px;
+  color: #ffdf93;
+  font: 600 15px Barlow;
+  white-space: nowrap;
+}
+@media (max-height: 810px) {
+  .panel.map {
+    padding-block: 15px;
+  }
+  .map header {
+    margin-bottom: 6px;
+  }
+  .atlas button {
+    padding-block: 5px;
+  }
+  .atlas aside {
+    gap: 4px;
+  }
+}
+@media (max-width: 780px) {
+  .panel.map {
+    padding: 16px;
+  }
+  .atlas {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .atlas aside {
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  }
+  .atlas aside label,
+  .atlas aside > small {
+    grid-column: 1/-1;
+  }
+}

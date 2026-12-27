@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { ease, noise, rng, mix } from './land.js'
+import { ease, noise, rng, mix, radius } from './land.js'
 
 // Make one repeatable cloud field. Wrap each octave at its own lattice boundary.
 function cloudMap() {
@@ -201,18 +201,20 @@ function mountains(map, uniforms) {
   for (let j = 0; j <= k; j++)
     for (let i = 0; i <= n; i++) {
       const a = (i * Math.PI * 2) / n,
-        r = 954 + j * 8.5,
+        r = radius + 34 + j * 8.5,
         x = Math.sin(a) * r,
         z = Math.cos(a) * r
       // Warp the smaller ridges so gullies branch as they head down to the valley.
-      const u = x + 54 * noise(x / 114, z / 95)
-      const v = z + 48 * noise(z / 126, x / 113)
+      const px = Math.sin(a) * (954 + j * 8.5),
+        pz = Math.cos(a) * (954 + j * 8.5)
+      const u = px + 54 * noise(px / 114, pz / 95)
+      const v = pz + 48 * noise(pz / 126, px / 113)
       const ridge = (f) => 1 - Math.abs(2 * noise(u / f + 8, v / f) - 1)
       const massif = 0.54 * ridge(428) + 0.29 * ridge(228) + 0.17 * ridge(94)
       const crags = ridge(47) * 27 + ridge(26) * 14 + ridge(12) * 7
       const y = -20 + ease(0, 32, j) * (38 + massif ** 1.72 * 325 + crags) * (0.74 + (0.53 * j) / k)
       const index = i + j * (n + 1)
-      pos.setXYZ(index, x, y, z)
+      pos.setXYZ(index, x, (y * r) / (954 + j * 8.5), z)
       snow[index] = ease(174, 295, y + ridge(60) * 36 + ridge(18) * 23)
     }
   geo.setAttribute('snow', new T.BufferAttribute(snow, 1))
@@ -251,7 +253,7 @@ function mountains(map, uniforms) {
           '#include <fog_fragment>',
           `
         vec3 ray = normalize(peak-cameraPosition);
-        float haze = .19+.55*smoothstep(450.,2230.,length(peak-cameraPosition));
+        float haze = .19+.55*smoothstep(660.,2750.,length(peak-cameraPosition));
         haze += .17*(1.-smoothstep(50.,245.,peak.y));
         vec3 mist = mix(vec3(.54,.69,.83),vec3(.71,.53,.56),dusk);
         mist = mix(vec3(.105,.18,.32),mist,day);
@@ -263,6 +265,10 @@ function mountains(map, uniforms) {
         float falloff=1.-smoothstep(35.,360.,peak.y-105.*bank);
         float obscured=mistAmount*(.61+falloff*.43)+cloud*(.17+.33*falloff);
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,clamp(obscured,0.,.985));
+        // The far rim of the playable terrain is already fully fogged. Fade
+        // the base of the backdrop to the same color along those sightlines.
+        float lowHaze=(1.-smoothstep(.047,.156,ray.y))*smoothstep(830.,1570.,length(peak-cameraPosition));
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,lowHaze);
       `,
         )
   }

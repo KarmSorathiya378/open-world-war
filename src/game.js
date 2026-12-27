@@ -14,6 +14,7 @@ import {
 } from './land.js'
 
 import { trade, owned, gold } from './trade.js'
+import { villages } from './routes.js'
 export const guns = [
   {
     name: 'Siege cannon',
@@ -168,14 +169,43 @@ export function actor(id, x = 0, z = 0, bot = false) {
     attacker: 0,
   }
 }
+// Keep original cache indices and cooldowns intact. The server's compact
+// snapshots identify each cache by its position in this array.
+export function expandCaches(chests) {
+  if (chests.some((c) => Math.hypot(c.x, c.z) > 920)) return
+  const add = (x, z) => chests.push({ x, z, ready: 0 })
+  for (const v of villages) {
+    for (const s of [-1, 1]) {
+      const u = -5.8 * s,
+        w = 37 * s
+      add(
+        v.x + Math.cos(v.angle) * u + Math.sin(v.angle) * w,
+        v.z - Math.sin(v.angle) * u + Math.cos(v.angle) * w,
+      )
+    }
+  }
+  const random = rng(7115)
+  for (let i = 0; i < 94; i++) {
+    const angle = 2 * Math.PI * random()
+    const r = 940 + random() * (radius - 966)
+    const spot = { x: Math.sin(angle) * r, z: Math.cos(angle) * r }
+    if (
+      height(spot.x, spot.z) > 0.5 &&
+      !blocked(spot, 6) &&
+      !chests.some((c) => distance(c, spot) < 32)
+    )
+      add(spot.x, spot.z)
+  }
+}
 export function world(multiplayer = false) {
   const r = rng(947),
     chests = []
   for (let i = 0; i < 175; i++) {
     const z = i === 0 ? -42 : i < 11 ? (i - 5.5) * 62 : (r() - 0.5) * 1710,
       x = i === 0 ? road(z) + 16 : i < 11 ? road(z) + (i % 2 ? -5 : 5) : (r() - 0.5) * 1710
-    if (height(x, z) > 0.3 && Math.hypot(x, z) < radius) chests.push({ x, z, ready: 0 })
+    if (height(x, z) > 0.3 && Math.hypot(x, z) < 920) chests.push({ x, z, ready: 0 })
   }
+  expandCaches(chests)
   const actors = []
   if (!multiplayer) {
     actors.push(actor(1))

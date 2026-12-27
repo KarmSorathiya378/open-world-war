@@ -1,10 +1,23 @@
 import * as T from 'three'
 import { meadow } from './meadow.js'
 import { woodland, windAndClearance, sceneryBatches } from './woodland.js'
+import { badlands } from './badlands.js'
+import { trailAt, villages } from './routes.js'
 import { precipitation } from './precipitation.js'
 import { atmosphere } from './atmosphere.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
-import { height, road, ease, noise, rng, markets, buildings } from './land.js'
+import {
+  height,
+  road,
+  roadDistance,
+  biomeAt,
+  radius,
+  ease,
+  noise,
+  rng,
+  markets,
+  buildings,
+} from './land.js'
 
 export const V = (x, y, z) => new T.Vector3(x, y, z)
 const color = (hex) => new T.Color(hex)
@@ -34,7 +47,15 @@ export const maps = {
   grassNormal: load('aerial_grass_rock_nor_gl', true),
 }
 function ground(scene, light) {
-  const geo = new T.PlaneGeometry(2220, 2220, 640, 640).rotateX(-Math.PI / 2)
+  // Preserve the original 3.47 m sampling pitch while adding more edge tiles.
+  const cell = 2220 / 640,
+    tile = cell * 40,
+    count = Math.ceil((radius + 140) / tile) * 2
+  const segments = count * 40,
+    row = segments + 1,
+    span = segments * cell
+  const geo = new T.PlaneGeometry(span, span, segments, segments).rotateX(-Math.PI / 2)
+  const regions = new Float32Array(geo.attributes.position.count * 3)
   const pos = geo.attributes.position,
     colors = [],
     uv = geo.attributes.uv
@@ -44,18 +65,28 @@ function ground(scene, light) {
       y = height(x, z)
     pos.setY(i, y)
     uv.setXY(i, x, z)
-    const d = Math.abs(x - road(z)),
+    const { alpine, mesa, marsh, grove } = biomeAt(x, z)
+    const trail = trailAt(x, z).distance
+    regions[i * 3] = trail
+    regions[i * 3 + 1] = alpine
+    regions[i * 3 + 2] = mesa
+    const d = Math.min(Math.abs(x - road(z)), trail),
       forest = noise(0.029 * x + 11, 0.029 * z),
       v = noise(x * 0.093, z * 0.093)
     const path = 1 - ease(2.7, 5.6, d + v * 1.25)
     const c = color('#a5aa4e')
       .lerp(color('#51893f'), forest)
       .lerp(color('#31643c'), v * 0.55)
+    c.lerp(color('#ad753e'), grove * 0.63)
+      .lerp(color('#418061'), marsh * 0.81)
+      .lerp(color('#ce804c'), mesa)
+      .lerp(color('#809498'), alpine)
     c.multiplyScalar(0.6 + 0.52 * noise(x / 14, z / 14) + 0.19 * v)
     c.lerp(color('#c59d73'), Math.max(path, 1 - ease(0.25, 2.3, y)))
     colors.push(c.r, c.g, c.b)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setAttribute('region', new T.BufferAttribute(regions, 3))
   geo.computeVertexNormals()
   const hull = new T.Vector4()
   const feet = Array.from({ length: 4 }, () => new T.Vector3())
@@ -75,10 +106,13 @@ function ground(scene, light) {
     s.uniforms.dirtN = { value: maps.dirtNormal }
     s.uniforms.rockN = { value: maps.rockNormal }
     s.vertexShader =
-      'attribute float shade; varying float vShade;\n' +
-      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vShade=shade;')
+      'attribute vec3 region; varying vec3 district; attribute float shade; varying float vShade;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n district=region; vShade=shade;',
+      )
     s.fragmentShader =
-      'uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
+      'varying vec3 district; uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
       s.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -89,7 +123,8 @@ function ground(scene, light) {
     vec3 stoneCol=texture2D(stone,st*.07).rgb;
     float path = smoothstep(.48,.84,vColor.r/(vColor.g+.01)-.43+grass.r*.85);
     float roadX=13.*sin(st.y/26.)+17.*sin(st.y/84.)-4.*sin(st.y/10.);
-    float edge=abs(st.x-roadX)+grass.r*1.4+sin(st.y*.57+sin(st.x))*.29;
+    roadX=roadX*(1.-smoothstep(795.,860.,abs(st.y)))-14.*(1.-smoothstep(13.,52.,abs(st.y-666.)));
+    float edge=min(abs(st.x-roadX),district.x)+grass.r*1.4+sin(st.y*.57+sin(st.x))*.29;
     float tracks=smoothstep(.22,.81,abs(edge-1.75));
     path=max(path,1.-smoothstep(3.4,5.0,edge));
     vec3 slope = inverseTransformDirection(normalize(vNormal),viewMatrix);
@@ -106,7 +141,10 @@ function ground(scene, light) {
           '#include <color_fragment>',
           `
     diffuseColor.rgb*=mix(vColor.rgb,vec3(.46,.26,.124)*(.54+tracks*.47),1.-smoothstep(3.2,5.17,edge));
-    diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.15,rocky);
+    float deposit=world.y+2.8*sin(st.x*.07+sin(st.y*.09))+.9*sin(st.y*.18)+stoneCol.r*4.;
+    float layers=sin(deposit*1.33+sin(deposit*.42)*1.8);
+    vec3 sandstone=mix(vec3(.34,.098,.037),vec3(.76,.40,.188),.49+.19*layers+.12*sin(deposit*3.7));
+    diffuseColor.rgb=mix(diffuseColor.rgb,stoneCol*2.15*mix(vec3(1.),sandstone*2.2,district.z),rocky);
     float shade=.87+.15*sin(st.x*.032+sin(st.y*.048))*sin(st.y*.053+st.x*.034);
     float bank = 1.-smoothstep(.05,2.1,world.y+grass.r*.95);
     vec3 gravel = (vec3(.27,.218,.155)+stoneCol*.93)*(.62+earth.r*2.1);
@@ -115,8 +153,9 @@ function ground(scene, light) {
     // Dark wheel ruts hold water longer. Snow collects on gentle slopes above the shoreline.
     float pool = wet*(1.-tracks)*smoothstep(.93,1.,slope.y)*path*(1.-smoothstep(.15,.36,earth.r));
     diffuseColor.rgb *= 1.-wet*.28-pool*.25;
-    float powder = smoothstep(.38,1.02,frost+slope.y-.96+grass.r*.57+earth.r*.38-.16*path);
-    powder *= smoothstep(.08,.65,world.y)*smoothstep(.0,.44,frost);
+    float snow = max(frost, district.y*(.65+.42*smoothstep(14.,66.,world.y)));
+    float powder = smoothstep(.38,1.02,snow+slope.y-.96+grass.r*.57+earth.r*.38-.16*path);
+    powder *= smoothstep(.08,.65,world.y)*smoothstep(.0,.44,snow);
     powder *= 1.-(1.-smoothstep(2.9,5.,edge))*(.08+.33*(1.-tracks));
     diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.74,.82,.92)*(.82+.86*grass.g),powder);
     float clouds=texture2D(vapor,st*.00145+vec2(-.0021,.0008)*skyTime).r;
@@ -158,13 +197,12 @@ function ground(scene, light) {
   const g = new T.Mesh(geo, mat)
   // Stamp soft ambient shadows into the shared terrain samples once, at planting time.
   g.userData.shade = (x, z, radius, opacity) => {
-    const cell = 2220 / 640
-    const cx = 320 + x / cell,
-      cz = 320 + z / cell,
+    const cx = segments / 2 + x / cell,
+      cz = segments / 2 + z / cell,
       r = radius / cell
-    for (let j = Math.max(0, Math.ceil(cz - r)); j <= Math.min(640, cz + r); j++)
-      for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(640, cx + r); i++) {
-        const id = i + j * 641
+    for (let j = Math.max(0, Math.ceil(cz - r)); j <= Math.min(segments, cz + r); j++)
+      for (let i = Math.max(0, Math.ceil(cx - r)); i <= Math.min(segments, cx + r); i++) {
+        const id = i + j * row
         shade[id] = Math.min(shade[id], 1 - opacity * (1 - ease(0, r, Math.hypot(i - cx, j - cz))))
       }
   }
@@ -191,22 +229,22 @@ function ground(scene, light) {
     const ids = []
     for (let j = 0; j < 40; j += stride)
       for (let i = 0; i < 40; i += stride) {
-        const a = i + j * 641,
-          b = a + stride * 641,
+        const a = i + j * row,
+          b = a + stride * row,
           c = b + stride,
           d = a + stride
         if (stride === 1 || (j && i && j + stride < 40 && i + stride < 40)) {
           ids.push(a, b, d, b, c, d)
           continue
         }
-        const mid = a + 321 * stride
+        const mid = a + (row * stride) / 2 + stride / 2
         function border(v, step, edge) {
           if (!edge) ids.push(v, v + step * stride, mid)
           else for (let n = 0; n < stride; n++) ids.push(v + n * step, v + (n + 1) * step, mid)
         }
-        border(a, 641, !i)
+        border(a, row, !i)
         border(b, 1, j + stride === 40)
-        border(c, -641, i + stride === 40)
+        border(c, -row, i + stride === 40)
         border(d, -1, !j)
       }
     tiles.push(ids)
@@ -218,11 +256,11 @@ function ground(scene, light) {
     lastX = x
     lastZ = z
     let n = 0
-    for (let j = 0; j < 16; j++)
-      for (let i = 0; i < 16; i++) {
-        const r = Math.hypot((i - 7.5) * 138.75 - x, (j - 7.5) * 138.75 - z)
+    for (let j = 0; j < count; j++)
+      for (let i = 0; i < count; i++) {
+        const r = Math.hypot((i + 0.5 - count / 2) * tile - x, (j + 0.5 - count / 2) * tile - z)
         const ids = tiles[r < 192 ? 0 : r < 336 ? 1 : r < 583 ? 2 : 3],
-          base = (i + j * 641) * 40
+          base = (i + j * row) * 40
         for (const id of ids) index.array[n++] = base + id
       }
     index.clearUpdateRanges()
@@ -444,19 +482,34 @@ function plants(scene, groundMesh, wind) {
     rocks = [],
     bushes = []
   const dummy = new T.Object3D()
-  for (let i = 0; i < 22700; i++) {
-    const x = (r() - 0.5) * (i < 6900 ? 890 : 2010),
-      z = (r() - 0.5) * (i < 6900 ? 890 : 2010),
+  const cactus = [],
+    pillars = []
+  for (let i = 0; i < 44500; i++) {
+    const x = (r() - 0.5) * (i < 6900 ? 890 : i < 22700 ? 2010 : 2820),
+      z = (r() - 0.5) * (i < 6900 ? 890 : i < 22700 ? 2010 : 2820),
       y = height(x, z)
-    const d = Math.abs(x - road(z))
-    if (y < 0.2 || d < 5.4 || Math.hypot(x, z) < 18 || Math.hypot(x, z) > 1030) continue
+    const d = roadDistance(x, z)
+    if (y < 0.2 || d < 5.4 || Math.hypot(x, z) < 18 || Math.hypot(x, z) > radius + 100) continue
+    if (i >= 22700 && Math.max(Math.abs(x), Math.abs(z)) < 1005) continue
+    if (villages.some((v) => Math.abs(x - v.x) < 28 && Math.abs(z - v.z) < 28)) continue
     if (Math.abs(x) < 21 && z > 0 && z < 35) continue
     const patch = noise(x / 52 + 3, z / 52 - 6) + 0.33 * noise(x / 12, z / 12)
+    const biome = biomeAt(x, z)
+    if (biome.mesa > 0.26 && noise(x * 5, z * 5) < biome.mesa) {
+      if (d > 33 && patch > 0.8 && r() < 0.21) pillars.push([x, y, z, 7 + r() * 19])
+      else if (r() < 0.29) cactus.push([x, y, z, 1.1 + r() * 3.6])
+      else if (r() < 0.39) rocks.push([x, y, z, 0.36 + r() ** 3 * 3.9])
+      else if (r() < 0.28) bushes.push([x, y, z, 0.42 + r() * 0.8])
+      continue
+    }
     if (r() < 0.21) {
       rocks.push([x, y, z, (0.28 + r() ** 3 * 3.1) * (y > 18 ? 1.9 : 1)])
     } else if (patch > 0.62 && r() < 0.87 && !(x < 0 && x > -70 && z < 0 && z > -50)) {
       const h = (6 + 17 * r()) * (0.64 + 0.35 * patch)
-      if (y < 31 && noise(x / 38 - 7, z / 44) > 0.58 && i % 3 !== 0) aspens.push([x, y, z, h * 0.78])
+      if (biome.grove > 0.5 || biome.marsh > 0.5)
+        aspens.push([x, y, z, h * (biome.grove > 0.5 ? 0.95 : 0.63)])
+      else if (biome.alpine < 0.42 && y < 31 && noise(x / 38 - 7, z / 44) > 0.58 && i % 3 !== 0)
+        aspens.push([x, y, z, h * 0.78])
       else trees[i % 3].push([x, y, z, h])
     } else if (r() < 0.29) bushes.push([x, y, z, 0.35 + r() * 0.9])
   }
@@ -482,12 +535,38 @@ function plants(scene, groundMesh, wind) {
     [19, 11, 13],
   ])
     aspens.push([x, height(x, z), z, h])
+  // Orchards and shelter belts line the village approaches. Keep both ends
+  // of the street clear, including on the two east-west passes.
+  const orchard = rng(181)
+  for (const v of villages) {
+    if (v.biome === 'mesa') continue
+    for (let i = 0; i < (v.biome === 'grove' ? 112 : 57); i++) {
+      const side = (i % 2 ? 1 : -1) * (22 + orchard() ** 1.5 * 94)
+      const along = orchard() * 188 - 94
+      const x = v.x + Math.cos(v.angle) * side + Math.sin(v.angle) * along
+      const z = v.z - Math.sin(v.angle) * side + Math.cos(v.angle) * along
+      const y = height(x, z)
+      if (y < 0.24 || roadDistance(x, z) < 9) continue
+      const h = 7 + orchard() * 9
+      if (v.biome === 'alpine') trees[i % 3].push([x, y, z, h])
+      else if (i % 4 === 0) bushes.push([x, y, z, h * 0.09])
+      else aspens.push([x, y, z, h * (v.biome === 'grove' ? 1 : 0.66)])
+    }
+  }
   function clearing([x, , z]) {
     return (
+      roadDistance(x, z) > 5.5 &&
       !markets.some((m) => Math.abs(m.x - x) < 12 && Math.abs(m.z - z) < 12) &&
       !buildings.some((o) => Math.abs(x - o.x) < o.r + 1.8 && Math.abs(z - o.z) < o.r + 1.8)
     )
   }
+  badlands(
+    scene,
+    pillars.filter(clearing),
+    cactus.filter(clearing),
+    maps.stone,
+    groundMesh.userData.shade,
+  )
   for (let i = 0; i < 3; i++) {
     const list = trees[i].filter(clearing)
     for (const [x, , z, h] of list) groundMesh.userData.shade(x, z, 3 + h * 0.39, 0.66)
@@ -538,7 +617,7 @@ function plants(scene, groundMesh, wind) {
     if (y > 0.2 && Math.abs(x - road(z)) > 1.1) rocks.push([x, y, z, 0.035 + 0.24 * r() ** 4])
   }
   {
-    const list = rocks.filter(clearing)
+    const list = rocks.filter((v) => v[3] < 0.3 || clearing(v))
     const mat = new T.MeshLambertMaterial({ flatShading: true, map: maps.stone })
     const mesh = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), mat, list.length)
     list.forEach(([x, y, z, h], i) => {
@@ -548,7 +627,12 @@ function plants(scene, groundMesh, wind) {
       dummy.rotation.set(r(), r() * 6, r())
       dummy.updateMatrix()
       mesh.setMatrixAt(i, dummy.matrix)
-      mesh.setColorAt(i, color(0xffffff).multiplyScalar(1.4 + r() * 2.8))
+      mesh.setColorAt(
+        i,
+        color(0xffffff)
+          .lerp(color(0xff8c5b), biomeAt(x, z).mesa)
+          .multiplyScalar(1.4 + r() * 2.8),
+      )
     })
     sceneryBatches(scene, mesh)
   }
@@ -654,6 +738,7 @@ export function landscape(scene) {
     frost: light.uniforms.frost,
   }
   const treeFocus = plants(scene, groundMesh, wind)
+  const groves = scene.children.filter((o) => o.userData.grove)
   const airships = airFleet(scene)
   const waves = water(scene, groundMesh, light),
     grass = meadow(scene, wind, treeFocus)
@@ -668,9 +753,13 @@ export function landscape(scene) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
         g.position.y = 64 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
       }
-      treeFocus.set(p.x, height(p.x, p.z) + 4, p.z)
+      light.update(treeFocus.set(p.x, height(p.x, p.z) + 4, p.z), t, climate)
+      for (const batch of groves) {
+        const { center, radius } = batch.boundingSphere
+        batch.visible =
+          Math.hypot(center.x - p.x, center.z - p.z) < radius + Math.min(960, 1.65 / scene.fog.density)
+      }
       groundMesh.userData.focus(p.x, p.z)
-      light.update(treeFocus, t, climate)
       showers(camera, p, inside, t, settings.quality, climate)
       waves.update(t, settings.quality)
       grass(p, settings.quality)

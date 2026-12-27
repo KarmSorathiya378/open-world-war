@@ -3,12 +3,13 @@ import { landscape, V } from './environment.js'
 import { Rig, kit, weatherSurfaces } from './rig.js'
 import { climateAt, dayModes, weatherModes } from './climate.js'
 import { lanterns } from './lanterns.js'
-import { step, deck, materials, parts, scale, hull } from './game.js'
+import { step, deck, materials, parts, scale, hull, expandCaches } from './game.js'
 import { expedition, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
 import { createMarkets } from './market-scene.js'
 import { villages } from './villages.js'
+import { settlements } from './settlements.js'
 import { billow } from './pennant.js'
 import { goods } from './trade.js'
 import { height, clamp, wrap, distance, radius, blocked, marketNear, markets } from './land.js'
@@ -18,7 +19,7 @@ import { MotionBuffer } from './motion.js'
 
 const canvas = document.getElementById('world')
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3400)
+  camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3700)
 if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
   document.querySelector('#loading').textContent =
     'Enable browser hardware acceleration and WebGL 2, then reload.'
@@ -35,6 +36,7 @@ renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.06
 const env = landscape(scene)
 const updateVillages = villages(scene, env.groundMesh.userData.shade)
+const updateSettlements = settlements(scene, env.groundMesh.userData.shade)
 const updateMarkets = createMarkets(scene)
 const updateLanterns = lanterns(scene)
 const settings = { quality: 1, sound: true, daytime: 'cycle', weather: 'auto' }
@@ -94,6 +96,7 @@ try {
   const data = JSON.parse(localStorage.getItem(saveKey))
   if (data?.version === 2 && data.world.actors[0].hp > 0 && data.world.crew?.length === 1) {
     w = data.world
+    expandCaches(w.chests)
     p = w.actors[0]
     w.active = false
     hasSave = true
@@ -662,6 +665,7 @@ function drawEntities(dt, time) {
   weatherSurfaces(climate)
   billow(time, climate.wind)
   updateVillages(p, time)
+  updateSettlements(p, climate.hour, time)
   updateMarkets(p, time, climate)
   let markers = ''
   for (const [id, rig] of rigs)

@@ -1,3 +1,4 @@
+import { plots, villages, trailAt } from './routes.js'
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const mix = (a, b, t) => a + t * (b - a)
 export function ease(a, b, x) {
@@ -22,8 +23,38 @@ export function noise(x, z) {
     b = ease(0, 1, z - j)
   return mix(mix(hash(i, j), hash(i + 1, j), a), mix(hash(i, j + 1), hash(i + 1, j + 1), a), b)
 }
-export const radius = 920
-export const road = (z) => 13 * Math.sin(z / 26) + 17 * Math.sin(z / 84) - 4 * Math.sin(z / 10)
+export const radius = 1320
+export const road = (z) =>
+  (13 * Math.sin(z / 26) + 17 * Math.sin(z / 84) - 4 * Math.sin(z / 10)) *
+    (1 - ease(795, 860, Math.abs(z))) -
+  14 * (1 - ease(13, 52, Math.abs(z - 666)))
+export const roadDistance = (x, z) => Math.min(Math.abs(x - road(z)), trailAt(x, z).distance)
+export const regions = {
+  valley: { name: 'Stonepine Valley', map: [89, 113, 66] },
+  alpine: { name: 'Frostfall Range', map: [180, 203, 213] },
+  mesa: { name: 'Copper Badlands', map: [184, 105, 66] },
+  marsh: { name: 'Alder Wetlands', map: [62, 120, 103] },
+  grove: { name: 'Westmere Woods', map: [155, 105, 49] },
+}
+
+// Feather both the valley edge and the diagonal watersheds. Sampling in
+// world coordinates keeps distant terrain, planted tiles and the atlas aligned.
+export function biomeAt(x, z) {
+  const u = x + 155 * (noise(x / 148, z / 179) - 0.5)
+  const v = z + 146 * (noise(z / 124 + 7, x / 190) - 0.5)
+  const eastWest = ease(-124, 124, Math.abs(u) - Math.abs(v))
+  const outer = ease(285, 605, Math.hypot(u, v))
+  const across = outer * eastWest,
+    along = outer - across
+  return {
+    id:
+      outer < 0.5 ? 'valley' : eastWest > 0.5 ? (u > 0 ? 'mesa' : 'grove') : v > 0 ? 'marsh' : 'alpine',
+    alpine: v < 0 ? along : 0,
+    marsh: v > 0 ? along : 0,
+    mesa: u > 0 ? across : 0,
+    grove: u > 0 ? 0 : across,
+  }
+}
 export const lake = (x, z) =>
   Math.hypot((x + 112 + 16 * Math.cos(z / 37)) / 1.05, (z + 58) * 0.67) - 86 + noise(x / 22, z / 25) * 9
 export function height(x, z) {
@@ -34,7 +65,7 @@ export function height(x, z) {
       Math.hypot(x + 376, (z + 558) * 0.82) - 139 + 21 * noise(x / 63, z / 42),
     )
   const w = ease(20, 190, d),
-    ridge = ease(825, 1080, d)
+    ridge = ease(radius - 65, radius + 190, d)
   let hills =
     (noise(x / 82 + 3, z / 82 + 2) - 0.46) * (14 + 32 * w) +
     (noise(x / 38 - 4, z / 38) - 0.45) * (4 + 9 * w)
@@ -47,10 +78,45 @@ export function height(x, z) {
       (noise(x / 230, z / 202) * 36 + crags * 11) *
       ease(5, 90, Math.abs(x - road(z))) +
     rough * (0.3 + ease(3, 9, Math.abs(x - road(z))) * 0.7)
-  return (
-    mix(-3 + rough * 0.3, Math.max(1.1, base), ease(-12, 26, shore)) +
-    ridge * (10 + crags * 33 + rough * 4)
-  )
+  let y = mix(-3 + rough * 0.3, Math.max(1.1, base), ease(-12, 26, shore))
+  if (d > 280) {
+    const outer = ease(380, 870, d) * ease(0, 48, shore)
+    const { alpine, mesa, marsh } = biomeAt(x, z)
+    // Raised granite ridges, eroded sandstone shelves and flat river meadows.
+    const relief = noise(x / 96 - 6, z / 103)
+    y += outer * alpine * (21 + crags ** 3 * 34 + relief * 28)
+    y +=
+      outer *
+      mesa *
+      (ease(0.41, 0.53, relief) * 13 + ease(0.59, 0.66, relief) * 21 + ease(0.73, 0.8, relief) * 12)
+    const fen = noise(x / 43, z / 67)
+    y = mix(y, 1.3 + rough * 0.72 + relief * 4.8, outer * marsh)
+    y -= ease(920, 990, d) * marsh * (1 - ease(0.18, 0.45, fen)) * 5.4
+    if (d > 920) {
+      const water =
+        Math.min(
+          Math.hypot((x - 151) * 0.84, (z - 1057) * 1.26) - 114,
+          Math.hypot((x + 503) * 0.76, (z - 1098) * 1.14) - 113,
+          Math.hypot((x + 1053) * 1.25, z + 94) - 124,
+          Math.hypot((x - 323) * 0.94, z + 1158) - 88,
+        ) +
+        (noise(x / 21, z / 37) - 0.5) * 20
+      y = mix(y, -3 + rough * 0.3, ease(920, 965, d) * (1 - ease(-11, 24, water)))
+    }
+  }
+  const trail = trailAt(x, z)
+  if (trail.distance < 52) {
+    const strength = 1 - ease(7, 52, trail.distance)
+    y = mix(y, trail.y + (rough - 0.85) * 0.31, strength)
+  }
+  if (d > 886)
+    for (const v of villages) {
+      const apron = v.biome === 'marsh' ? 49 : 125
+      if (Math.abs(v.x - x) > apron || Math.abs(v.z - z) > apron) continue
+      const range = Math.hypot(x - v.x, z - v.z)
+      y = mix(v.y + rough * 0.15, y, ease(30, apron, range))
+    }
+  return y + ridge * (10 + crags * 33 + rough * 4)
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const heading = (a, b) => Math.atan2(b.x - a.x, a.z - b.z)
@@ -114,6 +180,8 @@ for (const [x, z] of millSites) {
     buildings.push({ x: x + a, z: z + b, r: 3.55, top: height(x + a, z + b) + 4.5 })
   }
 }
+for (const v of villages) buildings.push(...plots(v))
+
 export function blocked(point, padding = 0) {
   for (const o of buildings) {
     if (Math.abs(o.x - point.x) > o.r + padding || point.y > o.top) continue

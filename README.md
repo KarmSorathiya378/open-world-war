@@ -61,6 +61,29 @@ All three houses are available in every mode. Extra berths may stay empty. Duo m
 5. Press Space to sit behind cover. Folding and unfolding take 3.4 seconds each. A fully seated house takes 26% less damage and can still fire.
 6. Defeat all eight opponents to finish the expedition. Solo progress saves in the current browser. Opening menus pauses solo play. Online combat continues with menus open.
 
+## Explore the outer villages
+
+Stonepine Valley sits at the centre of a **2.64 km wide** world. The original north–south road and two side roads meet a **7.34 km loop** through eight new villages. To reach Snowbell, head north past Northpass and stay on the main road. Follow the loop east through Icewatch to descend into the badlands.
+
+Press **M** and select a village on the map or in the list. Close the map to see its bearing and straight-line distance under the compass. Follow the roads around lakes and ridges. Select the same destination again to remove the marker.
+
+![Valley map with numbered villages and Kilnrock selected](docs/atlas.jpg)
+
+| Region | Villages | Landmarks |
+| --- | --- | --- |
+| Frostfall Range | Snowbell and Icewatch | Snow-laden pines, steep chalet roofs and bell towers |
+| Copper Badlands | Kilnrock and Redspire | Layered sandstone, tall cacti and terraced houses |
+| Alder Wetlands | Willow Quay and Rushwater | Raised cottages, striped lighthouses and moored boats |
+| Westmere Woods | Amberwick and Cider Hollow | Autumn groves, timber-framed homes and orchard carts |
+
+| Frostfall Range | Copper Badlands |
+| --- | --- |
+| ![Snowbell in the mountains](docs/snowbell.jpg) | ![Kilnrock on the plateau](docs/kilnrock.jpg) |
+| **Alder Wetlands** | **Westmere Woods** |
+| ![Willow Quay on the water](docs/willow.jpg) | ![Amberwick at sunset](docs/amberwick.jpg) |
+
+Each village has salvage on both approaches. There are **252 caches** across the world. Version 0.6 saves keep the original 150 locations and their cooldowns. The six trading markets are marked in mint on the map.
+
 ## Trade at an outpost
 
 Start a fresh expedition to try **Copperwind Market** immediately. Press **T** or use the green market button. To visit the counters from chase view, hold **Y** and click a stall. Release **Y** to return to your house. At the wheel you can also press **E** to trade. The market closes when the house leaves its 24 m trading radius.
@@ -111,7 +134,7 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | 1 / 2 / 3 | Choose crown, starboard or port weapon, or occupy its station on foot |
 | R | Reload early |
 | B | Workshop |
-| M | Valley map |
+| M | Valley map and village waypoints |
 | H | Hide or show the HUD |
 | Esc | Settings, controls or back |
 
