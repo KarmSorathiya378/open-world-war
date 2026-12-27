@@ -1,11 +1,11 @@
-import { action, classes, fit, world } from './game.js'
+import { action, classes, fit, guns, reload, world } from './game.js'
 import { distance, clamp } from './land.js'
 export const stations = [
   { x: 0, z: -1.55, name: 'Take the wheel', id: 'helm' },
   { x: -1.86, z: -0.73, name: 'Port gun', id: 'gun2' },
   { x: 1.86, z: -0.73, name: 'Starboard gun', id: 'gun1' },
   { x: 0, z: 1.85, name: 'Crown gun', id: 'gun0' },
-  { x: -1.75, z: 1.45, name: 'Ammunition locker', id: 'magazine' },
+  { x: -1.75, z: 1.45, name: 'Lodge chest', id: 'magazine' },
   { x: 1.75, z: 1.45, name: 'Pantry & supplies', id: 'pantry' },
 ]
 export function person(id, leader = false) {
@@ -16,6 +16,7 @@ export function person(id, leader = false) {
     seat: leader ? 'helm' : 'walk',
     look: 0,
     walking: false,
+    pack: [],
     ready: leader,
   }
 }
@@ -28,16 +29,60 @@ export function expedition(size = 0) {
 export const slotFor = (p, u) => (u?.seat.startsWith('gun') ? Number(u.seat[3]) : p.slot)
 export const nearby = (u) =>
   stations.filter((s) => distance(s, u) < 1.06).sort((a, b) => distance(a, u) - distance(b, u))[0]
+// Each pack slot holds one entire magazine or one ration. The lodge owns the rest.
+export const ration = guns.length
+export const capacity = 2
+export const validPack = (pack) =>
+  Array.isArray(pack) &&
+  pack.length <= capacity &&
+  pack.every((i) => Number.isInteger(i) && i >= 0 && i <= ration)
+function transfer(p, u, op, id) {
+  if (!validPack([id])) return false
+  if (op === 'take') {
+    if (u.pack.length >= capacity) return false
+    if (id === ration) {
+      if (!p.food) return false
+      p.food--
+    } else {
+      const count = guns[id].clip
+      if (p.reserve[id] < count) return false
+      p.reserve[id] -= count
+    }
+    u.pack.push(id)
+    return true
+  }
+  const slot = u.pack.indexOf(id)
+  if (slot < 0) return false
+  if (op === 'equip' && id === ration) {
+    if (p.boost > 0) return false
+    p.boost = 60
+  } else if (id === ration) p.food++
+  else {
+    const mount = p.weapons.indexOf(id)
+    if (op === 'equip' && (mount < 0 || p.reload[mount] || p.ammo[mount] === guns[id].clip))
+      return false
+    p.reserve[id] += guns[id].clip
+    if (op === 'equip') reload(p, mount)
+  }
+  u.pack.splice(slot, 1)
+  return true
+}
+export function stowPack(p, u) {
+  for (const id of [...u.pack]) transfer(p, u, 'stow', id)
+}
+
 export function doJob(w, u, a) {
   const p = w.actors[0]
   if (!p.hp || !Array.isArray(a) || !u) return false
   const [cmd, id] = a
+  if (['take', 'stow', 'equip'].includes(cmd)) return transfer(p, u, cmd, id)
   if (cmd === 'seat') {
     if (id === 'walk') {
       if (u.seat === 'helm') {
         u.x = 0.38
         u.z = -0.45
       }
+      u.dx = u.dz = 0
       u.seat = 'walk'
       return true
     }
@@ -52,6 +97,7 @@ export function doJob(w, u, a) {
     u.z = id === 'helm' ? -1.55 + 0.86 / classes[p.size].scale : target.z * 0.6
     u.look = id === 'gun1' ? 1.57 : id === 'gun2' ? -1.57 : 0
     u.walking = false
+    u.dx = u.dz = 0
     u.seat = id
     return true
   }
@@ -74,16 +120,27 @@ export function crewInput(w, inputs, dt) {
   for (const u of w.crew) {
     const input = inputs[u.id] || {}
     if (u.seat === 'walk') {
-      const { go = 0, turn = 0, look = 0 } = input
+      const { go = 0, turn = 0, look = u.look } = input
       u.look = Number.isFinite(look) ? look : 0
-      const rate = (2.85 * dt) / classes[p.size].scale / Math.max(1, Math.hypot(go, turn))
-      u.x = clamp(u.x + rate * (turn * Math.cos(u.look) + go * Math.sin(u.look)), -1.5, 1.5)
-      u.z = clamp(u.z + rate * (turn * Math.sin(u.look) - go * Math.cos(u.look)), -1.48, 1.54)
-      // Leave clearance around the binnacle and the stores partition.
       const size = classes[p.size].scale
+      const speed = (input.fast ? 3.85 : 2.85) / size / Math.max(1, Math.hypot(go, turn))
+      const blend = 1 - Math.exp(-dt * (go || turn ? 15 : 24))
+      const x = u.x,
+        z = u.z
+      u.dx =
+        (u.dx || 0) + (speed * (turn * Math.cos(u.look) + go * Math.sin(u.look)) - (u.dx || 0)) * blend
+      u.dz =
+        (u.dz || 0) + (speed * (turn * Math.sin(u.look) - go * Math.cos(u.look)) - (u.dz || 0)) * blend
+      u.x = clamp(x + dt * u.dx, -1.5, 1.5)
+      u.z = clamp(z + dt * u.dz, -1.48, 1.54)
+      // Leave clearance around the binnacle and the stores partition.
       if (Math.abs(u.x) < 1.55 / size) u.z = Math.max(u.z, -1.55 + 0.54 / size)
       if (Math.abs(u.z - 0.62) < 0.24 / size) u.x = clamp(u.x, -2.18 + 1.14 / size, 2.18 - 1.14 / size)
-      u.walking = !!(go || turn)
+      if (dt > 0) {
+        u.dx = (u.x - x) / dt
+        u.dz = (u.z - z) / dt
+      }
+      u.walking = Math.hypot(u.dx, u.dz) * size > 0.05
     } else if (u.seat.startsWith('gun')) weapons[slotFor(p, u)] = input
   }
   return { ...command, weapons }

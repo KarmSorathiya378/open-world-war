@@ -1,3 +1,4 @@
+import { validPack } from './crew.js'
 import { expandCaches, guns, hull } from './game.js'
 import { paints, unlocked } from './dispatch.js'
 import { villages } from './routes.js'
@@ -109,6 +110,7 @@ export function restore(raw) {
       (u) =>
         position(u) &&
         u.id === 1 &&
+        validPack(u.pack === undefined ? [] : u.pack) &&
         Number.isFinite(u.look) &&
         ['walk', 'helm', 'gun0', 'gun1', 'gun2'].includes(u.seat),
     ) ||
@@ -117,6 +119,9 @@ export function restore(raw) {
     !w.chests.every((c) => position(c) && positive(c.ready))
   )
     return null
+  w.crew[0].pack ??= []
+  w.crew[0].dx = w.crew[0].dz = 0
+  w.crew[0].walking = false
   expandCaches(w.chests)
   if (w.chests.length !== 252) return null
   return { ...w, shots: [], events: [], active: false, multiplayer: false }

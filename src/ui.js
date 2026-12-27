@@ -116,12 +116,12 @@ const controls = [
   ['F', 'Leave or take helm'],
   ['V', 'Change view'],
   ['E', 'Use nearby station'],
-  ['I / P', 'Ammunition / pantry'],
+  ['I / P', 'Lodge chest / pantry'],
   ['W S / ↑ ↓', 'Drive forward / reverse'],
   ['A D / ← →', 'Turn the house'],
   ['X', 'Brake and center steering'],
   ['J', 'Courier journal'],
-  ['Shift', 'Long stride'],
+  ['Shift', 'Long stride / sprint'],
   ['Space', 'Sit or stand · 3.4 seconds'],
   ['Left click', 'Fire at the pointer'],
   ['Right drag', 'Orbit / aim the camera'],
@@ -147,12 +147,12 @@ export function makeUI(api) {
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
  <section class="arsenal"><div id="title"></div><div id="slots"></div></section>
- <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Ammunition (I)" aria-label="Ammunition">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
+ <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Lodge chest (I)" aria-label="Lodge chest">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
  <button id="market-key" title="Trade here · Hold Y in chase view to see the stalls" data-do="market" hidden>${ic(Store, 19)}<span></span><kbd>T</kbd></button>
  <button id="journal-key" data-do="journal" title="Courier journal">${ic(BookOpen, 18)}<span>Deliveries</span><kbd>J</kbd></button>
- <div id="storage-warning" role="alert" hidden>Saving unavailable · Check browser storage</div>
+ <div id="storage-warning" role="alert" hidden>Saving unavailable · Check local storage</div>
  <div id="visit">Click a stall to trade　 ·　 Release <kbd>Y</kbd> to return</div>
  <div id="markers"></div><div id="toast"></div><div id="reticle"></div><div id="hurt"></div>`
   document.body.insertAdjacentHTML('beforeend', '<div id="overlay" hidden></div>')
@@ -420,9 +420,9 @@ export function makeUI(api) {
    ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
    <article><strong>Look sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('sensitivity ' + v, ['Low', 'Normal', 'High'][i], 'aria-pressed="' + (v === settings.sensitivity) + '" class="' + (v === settings.sensitivity ? 'selected' : '') + '"')).join('')}</div></article>
    <article><strong>Camera shake</strong>${button('steady', settings.steady ? 'Off' : 'On', 'aria-pressed="' + !settings.steady + '"')}</article>
-   <article><strong>Display</strong>${button('fullscreen', ic(Maximize) + ' Fullscreen')}</article>
+   <article><strong>Display</strong><div class="segments">${w.multiplayer ? '' : '<button data-command="export">Export solo save</button>'}${button('fullscreen', ic(Maximize) + ' Fullscreen')}</div></article>
    <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
-   ${w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this browser.</p>'}
+   ${w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this device.</p>'}
    ${button(w.multiplayer ? 'leave' : 'confirm', w.multiplayer ? 'Return to solo' : 'Restart expedition')}
    ${button('close', 'Resume', 'class="primary"')}`
     }
@@ -440,7 +440,7 @@ export function makeUI(api) {
       html = atlasPanel(p, waypoint)
     }
     if (['magazine', 'pantry', 'online'].includes(panel)) {
-      title = { magazine: 'Ammunition', pantry: 'Pantry & stores', online: 'Your crew' }[panel]
+      title = { magazine: 'Lodge chest', pantry: 'Pantry & stores', online: 'Your crew' }[panel]
       html =
         stationPanel(panel, p, crew, you, w, room) ||
         `<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots. Share the code to invite rivals.</p>${button('leave', 'Leave arena', 'class="primary"')}`
@@ -589,6 +589,7 @@ export function makeUI(api) {
         p.levels,
         p.drive,
         p.food,
+        you.pack,
         p.reserve,
         p.ammo,
         p.reload.map(Boolean),

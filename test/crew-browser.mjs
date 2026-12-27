@@ -1,17 +1,18 @@
 // Run two isolated desktop clients against the built application and the real arena server.
 import WebSocket from 'ws'
+import { graphics } from './graphics.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { once } from 'node:events'
 import { createGameServer } from '../server.js'
 
-const server = createGameServer()
+const server = createGameServer({ serveClient: true })
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+  ...graphics,
 })
 const errors = []
 const url = 'http://127.0.0.1:' + server.address().port + '/'

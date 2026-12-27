@@ -1,6 +1,8 @@
 {
   "name": "openworldwar",
-  "version": "0.9.0",
+  "version": "0.10.0",
+  "main": "desktop/main.cjs",
+  "productName": "Open World War",
   "description": "Pilot an armed walking lodge in a procedural 3D valley.",
   "directories": {
     "test": "test"
@@ -9,11 +11,14 @@
     "test": "node --test test/*.test.js",
     "dev": "vite",
     "build": "vite build",
-    "start": "node server.js",
+    "start": "npm run build && electron .",
+    "server": "node server.js",
+    "desktop": "npm run build && node desktop/package.mjs",
     "portable": "npm run build && node portable.js && node playbook.js",
     "test:browser": "node test/browser.mjs",
     "test:crew": "node test/crew-browser.mjs",
     "test:duel": "node test/crew-browser.mjs --duel",
+    "test:desktop": "node test/desktop.mjs",
     "test:offline": "node test/offline.mjs"
   },
   "repository": {
@@ -36,6 +41,8 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2",
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "vite": "^8.4.6"

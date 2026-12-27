@@ -1,10 +1,22 @@
 import * as T from 'three'
+import { film } from './film.js'
 import { landscape, V } from './environment.js'
 import { Rig, kit, weatherSurfaces } from './rig.js'
 import { climateAt } from './climate.js'
 import { lanterns } from './lanterns.js'
-import { step, deck, materials, parts, scale, hull } from './game.js'
-import { expedition, person, crewInput, doJob, nearby } from './crew.js'
+import {
+  guns,
+  mounts,
+  muzzle,
+  firingSolution,
+  step,
+  deck,
+  materials,
+  parts,
+  scale,
+  hull,
+} from './game.js'
+import { expedition, slotFor, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
 import { createMarkets } from './market-scene.js'
@@ -25,7 +37,7 @@ const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3700)
 if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) {
   document.querySelector('#loading').textContent =
-    'Enable browser hardware acceleration and WebGL 2, then reload.'
+    'WebGL 2 unavailable. Update the graphics driver and restart the game.'
   throw Error('WebGL 2 unavailable')
 }
 const renderer = new T.WebGLRenderer({
@@ -38,6 +50,7 @@ renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.06
 const env = landscape(scene)
+const present = film(renderer, scene, camera, env.sky)
 const updateVillages = villages(scene, env.groundMesh.userData.shade)
 const updateSettlements = settlements(scene, env.groundMesh.userData.shade)
 const updateMarkets = createMarkets(scene)
@@ -60,6 +73,7 @@ let w = expedition(),
   pilot = 1
 let paused = false,
   started = false,
+  pointer = null,
   drag = false,
   fire = false,
   sight = false,
@@ -67,6 +81,9 @@ let paused = false,
   dir = -0.5,
   orbit = 0.12,
   range = 31,
+  targetRange = 31,
+  cameraFloor = null,
+  sightZoom = 43,
   sightPitch = -0.075
 let last = performance.now(),
   lastUI = 0,
@@ -92,7 +109,14 @@ function state() {
   return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [roam] }
 }
 try {
-  Object.assign(settings, preferences(localStorage.getItem(settingsKey)))
+  const savedPreferences = localStorage.getItem(settingsKey)
+  Object.assign(settings, preferences(savedPreferences))
+  if (!savedPreferences) {
+    const gl = renderer.getContext()
+    const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    if (debug && /llvmpipe|swiftshader|softpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))
+      settings.quality = 0
+  }
   const raw = localStorage.getItem(saveKey)
   const previous = restore(raw)
   if (previous) {
@@ -150,6 +174,33 @@ const menu = dispatchMenu({
   state,
   preview,
   connect,
+  importSave() {
+    const picker = document.createElement('input')
+    picker.type = 'file'
+    picker.accept = '.json'
+    picker.onchange = async () => {
+      const file = picker.files[0]
+      if (!file) return
+      try {
+        const next = file.size < 2 ** 20 && restore(await file.text())
+        if (!next) return menu.fail('Choose a valid Open World War v2 checkpoint.')
+        if (
+          !choosing ||
+          socket ||
+          ((hasSave || damaged) && !confirm('Replace the saved solo expedition?'))
+        )
+          return
+        localStorage.setItem(saveKey, checkpoint(next))
+        hasSave = true
+        damaged = false
+        solo = next
+        start()
+      } catch {
+        menu.fail('Could not import this save. Check file and storage access.')
+      }
+    }
+    picker.click()
+  },
   command,
   start,
   challenge: (challenge) => send({ challenge }),
@@ -159,7 +210,8 @@ function preview(size) {
   p = w.actors[0]
   off = -0.6
   orbit = 0.028
-  range = 26 + size * 5
+  cameraFloor = null
+  range = targetRange = 26 + size * 5
 }
 function choose(back = false) {
   if (!w.multiplayer && !choosing) {
@@ -196,11 +248,13 @@ function start(size) {
 }
 function enter() {
   choosing = false
+  env.prints.reset()
   menu.hide()
   ui.begin(p)
   clearInput()
   finishAt = 0
-  range = 32 + 5 * p.size
+  cameraFloor = null
+  range = targetRange = 32 + 5 * p.size
   orbit = w.duel ? 0.39 : 0.076
   off = w.duel ? -0.29 : -0.48
   view = me().seat === 'walk' ? 'person' : 'outside'
@@ -215,6 +269,8 @@ function enter() {
 }
 function clearInput() {
   keys.clear()
+  if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
+  pointer = null
   drag = fire = trigger = false
 }
 function send(msg) {
@@ -235,6 +291,9 @@ function orderResult(order, ok, cancelled) {
     return
   }
   const messages = {
+    take: 'Moved to your field pack.',
+    stow: 'Returned to the lodge chest.',
+    equip: 'Supplies issued from your pack.',
     buy: 'Workshop changes applied.',
     meal: 'Meal served · 20% faster for 60 seconds.',
     supply: 'Two spare magazines crafted · −6 metal',
@@ -263,6 +322,14 @@ function act(a) {
   if (done) save()
 }
 function command(op, el) {
+  if (op === 'export' && !w.multiplayer && p.hp) {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([checkpoint(w)], { type: 'application/json' }))
+    a.download = 'Stonepine-expedition.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+    return
+  }
   if (op === 'dispatch') return choose(true)
   if (op === 'leave') return reset('leave')
   if (op === 'copy') {
@@ -304,11 +371,16 @@ function reset(op) {
   choosing = true
   choose()
 }
-function connect(payload) {
+function connect(payload, endpoint) {
   if (socket) return
-  const ws = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
-  )
+  let ws
+  try {
+    ws = new WebSocket(
+      endpoint ?? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
+    )
+  } catch {
+    return menu.fail('Could not connect. Use a secure wss:// server or local host.')
+  }
   socket = ws
   motion.clear()
   ws.onopen = () => send({ ...payload, compact: true, orders: true })
@@ -420,7 +492,10 @@ function toggleSight() {
   if (me().seat === 'walk') return ui.toast('Take the helm or a gun first')
   view = 'outside'
   sight = !sight
-  off = 0
+  const s = slotFor(p, me())
+  off = !sight || s === 0 ? 0 : ((s === 1 ? 1 : -1) * Math.PI) / 2
+  sightZoom = 43
+  cameraFloor = null
   freeUntil = 0
   document.getElementById('hud').classList.toggle('sight', sight)
 }
@@ -458,6 +533,7 @@ function chooseWeapon(i) {
   if (me().seat !== 'helm') return station('gun' + i)
   if (w.crew?.some((u) => u.seat === 'gun' + i)) return ui.toast('Another gunner is using this mount')
   act(['slot', i])
+  if (sight) off = i === 0 ? 0 : ((i === 1 ? 1 : -1) * Math.PI) / 2
 }
 addEventListener('keyup', (e) => keys.delete(e.code))
 function loseFocus() {
@@ -474,8 +550,9 @@ addEventListener('pagehide', save)
 canvas.oncontextmenu = (e) => e.preventDefault()
 canvas.onpointerdown = (e) => {
   fx.unlock()
-  canvas.setPointerCapture(e.pointerId)
   if (choosing || paused) return
+  pointer = e.pointerId
+  canvas.setPointerCapture(pointer)
   if (inspecting()) {
     if (e.button === 0) {
       point(e)
@@ -510,9 +587,10 @@ canvas.onpointermove = (e) => {
       pitch = clamp(pitch - e.movementY * 0.004 * settings.sensitivity, -0.86, 0.85)
       return
     }
-    off = wrap(off + e.movementX * 0.005 * settings.sensitivity)
+    const sensitivity = settings.sensitivity * (sight ? sightZoom / 55 : 1)
+    off = wrap(off + e.movementX * 0.005 * sensitivity)
     freeUntil = performance.now() + 1600
-    if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004 * settings.sensitivity, -0.93, 0.87)
+    if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004 * sensitivity, -0.93, 0.87)
     else orbit = clamp(orbit + e.movementY * 0.004 * settings.sensitivity, -0.06, 0.91)
   }
 }
@@ -521,7 +599,9 @@ addEventListener('pointerup', (e) => {
   if (e.button === 0) fire = false
 })
 canvas.onwheel = (e) => {
-  if (!choosing && !paused) range = clamp(range + e.deltaY * 0.024, 16, 72)
+  if (choosing || paused || view !== 'outside') return
+  if (sight) sightZoom = clamp(sightZoom + e.deltaY * 0.046, 24, 55)
+  else targetRange = clamp(targetRange + e.deltaY * 0.024, 16, 72)
 }
 function stallAtCursor() {
   const m = inspecting()
@@ -564,11 +644,13 @@ function placeCamera(dt, now) {
   dir = wrap(p.yaw + off)
   const y = deck(p)
   if (sight) {
-    camera.fov = 43
-    camera.position.set(p.x, y + 6.42, p.z)
-    camera.lookAt(p.x + Math.sin(dir), y + 6.42 + Math.tan(sightPitch), p.z - Math.cos(dir))
+    const m = muzzle(p, slotFor(p, me()))
+    camera.fov = sightZoom
+    camera.position.set(m.x, m.y + 0.36, m.z)
+    camera.lookAt(m.x + Math.sin(dir), m.y + 0.36 + Math.tan(sightPitch), m.z - Math.cos(dir))
   } else {
-    camera.fov = 52
+    range += (targetRange - range) * (1 - Math.exp(-dt * 10))
+    camera.fov = 52 + (choosing || settings.steady ? 0 : Math.min(3, Math.abs(p.vel) * 0.26))
     let h = y + (w.duel ? 3.2 : 1.48)
     const x = p.x - Math.sin(dir) * range * Math.cos(orbit),
       z = p.z + Math.cos(dir) * range * Math.cos(orbit)
@@ -582,7 +664,9 @@ function placeCamera(dt, now) {
       const minY = building ? building.top + 1 : base + 1.2
       camY = Math.max(camY, h + (minY - h) / f)
     }
-    camera.position.set(x, camY, z)
+    // Clear a roof immediately, then settle back without snapping down its far side.
+    cameraFloor = Math.max(camY, camY + ((cameraFloor ?? camY) - camY) * Math.exp(-8 * dt))
+    camera.position.set(x, cameraFloor, z)
     camera.lookAt(p.x, h, p.z)
     if (choosing) {
       camera.setViewOffset(
@@ -596,14 +680,19 @@ function placeCamera(dt, now) {
     }
   }
   camera.updateProjectionMatrix()
-  if (settings.steady) impact = 0
-  if (impact > 0.005) {
+  impact = settings.steady ? 0 : impact * Math.exp(-dt * 13)
+  // Apply recoil to the presentation only, after computing the stable aim ray.
+  if (dt === 0 && impact > 0.005) {
     camera.position.y += impact * (Math.random() - 0.5)
-    impact *= Math.exp(-dt * 13)
   }
   camera.updateMatrixWorld()
 }
+const fireControl = document.createElement('div')
+fireControl.id = 'fire-control'
+document.getElementById('hud').append(fireControl)
+let hitUntil = 0
 function input() {
+  fireControl.hidden = true
   if (inspecting()) return { go: 0, turn: 0, fast: false, fire: false }
   const obj = {
     go:
@@ -632,17 +721,42 @@ function input() {
     }
   }
   // Sample terrain along the view ray instead of traversing every ground triangle.
-  if (limit === 510)
-    for (let d = 1; d <= limit; d += 0.8) {
-      ray.ray.at(d, target)
-      if (target.y <= Math.max(0, height(target.x, target.z)) || blocked(target)) break
+  const projected = V()
+  if (limit === 510) ray.ray.at(limit, target)
+  for (let d = 1; d < limit; d += 0.8) {
+    ray.ray.at(d, projected)
+    if (projected.y <= Math.max(0, height(projected.x, projected.z)) || blocked(projected)) {
+      target.copy(projected)
+      break
     }
+  }
+  const s = slotFor(p, me())
+  const { origin, blockedArc } = firingSolution(p, s, target)
+  const occupied = me().seat === 'helm' && w.crew?.some((u) => u.seat === 'gun' + s)
+  const d = target.distanceTo(origin),
+    travel = d / guns[p.weapons[s]].speed
+  const status = occupied
+    ? 'Gunner aboard'
+    : blockedArc
+      ? 'Outside arc'
+      : p.reload[s]
+        ? 'Reload ' + p.reload[s].toFixed(1) + ' s'
+        : !p.ammo[s]
+          ? 'Empty'
+          : travel > 3.6
+            ? 'Beyond range'
+            : Math.round(d) + ' m  ·  ' + travel.toFixed(2) + ' s'
+  if (sight || blockedArc || occupied || !p.ammo[s]) {
+    fireControl.hidden = false
+    fireControl.className = blockedArc || occupied || !p.ammo[s] ? 'blocked' : ''
+    fireControl.textContent = mounts[s] + '   /   ' + status
+  }
   return { ...obj, x: target.x, y: target.y, z: target.z }
 }
 function handleEvents() {
   for (const ev of w.events) {
     if (ev.type === 'fire') {
-      if (ev.owner === p.id) impact = ev.kind === 1 ? 0.08 : 0.35
+      if (ev.owner === p.id && ev.slot === slotFor(p, me())) impact = ev.kind === 1 ? 0.08 : 0.35
       fx.blast(ev, p)
     }
     if (ev.type === 'burst') {
@@ -674,6 +788,7 @@ function handleEvents() {
         impact = 0.42
       }
       if (ev.by === p.id) {
+        hitUntil = performance.now() + 220
         ui.toast(
           ev.kill
             ? 'Rival destroyed · +100 crowns · +65 timber  +55 metal  +12 gears'
@@ -716,14 +831,22 @@ function pin(a, y, icon) {
   return `<div class="${icon}" style="left:${x}%;top:${h}%;--v:${a.hp ? (100 * a.hp) / (a.bot ? 470 : hull(a)) : 0}%">${Math.floor(distance(a, p))} m<i></i></div>`
 }
 const chest = crate()
-function stepEffect(foot) {
+function stepEffect(foot, actor) {
+  env.prints.strike(foot, actor, w.time, climate, settings.quality)
+  if (actor !== p) return
   if (foot.y < 0) env.splash(foot, w.time)
   fx.step(foot)
 }
 function drawEntities(dt, time) {
-  climate = climateAt(choosing ? 0 : time, settings, w.multiplayer)
+  climate = choosing
+    ? climateAt(time, { daytime: 'sunset', weather: 'snow' })
+    : climateAt(time, settings, w.multiplayer)
+  // Let solo pilots reproduce the selection screen without changing the online forecast.
+  if (choosing || (!w.multiplayer && settings.daytime === 'sunset' && settings.weather === 'snow'))
+    Object.assign(climate, { cloud: 0.26, mist: 0.12, snow: 0.34, frost: 0.92 })
   fx.ambience(choosing ? null : climate, cabin.root.visible)
   env.update(p, time, settings, climate, camera, cabin.root.visible)
+  env.skyLight(renderer, settings.quality, climate)
   weatherSurfaces(climate)
   billow(time, climate.wind)
   updateVillages(p, time)
@@ -743,7 +866,7 @@ function drawEntities(dt, time) {
     if (!a.hp || distance(p, a) >= 230) continue
     if (!rigs.has(a.id)) rigs.set(a.id, new Rig(scene, a !== p, a.size))
     const rig = rigs.get(a.id)
-    rig.update(a, w.time, dt, p === a ? stepEffect : null)
+    rig.update(a, w.time, dt, (foot) => stepEffect(foot, a))
     if ((a === p && (sight || inspecting() || view !== 'outside')) || (choosing && a !== p))
       rig.root.visible = false
     if (a !== p) markers += pin(a, deck(a) + 8, 'hostile')
@@ -777,7 +900,7 @@ function loop(now) {
     placeCamera(dt, now)
     drawEntities(dt, now * 0.001)
     fx.update(dt, w)
-    renderer.render(scene, camera)
+    present(p, climate, settings, 'launch', dt)
     if (!started) {
       started = true
       document.getElementById('loading').remove()
@@ -792,6 +915,8 @@ function loop(now) {
   }
   if (w.multiplayer) motion.draw(w, now)
   placeCamera(dt, now)
+  fireControl.hidden = true
+  document.getElementById('reticle').classList.toggle('confirmed', now < hitUntil)
   const cmd = paused ? { go: 0, turn: 0 } : input()
   if (w.multiplayer) {
     if (!w.crew && roam.seat.startsWith('gun')) cmd.go = cmd.turn = 0
@@ -828,7 +953,7 @@ function loop(now) {
   placeCamera(0, now)
   const markers = drawEntities(dt, w.time)
   fx.update(dt, w)
-  renderer.render(scene, camera)
+  present(p, climate, settings, sight ? 'sight' : inspecting() ? 'market' : view, dt)
   if (now - lastUI > 60 || !started) {
     ui.update(dir, markers)
     lastUI = now

@@ -2,9 +2,11 @@
 
 ## Current milestone
 
+Version 0.10 puts the game in a standalone Electron window. See [desktop builds and save migration](README.md#desktop-build-and-multiplayer). The dedicated service runs with `npm run server`. Keep the app and server on the same revision. Development and browser tests opt in to serving the client.
+
 Version 0.9 adds [courier jobs, paint and helm changes](README.md), transaction acknowledgments, checkpoint validation and a [production plan](docs/PRODUCTION.md). Build the offline prompt library with `npm run portable`. Each prompt in [PROMPTS.md](docs/PROMPTS.md) is a proposed work order. The plan records evidence for this version.
 
-The current game runs in a desktop WebGL 2 browser. Three sizes of walking lodge share an animated four-leg rig. The cabin has a moving wheel, third-person and first-person character views, gun stations, a pantry and an ammunition locker. The world has a solo expedition, a shared-house expedition for two to four people, private crew duels with two to four pilots on each side and an independent-house PvP arena. Textures and fonts ship locally. See [the play guide](README.md) for controls and lobby setup.
+The game uses Three.js and WebGL 2. Three sizes of walking lodge share an animated four-leg rig. The cabin has a moving wheel, third-person and first-person character views, gun stations, a pantry and a shared lodge chest. The world has a solo expedition, a shared-house expedition for two to four people, private crew duels with two to four pilots on each side and an independent-house PvP arena. Textures and fonts ship locally. See [the play guide](README.md) for controls and lobby setup.
 
 Version 0.8 changed the rendering, menus and HUD. Per-house roof colors live in `classes` and the compass crest and shingle courses are baked into each lodge template. Camera height, atmosphere, water, foliage, smoke, stores and cabin detail have changed. That release preserved the movement and inventory rules of v0.7.
 
@@ -19,12 +21,14 @@ git clone -b main https://github.com/KarmSorathiya378/open-world-war.git
 cd open-world-war
 npm ci
 npm test
-npm run dev
+npm start
 ```
 
 If restoring an earlier Git bundle, check `git remote -v` first. A bundle clone points at a local file. Set origin to the repository URL above, fetch main and review any local changes before merging. Browser saves stay on the original browser and origin.
 
 ## Changes to shared state
+
+Crew members carry `pack` (two integer item IDs at most) and local velocities `dx`, `dz`. Items 0–3 are full magazines and 4 is a ration. The server handles take, stow and equip and returns supplies on departure. Checkpoints restore the pack and reset velocity. The simulation and sight share `firingSolution`, with full crown rotation and 98 degrees each way from the beam on side mounts.
 
 The player record adds `braking`, `job` (village id or −1), `delivered` (unique village ids) and `paint` (finish index). Retain the existing order of ids when editing the lists. Loading a previous version 2 checkpoint supplies defaults and preserves the existing cooldowns. Dispatches use the same movement update and arrival test in solo and shared expeditions. A duel blocks movement and firing during its countdown while still allowing station and meal preparation.
 
@@ -59,6 +63,9 @@ The current client opts into order receipts with `orders: true` on join. The ser
 | `src/launch.js` and `src/deck.css` | Expedition setup, open and private crew lobbies, shared supplies and station HUD |
 | `duel.js` | Challenge lifecycle, paired crews, one shared combat simulation, results and forfeits |
 | `src/motion.js` | Visual interpolation of house poses, people and rounds over a 50 ms network interval |
+| `desktop/main.cjs` and `desktop/package.mjs` | Isolated local app origin, fullscreen, x64 packaging |
+| `src/winter.js` | Shared snow noise, contact normal map and pooled grains |
+| `src/film.js` | High preset depth reprojection, lighting and display transform |
 | `src/main.js` | Input, view rays, camera clearance, saves, rendering and network client |
 | `src/effects.js` | Procedural Web Audio effects, impact particles, smoke and projectile visuals |
 | `src/ui.js` and `src/ui.css` | HUD, terrain radar, maps, controls, workshop and session dialogs |
@@ -80,11 +87,11 @@ Duel invitations are single-use. Creating a challenge locks the hosting roster. 
 
 The client samples `climateAt(w.time, settings, w.multiplayer)` once per rendered game frame. A 720-second day and a 587-second weather sequence run independently. Resuming, joining a room or replaying a snapshot yields the same conditions at the same simulation time. Wetness and snow cover also use the forecast 24 seconds earlier. Wind and rain audio use filtered noise in the existing effects mixer. Local preferences live under `oww:settings`. The previous Sunset option maps to fixed Sunset. Multiplayer ignores solo choices.
 
-The sky uses a cylindrical strip of overlapping ellipsoids. The baked normal, depth and opacity channels let the shader relight moving clouds without tracing through a volume each frame. The photographic panorama still supplies ambient lighting. The lakes deform the original surface along two wave directions and use the wave gradients in reflection and glint calculations. Both displacement and slope taper at shore. Water height changes are visual only.
+The sky uses a cylindrical strip of overlapping ellipsoids. The baked normal, depth and opacity channels let the shader relight moving clouds without tracing through a volume each frame. High captures the procedural sky into a half-float cube on supported devices. Other settings use the photographic panorama. The lakes deform the original surface along two wave directions and use the wave gradients in reflection and glint calculations. Both displacement and slope taper at shore. Water height changes are visual only.
 
 The lake mirrors the valley on High where floating-point render targets are supported. The extra 640 × 360 render is limited to 24 updates per second. Balanced and Low use the sky, depth and ripple shader without that pass. Up to eight expanding ripples mark local footsteps in shallow water and projectile impacts on the lake. The market clocks follow the hour on the HUD. Keepers turn their heads and wave when a house approaches. The stall camera hides the player's exterior for visibility and suspends local movement and firing input while held. It does not grant immunity. Outposts block vehicles and shots with three approximate cylinders each.
 
-A five-by-five grid of 24 m meadow tiles follows the player on Balanced and High. Each tile is seeded from its world coordinates. Crossing one grid line replaces one strip, reusing the instance buffers. Trees, shrubs and rocks are grouped in 400 m cells so the camera and shadow map can skip groups outside their view. Foliage motion, cloth, decorative roof fixtures and mill sails do not affect multiplayer simulation.
+A five-by-five grid of 24 m meadow tiles follows the player on Balanced and High. Each tile is seeded from its world coordinates. Crossing one grid line replaces one strip, reusing the instance buffers. Trees, shrubs and rocks are grouped in 200 m cells so the camera and shadow map can skip groups outside their view. Foliage motion, cloth, decorative roof fixtures and mill sails do not affect multiplayer simulation.
 
 The renderer tilts each planted foot to the local slope. Damage changes panels at 50 and 100 wear. Projectile impacts emit a limited pool of wood chips or sparks on balanced and high graphics settings. Repairs reverse the visual damage stages. These effects are cosmetic and do not add extra hitboxes.
 
@@ -108,7 +115,7 @@ The renderer tilts each planted foot to the local slope. Damage changes panels a
 ## Remaining work in priority order
 
 1. **Competition readiness.** Confirm the actual organizer's asset, AI, networking, packaging and browser rules. Run the complete solo round on the competition machine. Check whether the submission platform allows WebSockets or requires the portable solo build. There has been no competition submission.
-2. **Performance.** Measure actual frame times, startup, GPU memory and input latency in Chrome, Edge and Firefox on representative integrated and discrete GPUs. Profile near a forest and during rocket fire. Profile particle allocation and distant walkers before adding more detail. Check draw calls as well as triangle counts when tuning forest cell sizes. No 60 FPS claim has been verified.
+2. **Performance.** Measure actual frame times, startup, GPU memory and input latency in the packaged app on representative integrated and discrete GPUs. Profile near a forest and during rocket fire. Profile particle allocation and distant walkers before adding more detail. Check draw calls as well as triangle counts when tuning forest cell sizes. No 60 FPS claim has been verified.
 3. **Art direction.** The current look uses painted foliage, procedural scenery, shaped cloud banks, surface maps and colored rim light. The markets have individual roof details but still share a floor plan and stock. Extend character motion beyond the counters, add articulated dampers and refine foot placement on steep slopes. Consider village window lighting, more varied distant vegetation and snow buildup on individual branches.
 4. **Structural simulation.** Current damage uses simplified hit volumes, five wear zones and shared hull health. Add individual leg and turret hitboxes, physically detached pieces, geometry-aware firing arcs and better feedback for angled hits. Trees, fences and most rock props remain visual. Village buildings have approximate collision volumes. The weapon values are game balance parameters.
 5. **Construction.** The workshop has three fixed mounts and four decor options, plus the market garden fitting. Add snap points with clearance and weight checks, multiple chassis, interchangeable roofs, editable interiors, more rooms, customizable characters and a collision-aware camera. The current interior is a single deck with a partitioned storage area. It uses a separate cutaway model. The exterior gun sight is a camera mode.
@@ -117,4 +124,4 @@ The renderer tilts each planted foot to the local slope. Damage changes panels a
 
 ## Suggested next session
 
-Start with `npm ci`, `npm test`, `npm run portable`, `npm run test:browser`, `npm run test:offline`, `npm run test:crew` and `npm run test:duel`. Review the images under `docs/`, play a full solo round, record frame timings on the target machine and use those results to prioritize the next iteration. The repository does not contain credentials, an account database or deployment secrets.
+Start with `npm ci`, `npm test`, `npm run build`, `npm run test:desktop`, `npm run portable`, `npm run test:browser`, `npm run test:offline`, `npm run test:crew` and `npm run test:duel`. Review the images under `docs/`, play a full solo round, record frame timings on the target machine and use those results to prioritize the next iteration. The repository does not contain credentials, an account database or deployment secrets.

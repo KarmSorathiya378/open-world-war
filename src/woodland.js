@@ -1,3 +1,4 @@
+import { driftField } from './winter.js'
 import * as T from 'three'
 import { rng, noise, biomeAt } from './land.js'
 
@@ -244,8 +245,8 @@ export function sceneryBatches(scene, source, distant) {
   const color = new T.Color()
   for (let i = 0; i < source.count; i++) {
     source.getMatrixAt(i, matrix)
-    const col = Math.round(matrix.elements[12] / 400)
-    const row = Math.round(matrix.elements[14] / 400)
+    const col = Math.round(matrix.elements[12] / 200)
+    const row = Math.round(matrix.elements[14] / 200)
     const key = col + ',' + row
     if (!cells.has(key)) cells.set(key, [])
     cells.get(key).push(i)
@@ -275,23 +276,26 @@ export function windAndClearance(shader, wind, focus) {
   shader.uniforms.windPower = wind.strength
   shader.uniforms.frost = wind.frost
   shader.fragmentShader =
-    'varying float rime; uniform float frost;\n' +
+    driftField +
+    'varying vec2 depositUV; varying float rime; uniform float frost;\n' +
     shader.fragmentShader.replace(
       '#include <color_fragment>',
       `
       #include <color_fragment>
-      float snowDust=smoothstep(.063,.235,diffuseColor.g)*.89*max(frost,rime);
+      float cap=drift(depositUV);
+      float snowDust=smoothstep(.032,.14,diffuseColor.g)*smoothstep(.29,.67,cap+.12)*max(frost,rime);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.76,.9),snowDust);
     `,
     )
   shader.vertexShader =
-    'varying float rime; uniform vec3 deckPosition; uniform float windTime,windPower;\n' +
+    'varying vec2 depositUV; varying float rime; uniform vec3 deckPosition; uniform float windTime,windPower;\n' +
     shader.vertexShader
       .replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       vec3 base=instanceMatrix[3].xyz;
+      depositUV=(instanceMatrix*vec4(position,1.)).xz*.29+position.y*4.;
       rime=smoothstep(380.,710.,-base.z)*smoothstep(-164.,164.,-base.z-abs(base.x));
       float gust=sin(base.z*.17+base.x*.31+windTime*1.4);
       float flutter=sin(position.y*7.+base.x+windTime*2.1);

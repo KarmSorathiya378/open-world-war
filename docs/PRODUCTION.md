@@ -30,6 +30,8 @@ During the first minute the player chooses a house, sees the nearest merchant, d
 ```sh
 npm ci
 npm test
+npm run build
+npm run test:desktop
 npm run portable
 HIGH_GRAPHICS=1 npm run test:browser
 npm run test:offline
@@ -60,8 +62,22 @@ v0.9.0 is a desktop test candidate. The project is playable in solo and live roo
 - **Live rooms**. Two Chromium clients passed shared boarding, purchases, cargo, paint, permissions, gunner view, meals and leadership transfer. The separate duel used two browsers and two WebSocket opponents through a forfeit. The simulation and socket tests cover hull destruction and eight clients. These checks used local networking.
 - **Regressions corrected**. The first integration run prevented taking a station or preparing a meal during a duel countdown. The server now accepts preparation while holding back movement and fire. At 720p, the added settings pushed Resume below the panel by 49 px. The actions now share a row and the automated layout check passed.
 
+## Desktop update · v0.10
+
+Work orders 06, 08 and 28 now share a camera and weapons pass. Test the crown and both flanks with the lodge facing uphill, then try a station change, an occupied mount, sprinting into the aft partition and turning while the cabin is moving. Compare blocked shots against the magazine and cooldown. Use the lodge chest from a second seat. Verify the captain gets the exact supplies back after the other pilot disconnects.
+
+The winter pass keeps all four original biomes and uses the four mechanical feet as tread sources. Each nearby foot can stamp a travelling 80 m normal map. Balanced and High add pooled snow grains and mist with gravity and drag. The 112 most recent prints share a texture. Terrain, trees and lodge use a shared noise function. Ice roughness approaches 0.2, powder 0.9 and rubber 0.95. Snow banks are a small visual displacement. The transmission glow approximates light passing through their tops. Ice changes the surface appearance and keeps the existing water collision rules.
+
+High adds a sky capture, shadow-sampled shafts, lamp cones, a depth-based camera blur with the followed lodge protected, bloom and a warm/cool grade on compatible GPUs. Camera blur does not track every animated object's velocity. The steady camera option disables it. Other presets keep the lower-cost render path. Verify actual GPU performance and frame pacing before setting hardware requirements.
+
+### Verification
+
+- The unmodified v0.9 suite passed all 50 cases. The desktop revision passed 56 on Node 24.22.3, including the desktop WebSocket origin, absence of game HTTP routes, arc rejection, resource conservation, checkpoint migration, movement and tread map tests.
+- Both x64 folders were packaged with Electron 45.8.2. The Linux and Windows ASARs matched byte for byte, including the same client assets. The Linux executable opened its local origin, created and left a Duo lobby on loopback, started solo, moved a magazine into and out of the pack, checked the stored checkpoint and displayed the [crown sight](desktop-sight.jpg). The container test used a separate X11 display, software rendering and a test-only sandbox override. The packaged configuration keeps sandboxing enabled.
+- The [winter launch scene](desktop-winter.jpg) rendered at 1440 × 900 on High in the portable regression harness. The longer browser pass exceeded its initial load timeout on software rendering. The targeted check completed with the extended timeout. This is a shader and composition check. Verify the Windows build on Windows, test a long drive with moving rivals on laptop hardware, and check file transfer between two profiles before release.
+
 ## Next work orders
 
-1. Revisit 06, 08 and 28 together for camera behavior, gun traverse, clipping, body movement and sight alignment. The current game does not enforce sector limits on all mounts.
+1. Revisit 06, 08 and 28 together for camera behavior, gun traverse, clipping, body movement and sight alignment. Check the new sector limits with live crews and terrain cover on both sides.
 2. Complete 12 and 23–29 with a human drive and recorded graphics measurements. Resolve stuck rivals and unreadable routes before adding encounter variety. Camera shake can be switched off. Full motion accessibility and separate sound levels remain open.
-3. Use 30–38 for keyboard-only audits, reconnect behavior, save recovery across real browsers, hosting, load, deployment tests and an independent full match. The present checkpoint is local to one browser origin. Online matches are in memory. Recovery of a damaged record still requires a separate good copy.
+3. Use 30–38 for keyboard-only audits, reconnect behavior, save recovery across real browsers, hosting, load, deployment tests and an independent full match. The desktop checkpoint is local to the app profile and can be transferred as JSON. Online matches are in memory. Recovery of a damaged record still requires a separate good copy.

@@ -30,4 +30,6 @@ The 0.8 art update uses original geometry, shaders and procedural patterns. The 
 
 Third-party notices accompany the game in [public/licenses](public/licenses). Three.js is MIT-licensed, Lucide uses ISC and MIT terms and ws uses MIT terms. Cinzel by the Cinzel Project Authors and the Barlow and Barlow Condensed fonts by the Barlow Project Authors are distributed through Fontsource under the SIL Open Font License 1.1. Vite, Prettier and Playwright Core are development tools.
 
+The desktop app bundles [Electron](https://github.com/electron/electron) under the MIT license. Each platform folder includes the Electron license and Chromium third-party notices. Keep those files with the executable. The new application icon is an original drawing of the lodge crest.
+
 Third-party permissions apply to their respective assets and dependencies. The project owner has yet to choose a license for the original code and artwork.

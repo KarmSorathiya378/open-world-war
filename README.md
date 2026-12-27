@@ -2,7 +2,20 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
-![Expedition and house selection](docs/selection.jpg)
+## Version 0.10 · Desktop expedition
+
+![Kestrel in Stonepine Valley at winter sunset](docs/desktop-winter.jpg)
+
+Extract the **entire** x64 ZIP to a writable folder. On Windows, open **OpenWorldWar.exe**. On Linux, run **./OpenWorldWar** from the extracted directory. Keep the resources, libraries and license files together. Use a keyboard, mouse and WebGL 2 capable graphics driver. Solo works offline. **F11** or **Alt + Enter** toggles fullscreen.
+
+- Press **F** to walk inside. Hold **Shift** to sprint. The camera shortens its distance near cabin walls and eases back as the pilot moves away.
+- Press **I** for the lodge chest. Take a ration or a full magazine into either pack slot. Reload, share a meal or return it for another pilot. The shared store gets your supplies back when you disconnect. Personal packs are available in solo and shared houses.
+- At the wheel, choose a mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if the shot is blocked. A blocked shot costs no ammunition.
+- For the winter scene, start **Solo** and choose **Esc → Sunset + Snow**. Try **High** for the live sky reflections, frost on the lake, warm lantern beams and film effects. Look behind the lodge for the stamped tread of each moving foot. The normal expedition still starts at 15:00. Return to **Cycle + Auto** for the moving sky.
+
+![The lodge chest and two-slot pack](docs/lodge-chest.jpg)
+
+The following sections also cover the routes, merchants and crew modes carried forward from earlier versions. Some screenshots show their original interface.
 
 ## Version 0.9 · Village deliveries
 
@@ -18,7 +31,7 @@ Open **B → Paint** to rotate the house and preview all eight roof and trim cho
 
 For a steady approach, ease off the throttle and use **X** to stop and center the steering. Turning now builds gradually, so a short press makes a fine correction. Use **Esc** to adjust look sensitivity and camera shake. When refitting guns, the ammunition, reload and firing cooldown travel with the module. A gun moved into storage returns its loaded rounds to reserve.
 
-Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.9 is a release candidate for desktop testing.
+Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.10 is a desktop test build.
 
 ## The painted valley
 
@@ -26,23 +39,35 @@ Version 0.8 gives the three walking houses a shared compass crest. Look for the 
 
 For a clear view of the lighting, start **Solo** and press **H** to hide the HUD. Hold the right mouse button and turn towards the lake. In **Esc**, compare **Sunset** and **Night** with clear weather, then switch back to **Cycle** and **Auto**. On **High**, the water can mirror the houses, clouds and passing flocks. Press **V** to see the valley from the wheelhouse.
 
-## Browser and server
+## Desktop build and multiplayer
 
-The desktop client uses JavaScript modules, Three.js and WebGL 2. HTML provides the canvas and interface. Vite builds the client, while Node.js runs shared combat and exchanges WebSocket messages with each player. The portable edition embeds the client and assets in one HTML file for solo play.
+The Electron app runs the Three.js simulation and interface in its own sandboxed window. It loads local assets from the installed game. Players need neither a browser tab nor a local web server. Development and regression scripts retain the earlier web client for save migration and testing.
 
-## Play
+### From source
 
-Use a desktop browser with hardware acceleration and WebGL 2, a keyboard and a mouse. The **portable HTML** contains the whole solo game. Download it and open it in a modern browser. If your browser blocks local pages, serve the file over HTTP.
-
-For the full game with room multiplayer, install Node 22.12 or newer and run the following in the repository.
+Install Node.js 22.12 or newer. Internet access is needed for dependencies and the first Electron runtime download.
 
 ```sh
 npm ci
-npm run build
 npm start
 ```
 
-Open [localhost on port 3000](http://localhost:3000). For multiplayer, everyone needs to reach the same running Node server. Two tabs work for a quick test. Remote players need a reachable host that supports WebSockets. The portable HTML and static hosting only support solo play.
+Build a standalone folder with either command below. The destination is `release/`. The packaged game includes Electron and all solo assets. To build with predownloaded official Electron archives, set `ELECTRON_ZIP_DIR` to their directory.
+
+```sh
+npm run desktop -- win32
+npm run desktop -- linux
+```
+
+### Play with friends
+
+One host runs `npm run server` from a matching checkout with dependencies installed. The service exposes `/arena` for WebSockets and `/healthz` for health checks. It does not serve the game. In **Duo** or **Crew**, use the same trusted **Crew server** address on all machines. The default `ws://127.0.0.1:3000` reaches a server on this computer only. For remote play, provide a reachable WSS host such as `wss://your-domain.example` and proxy `/arena` to the server. A room code identifies a crew on that host.
+
+### Keep an expedition
+
+**Esc → Export solo save** downloads a v2 JSON checkpoint. Choose **Solo → Import solo save** on the opening screen to restore it. Keep a copy before replacing an existing save. Old v2 records start with an empty pack. Preferences stay with the local profile.
+
+The desktop app has its own storage. A v0.9 browser save stays at the old address in the original browser profile. To transfer it, open that game's local storage in the browser developer tools, copy the value of `oww:solo:2` into a plain text file ending in `.json`, then import that file. If the updated migration client is running on the old origin, you can also resume there and use **Export solo save**.
 
 ## Choose a house
 
@@ -81,7 +106,7 @@ All three houses are available in every mode. Extra berths may stay empty. Duo m
 3. Look for red markers, or open the map to find distant houses. The initial camera is offset. It follows your heading as you drive.
 4. Aim at an enemy wall and click. Lead moving targets, or aim lower to damage the legs. High ground and buildings can intercept shots.
 5. Press Space to sit behind cover. Folding and unfolding take 3.4 seconds each. A fully seated house takes 26% less damage and can still fire.
-6. Defeat all eight opponents to finish the expedition. Solo progress saves in the current browser. Opening menus pauses solo play. Online combat continues with menus open.
+6. Defeat all eight opponents to finish the expedition. Solo progress saves in the desktop app. Opening menus pauses solo play. Online combat continues with menus open.
 
 ## Explore the outer villages
 
@@ -112,7 +137,7 @@ Start a fresh expedition to try **Copperwind Market** immediately. Press **T** o
 
 ![Three merchants at Copperwind](docs/outpost.jpg)
 
-Each house starts with **240 crowns**. Salvage earns **40** per crate and defeating another house earns **100**. The crew leader spends the shared balance. Permanent upgrades last for the current house. Solo progress, including fittings, is saved in this browser. The workshop remains available wherever you travel.
+Each house starts with **240 crowns**. Salvage earns **40** per crate and defeating another house earns **100**. The crew leader spends the shared balance. Permanent upgrades last for the current house. Solo progress, including fittings, is saved in the local app profile. The workshop remains available wherever you travel.
 
 | Merchant | Stock and prices in crowns |
 | --- | --- |
@@ -146,13 +171,13 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | E | Use a nearby station, trade when at the helm near a market |
 | T | Trade or find the nearest outpost |
 | Hold Y | See nearby shops from chase view, click a counter to trade |
-| I / P | Open ammunition locker or pantry |
+| I / P | Open lodge chest or pantry |
 | A / D or ← / → | Steer or sidestep |
 | X | Brake and center steering |
 | J | Courier journal, delivery details and route markers |
-| Shift | Boost stride |
+| Shift | Boost stride or sprint on foot |
 | Space | Fold legs or stand |
-| Right drag / wheel | Orbit or aim / adjust chase distance |
+| Right drag / wheel | Orbit or aim / adjust chase distance or sight magnification |
 | Left click or hold | Fire toward the cursor, or down the sight |
 | C | Toggle gun sight |
 | 1 / 2 / 3 | Choose crown, starboard or port weapon, or occupy its station on foot |
@@ -165,6 +190,10 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 ![Armor fitting and material costs](docs/workshop.jpg)
 
 ## Combat and construction
+
+![Crown gun pointing at terrain in front of a rival](docs/desktop-sight.jpg)
+
+The reticle reads **56 m** to the hill while the marker reads **105 m** to the rival. Raise your aim to clear the ridge. The crown gun can turn all the way around. Each side gun swings about 98 degrees either way from its side of the lodge.
 
 The four wall directions and the leg assembly each have an armor material and wear value. Pine, hardwood, steel and titanium absorb 0%, 23%, 55% and 72% of base damage before weapon penetration. A worn-out section loses much of its protection. Destroyed leg armor cuts walking speed until repaired. Windows break, timber splinters and steel plates bend as wear builds up. Replacing a panel restores that section. Repairs restore up to 320 hull points and reduce wear across the house.
 
@@ -212,17 +241,21 @@ To see the scene above, set **Graphics** to **High** and switch **Time of day** 
 
 | Command | Purpose |
 | --- | --- |
+| `npm start` | Build the game and open the Electron app |
+| `npm run desktop -- win32` or `-- linux` | Package a standalone x64 folder |
+| `npm run server` | Start the dedicated multiplayer server |
+| `npm run test:desktop` | Exercise Electron after a build. Set `DESKTOP_EXE` to test a packaged executable |
 | `npm run dev` | Vite development server with the arena attached |
 | `npm test` | Node simulation tests and real WebSocket integration checks |
 | `npm run build` | Optimized client in `dist/` |
 | `npm run portable` | Build the client, the solo game `dist/OpenWorldWar.html` and searchable `dist/Playbook.html` |
 | `npm run test:offline` | Open both HTML files with networking disabled, test a delivery and resume the checkpoint |
 | `npm run test:browser` | Exercise the portable build in Chromium after running the portable command |
-| `npm run test:crew` | Test two isolated browser sessions against the production server after a build |
+| `npm run test:crew` | Test two isolated browser sessions against a local test server after a build |
 | `npm run test:duel` | Start a crew duel with two Chromium clients and two WebSocket clients |
 
 The browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to your installed Chromium executable. Set `HIGH_GRAPHICS=1` to check all lighting and weather presets and switch between High and Low in the portable edition. Set `CAPTURES` to an existing directory to save gameplay and lobby screenshots. For a hosted deployment, forward the same hostname and the `/arena` WebSocket upgrade to the Node server. It listens on `PORT` or 3000. The liveness endpoint is `GET /healthz`. Use HTTPS and WSS on the public internet.
 
-If the game cannot validate an existing checkpoint it asks before replacing it. Cancel to leave that record alone. A storage warning means the browser may be unable to write progress. Solo saves belong to that browser and origin. A new expedition starts a new set of unlocks. Online rooms live in memory and end when empty or when the server restarts.
+If the game cannot validate an existing checkpoint it asks before replacing it. Cancel to leave that record alone. A storage warning means the game may be unable to write progress. Solo saves belong to the current profile. A new expedition starts a new set of unlocks. Online rooms live in memory and end when empty or when the server restarts.
 
 See [the development handoff](HANDOFF.md) for architecture, remaining work and verification details. See [credits](CREDITS.md) for asset provenance.

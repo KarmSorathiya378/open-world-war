@@ -64,6 +64,8 @@ async function session(t) {
     clients.push(c)
     c.on('message', (raw) => {
       const data = JSON.parse(raw)
+      // A receipt can share one socket read with the next state snapshot.
+      if ('receipt' in data) c.emit('purchase', data.receipt)
       if (data.id) c.id = data.id
       else c.data = data
     })
@@ -92,17 +94,18 @@ test(
     await captain.until((w) => w.crew?.[1]?.ready)
     captain.post({ launch: true })
     await member.until((w) => w.lobby?.launched)
-    member.post({ action: ['trade', 'frame'] })
-    await member.until((w) => w.receipt === false)
-    captain.post({ action: ['trade', 'frame'] })
-    await captain.until((w) => w.receipt === 'frame')
+    async function trade(client, item, expected) {
+      const reply = once(client, 'purchase')
+      client.post({ action: ['trade', item] })
+      assert.deepEqual(await reply, [expected])
+    }
+    await trade(member, 'frame', false)
+    await trade(captain, 'frame', 'frame')
     const state = await member.until((w) => w.actors?.[0]?.fittings.includes('frame'))
     assert.equal(state.actors[0].hp, 1550)
     assert.equal(state.actors[0].crowns, 100)
-    captain.post({ action: ['trade', 'frame'] })
-    await captain.until((w) => w.receipt === false)
-    captain.post({ action: ['trade', 'garden'] })
-    await captain.until((w) => w.receipt === 'garden')
+    await trade(captain, 'frame', false)
+    await trade(captain, 'garden', 'garden')
     const updated = await member.until((w) => w.actors?.[0]?.fittings.includes('garden'))
     assert.equal(updated.actors[0].crowns, 35)
   },
@@ -139,8 +142,12 @@ test(
     assert.equal(a.data.actors[0].food, 5)
     assert.equal(a.data.actors[0].ammo[0], 4)
     assert.equal(a.data.crew[1].seat, 'gun1')
+    a.post({ action: ['take', 0] })
+    await b.until((w) => w.crew[0]?.pack?.[0] === 0)
+    const stored = b.data.actors[0].reserve[0]
     a.close()
     await b.until((w) => w.crew.length === 1)
+    assert.equal(b.data.actors[0].reserve[0], stored + guns[0].clip)
     assert.equal(b.data.crew[0].id, b.id)
     assert.equal(b.data.crew[0].seat, 'helm')
     b.post({ action: ['buy', 'drive'] })

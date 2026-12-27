@@ -1,5 +1,6 @@
 // Start offline on the north road. Cross the delivery line with real browser
 // input, then check the persisted result on a fresh document.
+import { graphics } from './graphics.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -7,7 +8,7 @@ import { expedition } from '../src/crew.js'
 import { saveKey, checkpoint, settingsKey } from '../src/save.js'
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+  ...graphics,
 })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, offline: true })

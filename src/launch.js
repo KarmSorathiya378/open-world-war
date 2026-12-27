@@ -1,4 +1,9 @@
 import {
+  Backpack,
+  Crosshair,
+  Target,
+  Rocket,
+  Zap,
   UserRound,
   Users,
   UsersRound,
@@ -17,6 +22,8 @@ import {
   Wrench,
   Swords,
 } from 'lucide'
+import { capacity, ration } from './crew.js'
+import { arenaEndpoint } from './endpoint.js'
 import { classes, guns, hull } from './game.js'
 
 const icon = (def, n = 20) =>
@@ -57,13 +64,38 @@ export function stationPanel(which, p, crew, you, w, room) {
     return `<article><strong>${icon(Apple)} Rations × ${p.food}</strong>${button('meal', p.boost ? 'Energized · ' + Math.ceil(p.boost) + 's' : 'Share a meal', '', !p.food || p.boost > 0)}</article><p>A meal gives the whole crew a 20% speed boost for one minute. Salvage crates contain food and ammunition.</p>
  ${['Timber', 'Metal', 'Gears'].map((n, i) => `<article><strong>${n}</strong><b>${p.stash[i]}</b></article>`).join('')}
  <p>Repair supplies · 18 timber and 8 metal</p>${button('repair', icon(Wrench) + ' Repair house', 'primary', (p.hp >= hull(p) && !p.wear.some(Boolean)) || p.stash[0] < 18 || p.stash[1] < 8)}`
-  if (which === 'magazine')
-    return `<p>${p.stash[1]} metal in storage. Craft two magazines for 6 metal. Reload any mounted weapon from here.</p>${guns
-      .map((g, i) => {
-        const s = p.weapons.indexOf(i)
-        return `<article><div><strong>${g.name}</strong><small>${p.reserve[i]} reserve · ${s < 0 ? 'In storage' : p.ammo[s] + ' / ' + g.clip + ' loaded'}</small></div><div>${s < 0 ? '' : button('load ' + s, p.reload[s] ? 'Loading…' : 'Load', '', p.reload[s] || !p.reserve[i] || p.ammo[s] >= g.clip)}${button('supply ' + i, 'Craft +' + 2 * g.clip, '', p.stash[1] < 6)}</div></article>`
+  if (which === 'magazine') {
+    const names = [...guns.map((g) => g.name), 'Field ration']
+    const icons = [Target, Crosshair, Rocket, Zap, Apple]
+    const pack = w.crew ? you.pack : null
+    const carried = pack
+      ? `<label class="pack-label">${icon(Backpack)} Your field pack · ${pack.length} / ${capacity}</label>
+    <div class="belt">${Array.from({ length: capacity }, (_, i) => {
+      const id = pack[i]
+      if (id === undefined) return '<div class="empty-slot">Empty slot</div>'
+      const s = p.weapons.indexOf(id)
+      const unavailable =
+        id === ration ? p.boost > 0 : s < 0 || p.reload[s] || p.ammo[s] >= guns[id].clip
+      return `<div><strong>${icon(icons[id])} ${names[id]}</strong>${button('equip ' + id, id === ration ? 'Share meal' : 'Reload', '', unavailable)}${button('stow ' + id, 'Return')}</div>`
+    }).join('')}</div>`
+      : ''
+    return (
+      carried +
+      `<p>${pack ? 'Take a full magazine or ration. Return it to share with the crew. ' : ''}Craft two magazines for 6 metal · ${p.stash[1]} available.</p>
+    ${names
+      .map((name, id) => {
+        const s = p.weapons.indexOf(id),
+          g = guns[id]
+        const count = g ? p.reserve[id] : p.food
+        return `<article><div><strong>${icon(icons[id])} ${name}</strong><small>${count} ${g ? 'reserve · ' + (s < 0 ? 'Unmounted' : p.ammo[s] + ' / ' + g.clip + ' loaded') : 'in pantry'}</small></div><div>
+      ${s < 0 ? '' : button('load ' + s, p.reload[s] ? 'Loading…' : 'Load', '', p.reload[s] || !count || p.ammo[s] >= g.clip)}
+      ${g ? button('supply ' + id, 'Craft +' + 2 * g.clip, '', p.stash[1] < 6) : button('meal', 'Share meal', '', !count || p.boost)}
+      ${pack ? button('take ' + id, 'Take ' + (g?.clip ?? 1), 'take', pack.length >= capacity || count < (g?.clip ?? 1)) : ''}
+      </div></article>`
       })
       .join('')}`
+    )
+  }
   return ''
 }
 export function dispatchMenu(api) {
@@ -82,6 +114,11 @@ export function dispatchMenu(api) {
     canBack = false,
     duelSetup = false,
     duelKey = ''
+  const desktop = location.protocol === 'stonepine:'
+  let host = 'ws://127.0.0.1:3000'
+  try {
+    host = localStorage.getItem('oww:arena') || host
+  } catch {}
   const network = !(window.OWW_MAPS || location.protocol === 'file:')
   const tabs = (name, options, val) =>
     `<div class="deck-tabs">${options.map(([v, txt, ico]) => button(name + ' ' + v, (ico ? icon(ico, 17) : '') + txt, selected(v === val))).join('')}</div>`
@@ -145,19 +182,24 @@ export function dispatchMenu(api) {
           )
         : ''
     }
+    ${net && desktop ? '<label for="arena-address">Crew server</label><input id="arena-address" spellcheck="false" placeholder="wss://server.example" maxlength="240">' : ''}
     ${net && role !== 'lead' ? `<div class="invite"><input aria-label="Room code" placeholder="${arena ? 'Arena code' : 'Invite code'}" id="invite" maxlength="${arena ? 8 : 6}" value="${key}">${button('connect ' + (arena ? 'arena' : 'join'), arena ? 'Enter arena' : 'Join by code')}</div>` : ''}
     ${net && !network ? '<p>Run the full game on a server for online crews. This download supports solo play.</p>' : ''}
     ${!net ? button('start', (saved ? 'New expedition' : 'Start expedition') + icon(ArrowRight), 'embark') + (saved && !canBack ? button('resume', 'Continue saved expedition', 'quiet') : '') : arena ? '<p>Each pilot commands a separate house. Enter the same 4–8 character code to battle.</p>' : button('connect ' + (role === 'lead' ? 'create' : 'find'), (role === 'lead' ? 'Create crew' : 'Find open crew') + icon(ArrowRight), 'embark', pending || !network)}
+    ${!net && !canBack ? button('import', 'Import solo save', 'quiet') : ''}
     ${canBack ? button('resume', icon(ChevronLeft, 15) + ' Back to game', 'quiet') : ''}`
     }
     el.innerHTML = `<div class="deck-side">${mast}<div class="deck-body">${html}</div><p id="connection" role="status"></p></div>
   <div class="landmark">${icon(Compass, 18)} Stonepine Valley</div>
   <div class="class-caption"><div class="ornament"><i></i>◆<i></i></div><h2>${c.name}</h2>
   <div>${icon(Shield, 17)} ${c.hull} hull <em></em>${icon(Wind, 18)} ${(10 * c.speed).toFixed(1)} m/s <em></em>${icon(Package, 17)} ${c.crates} crates</div></div>`
+    const endpoint = document.getElementById('arena-address')
+    if (endpoint) endpoint.value = host
     document.getElementById('connection').textContent =
       error || (pending && !w.lobby ? 'Connecting…' : '')
   }
   el.oninput = (e) => {
+    if (e.target.id === 'arena-address') host = e.target.value
     if (e.target.id === 'duel-key') {
       duelKey = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
       e.target.value = duelKey
@@ -191,13 +233,15 @@ export function dispatchMenu(api) {
       size = +a
       api.preview(size)
     }
+    if (cmd === 'import') return api.importSave()
     if (cmd === 'resume') return api.start()
     if (cmd === 'start') {
       if (saved && !confirm('Replace the saved solo expedition?')) return
       return api.start(size)
     }
     if (cmd === 'connect') {
-      if (!network) error = 'Online play needs the Node server.'
+      if (desktop && !arenaEndpoint(host)) error = 'Enter a valid ws:// or wss:// server address.'
+      else if (!network) error = 'Online play needs the Node server.'
       else if (
         (a === 'join' && key.length !== 6) ||
         (a === 'arena' && (key.length < 4 || key.length > 8))
@@ -205,10 +249,16 @@ export function dispatchMenu(api) {
         error = 'Enter a valid room code.'
       else if (!pending) {
         pending = true
+        if (desktop) {
+          try {
+            localStorage.setItem('oww:arena', host)
+          } catch {}
+        }
         api.connect(
           a === 'arena'
             ? { join: key, size }
             : { crew: { mode, size, code: key, operation: a, visibility: access } },
+          desktop ? arenaEndpoint(host) : undefined,
         )
       }
     }

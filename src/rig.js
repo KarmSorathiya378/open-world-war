@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { driftField } from './winter.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { paints } from './dispatch.js'
@@ -46,6 +47,7 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
     edgeLight(s)
     Object.assign(s.uniforms, { wet, frost })
     s.fragmentShader =
+      driftField +
       'uniform float wet, frost;\n' +
       s.fragmentShader
         .replace(
@@ -72,7 +74,7 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
           `
       #include <color_fragment>
       float upFacing=inverseTransformDirection(normalize(vNormal),viewMatrix).y;
-      float collected=smoothstep(.33,.86,upFacing+.47*luma)*frost;
+      float collected=smoothstep(.34,.91,upFacing+.42*luma)*frost*smoothstep(.24,.67,drift(vMapUv*3.2));
       diffuseColor.rgb=mix(diffuseColor.rgb*(1.-wet*.19),vec3(.73,.84,.95)*(.75+luma),collected);
     `,
         )
@@ -112,6 +114,20 @@ const mats = {
     roughness: 0.74,
     metalness: 0.09,
     envMapIntensity: 0.48,
+  }),
+  glass: new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.16,
+    metalness: 0.34,
+    envMapIntensity: 1.6,
+    emissive: 0xff942c,
+    emissiveIntensity: 0.58,
+  }),
+  rubber: new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.95,
+    metalness: 0,
+    envMapIntensity: 0.06,
   }),
   alloy: surface(maps.plate, maps.plateNormal, 0.4, 0.77, 0.51, 0.76),
   wood: surface(maps.wood, maps.oakNormal, 0.66, 0.81, 0.04, 0.39),
@@ -492,7 +508,7 @@ function side(g, i, mat, wear) {
       0,
       0,
       0,
-      shattered ? 'base' : 'glow',
+      shattered ? 'base' : 'glass',
     )
     if (shattered)
       for (let k = 0; k < 6; k++)
@@ -709,7 +725,7 @@ function joint(g) {
 }
 function pad(g) {
   const { box, cyl, finish } = kit()
-  box(black, 0, 0.19, 0, 1.46, 0.38, 1.87)
+  box(black, 0, 0.19, 0, 1.46, 0.38, 1.87, 0, 0, 0, 'rubber')
   box(metal, 0, 0.45, 0, 1.32, 0.26, 1.62)
   cyl(edge, 0, 0.68, 0, 1.19, 0.38)
   cyl(brass, 0, 0.78, 0, 1.22, 0.1)

@@ -1,6 +1,6 @@
 import { WebSocketServer } from 'ws'
 import { randomBytes } from 'node:crypto'
-import { expedition, person, crewInput, doJob } from './src/crew.js'
+import { expedition, person, crewInput, doJob, stowPack } from './src/crew.js'
 import { world, actor, action, step, classes, fit } from './src/game.js'
 import { challenges, readyToLaunch, stepDuel } from './duel.js'
 import { distance, road } from './src/land.js'
@@ -13,7 +13,9 @@ export function attachArena(server) {
     if (req.url !== '/arena') return
     if (
       req.headers.origin &&
-      !['https://' + req.headers.host, 'http://' + req.headers.host].includes(req.headers.origin)
+      !['stonepine://app', 'https://' + req.headers.host, 'http://' + req.headers.host].includes(
+        req.headers.origin,
+      )
     ) {
       socket.destroy()
       return
@@ -136,7 +138,10 @@ export function attachArena(server) {
           const done = w.lobby ? doJob(w, player, m.action) : action(w, player, m.action)
           const [op, id] = m.action
           if (op === 'trade') send({ receipt: done ? id : false })
-          else if (ws.orders && ['buy', 'meal', 'supply', 'dispatch', 'sit'].includes(op))
+          else if (
+            ws.orders &&
+            ['take', 'stow', 'equip', 'buy', 'meal', 'supply', 'dispatch', 'sit'].includes(op)
+          )
             send({ order: op, ok: !!done, cancelled: op === 'dispatch' && id === -1 })
         }
         // Let crews assign stations and prepare supplies before the bell.
@@ -174,6 +179,7 @@ export function attachArena(server) {
       room.clients.delete(ws)
       delete room.inputs[player.id]
       if (room.w.crew) {
+        stowPack(room.w.actors[0], player)
         board.cancel(room)
         room.w.crew = room.w.crew.filter((u) => u !== player)
         const leader = room.w.crew[0]

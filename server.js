@@ -12,7 +12,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain',
 }
-export function createGameServer() {
+export function createGameServer({ serveClient = false } = {}) {
   const server = createServer(async (req, res) => {
     let path = req.url.split('?')[0]
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -24,6 +24,10 @@ export function createGameServer() {
     if (path === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'application/json' })
       return res.end(JSON.stringify({ status: 'ok' }))
+    }
+    if (!serveClient) {
+      res.writeHead(404)
+      return res.end('Use the Open World War desktop app.')
     }
     if (path === '/') path = '/index.html'
     try {

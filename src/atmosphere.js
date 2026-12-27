@@ -97,7 +97,7 @@ export function atmosphere(scene, maps) {
   float sunDist=length(ray-solar);
   vec3 sunTint=mix(vec3(1.,.92,.71),vec3(1.,.48,.135),dusk);
   sky+=sunTint*(.55*exp(-sunDist*3.5)+1.7*exp(-sunDist*23.));
-  sky+=vec3(1.,.92,.72)*(1.-smoothstep(.032,.034,sunDist));
+  sky+=vec3(3.5,2.7,1.9)*(1.-smoothstep(.032,.034,sunDist));
 
   // A sparse star field on the upper hemisphere. Project from below to avoid a seam.
   vec3 night=mix(vec3(.045,.161,.31),vec3(.009,.006,.066),smoothstep(.0,.52,above));
@@ -131,7 +131,7 @@ export function atmosphere(scene, maps) {
   float light=dot(grad,vec2(side*.63,.72))+.29*puff.z+curl*.33;
   float lightBand=.30*smoothstep(-.42,-.19,light)+.42*smoothstep(-.12,.23,light)+.28*smoothstep(.26,.66,light);
   vec3 shadeTint=mix(vec3(.20,.51,.90),vec3(.39,.115,.42),dusk);
-  vec3 sunlit=mix(vec3(1.,.992,.9),vec3(1.,.58,.28),dusk);
+  vec3 sunlit=mix(vec3(1.,.992,.9),vec3(1.45,.53,.58),dusk);
   vec3 billow=mix(shadeTint,sunlit,lightBand);
   billow+=sunTint*.38*smoothstep(.35,.89,grad.y)*(1.-puff.z);
   billow=mix(mix(vec3(.022,.027,.127),vec3(.129,.236,.47),lightBand),billow,day);
@@ -165,6 +165,8 @@ export function atmosphere(scene, maps) {
   scene.add(mountains(maps.stone, uniforms))
   return {
     uniforms,
+    sun,
+    sky,
     update(center, time, climate) {
       const { phase, day, dusk, mist, cloud, wind } = climate
       for (const key of ['day', 'dusk', 'cloud', 'rain', 'wet', 'frost'])

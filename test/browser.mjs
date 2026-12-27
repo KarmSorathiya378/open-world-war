@@ -1,4 +1,5 @@
 // Run after npm run portable. Use an installed desktop Chromium or CHROMIUM_PATH.
+import { graphics } from './graphics.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
@@ -19,12 +20,12 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-  args: ['--enable-unsafe-swiftshader', '--use-gl=angle', '--use-angle=swiftshader'],
+  ...graphics,
 })
-try {
+async function checkClient() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
-  page.setDefaultTimeout(150000)
+  page.setDefaultTimeout(process.env.TEST_GL === 'mesa' ? 600000 : 150000)
   page.on('pageerror', (error) => {
     errors.push(error.message)
     console.error(error.message)
@@ -66,6 +67,13 @@ try {
   }
   const frame = () => page.evaluate(() => window.nextFrame())
   const tap = (selector) => page.locator(selector).evaluate((el) => el.click())
+  if (process.env.CHECK_LAUNCH) {
+    assert.equal(await page.locator('.class-list button').count(), 3)
+    await snap('selection')
+    assert.deepEqual(errors, [])
+    console.log('Launch scene rendered')
+    return
+  }
   // Let the compositor finish the first WebGL frame before capturing the deck.
   if (process.env.CAPTURES) await frame()
   await snap('selection')
@@ -254,6 +262,9 @@ try {
   assert.equal(await page.locator('#hud').getAttribute('class'), 'sight')
   assert.deepEqual(errors, [])
   console.log('Armor, weapon swapping, decoration changes, save, folding, map and sight passed')
+}
+try {
+  await checkClient()
 } finally {
   server.close()
   await browser.close()

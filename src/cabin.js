@@ -301,6 +301,11 @@ function pilot(parent, id) {
   for (let n = 0; n < 3; n++) k.ball(gold, 0, 1.133 + n * 0.087, -0.194, 0.031)
   k.box(oak, 0, 1.201, 0.188, 0.362, 0.41, 0.127)
   k.box(brass, 0, 1.232, 0.268, 0.281, 0.047, 0.035)
+  // Leather field pack, folded bedroll and the lodge's compass clasp.
+  k.box(0x553023, 0, 1.18, 0.252, 0.358, 0.35, 0.114)
+  k.box(0xb86131, 0, 1.24, 0.312, 0.366, 0.147, 0.04)
+  k.cyl(0x193c57, 0, 1.383, 0.245, 0.12, 0.45, 'x', 'base')
+  k.box(gold, 0, 1.178, 0.337, 0.068, 0.068, 0.024, 0, 0, 0.785)
   const limbs = []
   for (const s of [-1, 1]) {
     k.ball(skin, s * 0.161, 1.611, 0, 0.068, 0.107, 0.062)
@@ -309,25 +314,40 @@ function pilot(parent, id) {
     k.box(walnut, s * 0.069, 1.688, -0.149, 0.071, 0.018, 0.023, 0, 0, s * 0.07)
     k.box(gold, s * 0.133, 1.264, -0.155, 0.034, 0.308, 0.03, 0, 0, -s * 0.41)
     k.box(0x603720, 0.16 * s, 1.23, 0.13, 0.063, 0.45, 0.084, 0, 0, -0.21 * s)
+    k.cyl(brass, 0.128 * s, 1.383, 0.246, 0.128, 0.039, 'x')
+    k.box(walnut, 0.134 * s, 1.18, 0.33, 0.03, 0.29, 0.02)
+    k.box(0x653e29, 0.239 * s, 0.97, 0.022, 0.091, 0.146, 0.172)
+    k.box(brass, 0.288 * s, 0.985, 0.022, 0.016, 0.04, 0.05)
     const arm = group(body, 0.271 * s, 1.357, 0),
       leg = group(body, 0.121 * s, 0.893, 0),
+      elbow = group(arm, 0, -0.345, 0),
+      knee = group(leg, 0, -0.418, 0),
       a = kit(),
+      b = kit(),
+      boot = kit(),
       l = kit()
     a.ball(coat, 0, -0.205, 0, 0.197, 0.555, 0.205)
     a.ball(brass, 0, -0.025, 0, 0.238, 0.118, 0.218)
     a.cyl(gold, 0, -0.104, 0, 0.197, 0.035)
-    a.cyl(coat, 0, -0.494, 0, 0.143, 0.291)
-    a.cyl(brass, 0, -0.585, 0, 0.149, 0.038)
-    a.ball(skin, 0, -0.7, 0, 0.14, 0.196, 0.17)
+    b.cyl(coat, 0, -0.119, 0, 0.159, 0.292, 'y', 'base')
+    b.cyl(brass, 0, -0.237, 0, 0.17, 0.041)
+    b.ball(walnut, 0, -0.345, -0.02, 0.151, 0.2, 0.178)
+    b.ball(0x70422f, -0.057 * s, -0.333, -0.07, 0.082, 0.095, 0.096)
+    b.finish(elbow)
     a.finish(arm)
-    l.cyl(0x383638, 0, -0.28, 0, 0.199, 0.646)
-    l.cyl(walnut, 0, -0.658, 0, 0.187, 0.39)
-    l.box(0x2a1c16, 0, -0.795, -0.046, 0.18, 0.157, 0.291)
+    l.cyl(0x38394c, 0, -0.206, 0, 0.211, 0.482, 'y', 'base')
+    l.ball(0x33364c, 0, -0.407, 0, 0.207, 0.194, 0.21)
     l.finish(leg)
-    limbs.push({ arm, leg, s })
+    boot.cyl(walnut, 0, -0.212, 0, 0.191, 0.365, 'y', 'base')
+    boot.cyl(iron, 0, -0.105, 0, 0.206, 0.078)
+    boot.box(brass, s * 0.09, -0.11, 0, 0.022, 0.04, 0.05)
+    boot.box(0x402936, 0, -0.375, -0.05, 0.185, 0.16, 0.295)
+    boot.box(iron, 0, -0.441, -0.05, 0.192, 0.047, 0.31)
+    boot.finish(knee)
+    limbs.push({ arm, leg, knee, elbow, s })
   }
   k.finish(body)
-  return { body, limbs }
+  return { body, limbs, phase: 0, stride: 0 }
 }
 export class Cabin {
   constructor(scene) {
@@ -364,22 +384,50 @@ export class Cabin {
     const sway = Math.min(1, Math.abs(p.vel) * 0.25)
     g.position.set(p.x, deck(p) + 0.23 + 0.047 * sway * Math.sin(time * 5), p.z)
     g.rotation.set(0, -p.yaw, -0.018 * p.turn, 'YXZ')
-    for (const actor of this.people.values()) actor.body.visible = false
+    for (const [id, model] of this.people) {
+      if (people.some((u) => u.id === id)) continue
+      model.body.removeFromParent()
+      model.body.traverse((part) => part.geometry?.dispose())
+      this.people.delete(id)
+    }
     for (const u of people) {
       if (!this.people.has(u.id)) this.people.set(u.id, pilot(g, u.id))
       const model = this.people.get(u.id)
       model.body.visible = u.id !== me.id || third
-      model.body.position.set(u.x * sz, 0.077, u.z * sz)
-      model.body.rotation.y = u.id === me.id ? -angle : -u.look
-      for (const { arm, leg, s } of model.limbs) {
-        const stride = u.walking ? Math.sin(time * 10) * s : 0
-        leg.rotation.x = 0.54 * stride
+      // Advance one cycle per measured stride, including crab-walking and reversing.
+      const speed = u.walking ? Math.hypot(u.dx || 0, u.dz || 0) * sz : 0
+      model.stride = mix(model.stride, clamp(speed / 2.85), 1 - Math.exp(-dt * 16))
+      model.phase += dt * speed * 3.42
+      const face = u.id === me.id ? angle : u.look
+      const vx = (u.dx || 0) * Math.cos(face) + (u.dz || 0) * Math.sin(face)
+      const vz = (u.dx || 0) * Math.sin(face) - (u.dz || 0) * Math.cos(face)
+      const length = Math.max(0.1, Math.hypot(vx, vz))
+      const breathe = 0.009 * Math.sin(time * 2.75 + u.id)
+      model.body.position.set(
+        u.x * sz,
+        0.072 + breathe + 0.042 * model.stride * Math.abs(Math.sin(model.phase)),
+        u.z * sz,
+      )
+      model.body.rotation.set(
+        -0.048 * model.stride,
+        -face,
+        -0.032 * model.stride * Math.sin(model.phase),
+        'YXZ',
+      )
+      for (const { arm, leg, s, knee, elbow } of model.limbs) {
+        const stride = Math.sin(model.phase) * s * model.stride
+        const lift = Math.max(0, Math.cos(model.phase) * s) * model.stride
+        leg.rotation.x = (0.52 * stride * vz) / length + 0.26 * lift
+        leg.rotation.z = (0.39 * stride * vx) / length
+        knee.rotation.x = -0.075 - 0.72 * lift
+        elbow.rotation.x = u.seat === 'walk' ? 0.26 + 0.47 * model.stride : 0.31
+        arm.rotation.z = s * (0.09 + 0.05 * model.stride)
         arm.rotation.x =
           u.seat === 'walk'
-            ? -0.46 * stride
+            ? -0.45 * stride - 0.11 + 2 * breathe
             : u.seat === 'helm'
-              ? 1.38 + s * wheel.rotation.z * 0.24
-              : 1.06
+              ? 1.21 + s * wheel.rotation.z * 0.24
+              : 0.98
       }
     }
     g.updateMatrixWorld()
@@ -394,9 +442,12 @@ export class Cabin {
         (2.13 * sz - Math.sign(back.x) * x) / Math.max(0.001, Math.abs(back.x)),
         (2.21 * sz - Math.sign(back.z) * z) / Math.max(0.001, Math.abs(back.z)),
       )
-      eye = V(x, 2.37, z).addScaledVector(back, d)
+      if (this.lastPilot !== me.id || !this.boom) this.boom = d
+      this.boom = Math.min(d, mix(this.boom, d, 1 - Math.exp(-dt * 9)))
+      this.lastPilot = me.id
+      eye = V(x, 2.37, z).addScaledVector(back, this.boom)
       aim = V(x, 1.08 + pitch, z).addScaledVector(facing, 0.93)
-      if (d < 0.8) this.people.get(me.id).body.visible = false
+      if (this.boom < 1.03) this.people.get(me.id).body.visible = false
     } else {
       eye = V(x, walk ? 1.72 : 1.695, walk ? z : -1.55 * sz + 1.15)
       aim = eye.clone().add(facing)

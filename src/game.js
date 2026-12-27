@@ -130,6 +130,26 @@ export function muzzle(p, slot = p.slot) {
     m = offset(p, x * scale(p), z * scale(p))
   return { ...m, y: deck(p) + y + 0.25 }
 }
+// Both simulation and sight use this stop. A small forward overlap lets the
+// broadside guns converge down the road without traversing through the cabin.
+export function firingSolution(p, slot, point) {
+  const origin = muzzle(p, slot)
+  let aim = p.yaw,
+    pitch = 0,
+    blockedArc = false
+  if ([point.x, point.y, point.z].every(Number.isFinite)) {
+    aim = heading(origin, point)
+    pitch = clamp(Math.atan2(point.y - origin.y, Math.max(0.01, distance(origin, point))), -1.25, 1.2)
+    if (slot !== 0) {
+      const beam = p.yaw + ((slot === 1 ? 1 : -1) * Math.PI) / 2
+      const relative = wrap(aim - beam),
+        limit = Math.PI / 2 + 0.14
+      blockedArc = Math.abs(relative) > limit
+      aim = wrap(beam + clamp(relative, -limit, limit))
+    }
+  }
+  return { origin, aim, pitch, blockedArc }
+}
 export function actor(id, x = 0, z = 0, bot = false) {
   return {
     id,
@@ -414,19 +434,10 @@ function updateWalker(w, p, input, dt) {
       p.bearings[s] = null
       continue
     }
-    const m = muzzle(p, s),
-      kind = p.weapons[s],
+    const { origin: m, aim, pitch, blockedArc } = firingSolution(p, s, command)
+    const kind = p.weapons[s],
       g = guns[kind]
-    const { x, y, z, fire } = command
-    let pitch, aim
-    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
-      aim = heading(m, { x, z })
-      pitch = clamp(Math.atan2(y - m.y, Math.max(0.01, distance(m, { x, z }))), -1.25, 1.2)
-    } else {
-      aim = p.yaw
-      pitch = 0
-    }
-    if (fire && !p.delays[s] && !p.reload[s] && p.ammo[s]) {
+    if (command.fire && !blockedArc && !p.delays[s] && !p.reload[s] && p.ammo[s]) {
       const v = g.speed,
         c = Math.cos(pitch) * v
       w.shotId = (w.shotId ?? 0) + 1
@@ -442,7 +453,7 @@ function updateWalker(w, p, input, dt) {
         power: powerFor(p, kind) * (p.bot ? 0.29 : 1),
       }
       w.shots.push(shot)
-      w.events.push({ type: 'fire', ...shot })
+      w.events.push({ type: 'fire', slot: s, ...shot })
       p.delays[s] = g.cycle * (p.bot ? 2.3 : 1)
       if (--p.ammo[s] === 0) reload(p, s)
     }

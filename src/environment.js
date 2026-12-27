@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { driftField, footprints, trackSpan } from './winter.js'
 import { gulls } from './wildlife.js'
 import { meadow } from './meadow.js'
 import { woodland, sceneryBatches } from './woodland.js'
@@ -89,7 +90,7 @@ function brushMap() {
   tex.anisotropy = 2
   return tex
 }
-function ground(scene, light) {
+function ground(scene, light, atlas) {
   // Preserve the original 3.47 m sampling pitch while adding more edge tiles.
   const cell = 2220 / 640,
     tile = cell * 40,
@@ -137,10 +138,12 @@ function ground(scene, light) {
     vertexColors: true,
     map: brushMap(),
     roughness: 0.91,
-    envMapIntensity: 0.19,
+    envMapIntensity: 0.65,
   })
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light.uniforms)
+    s.uniforms.treads = { value: atlas.texture }
+    s.uniforms.trackOrigin = { value: atlas.origin }
     s.uniforms.hull = { value: hull }
     s.uniforms.feet = { value: feet }
     s.uniforms.dirt = { value: maps.dirt }
@@ -149,14 +152,37 @@ function ground(scene, light) {
     s.uniforms.dirtN = { value: maps.dirtNormal }
     s.uniforms.rockN = { value: maps.rockNormal }
     s.vertexShader =
-      'attribute vec3 region; varying vec3 district; attribute float shade; varying float vShade;\n' +
+      driftField +
+      'uniform float frost; varying float driftTop; attribute vec3 region; varying vec3 district; attribute float shade; varying float vShade;\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n district=region; vShade=shade;',
+        `#include <begin_vertex>
+         district=region; vShade=shade;
+         float bend=13.*sin(position.z/26.)+17.*sin(position.z/84.)-4.*sin(position.z/10.);
+         bend=bend*(1.-smoothstep(795.,860.,abs(position.z)))-14.*(1.-smoothstep(13.,52.,abs(position.z-666.)));
+         float roadEdge=min(abs(position.x-bend),region.x);
+         float field=drift(position.xz*.29);
+         float edgeDist=abs(roadEdge-6.7+field);
+         driftTop=(1.-smoothstep(.65,3.2,edgeDist))*max(frost,region.y)*smoothstep(.45,2.,position.y);
+         transformed.y+=driftTop*(.26+.68*field);
+        `,
       )
     s.fragmentShader =
-      'varying vec3 district; uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
+      driftField +
+      'uniform vec2 trackOrigin; uniform sampler2D treads; varying float driftTop; uniform vec3 sunlight; uniform float dusk,day; varying vec3 district; uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
       s.fragmentShader
+        // Hardware depth comparisons estimate separation from the closest blocker.
+        .replace(
+          '#include <shadowmap_pars_fragment>',
+          T.ShaderChunk.shadowmap_pars_fragment.replace(
+            'float radius = shadowRadius * texelSize.x;',
+            `float separation=0.;
+          separation+=1.-texture(shadowMap,shadowCoord.xyz-vec3(0.,0.,.01));
+          separation+=1.-texture(shadowMap,shadowCoord.xyz-vec3(0.,0.,.04));
+          separation+=1.-texture(shadowMap,shadowCoord.xyz-vec3(0.,0.,.095));
+          float radius = (.68+separation*.82)*shadowRadius*texelSize.x;`,
+          ),
+        )
         .replace(
           '#include <map_fragment>',
           `
@@ -201,10 +227,19 @@ function ground(scene, light) {
     float powder = smoothstep(.38,1.02,snow+slope.y-.96+grass.r*.57+earth.r*.38-.16*path);
     powder *= smoothstep(.08,.65,world.y)*smoothstep(.0,.44,snow);
     powder *= 1.-(1.-smoothstep(2.9,5.,edge))*(.08+.33*(1.-tracks));
-    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.74,.82,.92)*(.82+.86*grass.g),powder);
+    float lumpy=drift(st*.29);
+    float icy=smoothstep(.49,.71,lumpy+.17*stroke)*path*snow*(1.-rocky);
+    vec3 powderColor=mix(vec3(.49,.66,.92),vec3(1.,.96,.99),.14+lumpy*.81);
+    diffuseColor.rgb=mix(diffuseColor.rgb,powderColor,powder);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.36,.52),icy*.78);
+    vec2 bootUV=(st-trackOrigin)/${trackSpan}.;
+    vec4 tread=texture2D(treads,bootUV);
+    float locality=1.-smoothstep(.47,.5,max(abs(bootUV.x-.5),abs(bootUV.y-.5)));
+    float compression=tread.b*locality*powder;
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.37,.53,.74),compression);
     float clouds=texture2D(vapor,st*.00145+vec2(-.0021,.0008)*skyTime).r;
     shade *= 1.-(.2+.17*cloud)*smoothstep(.39,.71,clouds);
-    diffuseColor.rgb *= shade * vShade;
+    diffuseColor.rgb *= shade*mix(vec3(.18,.25,.37),vec3(1.),vShade);
     // Local contact occlusion follows the suspension, even beyond the shadow map.
     vec2 center = st-hull.xy;
     if (hull.z>0. && dot(center,center)<225.) {
@@ -215,7 +250,7 @@ function ground(scene, light) {
         float r2=dot(delta,delta);
         occlusion += feet[i].z*(.38*exp(-r2*.59)+.38*exp(-r2*1.65));
       }
-      diffuseColor.rgb *= max(.17,1.-occlusion);
+      diffuseColor.rgb *= mix(vec3(1.),vec3(.14,.25,.44),min(1.,occlusion));
     }
     `,
         )
@@ -223,7 +258,8 @@ function ground(scene, light) {
           '#include <roughnessmap_fragment>',
           `
           #include <roughnessmap_fragment>
-          roughnessFactor=mix(roughnessFactor-.32*wet,.13,pool);
+          roughnessFactor=mix(mix(roughnessFactor-.32*wet,.2,pool),.9,powder);
+          roughnessFactor=mix(roughnessFactor,.2,icy);
         `,
         )
         .replace(
@@ -232,7 +268,19 @@ function ground(scene, light) {
     vec3 fine=mix(texture2D(grassN,st*.099).xyz,texture2D(dirtN,st*.083).xyz,path);
     fine=mix(fine,texture2D(rockN,st*.07).xyz,rocky)*2.-1.;
     float strength=mix(.26,.062,smoothstep(18.,110.,length(vViewPosition)));
-    normal=normalize(normal+mat3(viewMatrix)*vec3(fine.x,0.,fine.y)*strength*(1.-.86*pool-.42*powder));
+    vec2 grain=texture2D(grassN,st*.84).xy-.5;
+    vec2 dent=(tread.rg*2.-1.)*compression*1.35;
+    vec2 bump=fine.xy*strength*(1.-.86*pool-.42*powder)+grain*powder*.29+dent;
+    normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y)*(1.-.92*icy));
+    `,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      float wrap=smoothstep(-.4,.36,dot(slope,sunlight));
+      float back=smoothstep(-.35,.85,dot(normalize(world-cameraPosition),sunlight));
+      outgoingLight+=vec3(1.,.23,.14)*driftTop*(.07+.5*dusk)*day*(.35+wrap)*(.18+back);
+      #include <opaque_fragment>
     `,
         )
   }
@@ -328,7 +376,7 @@ function water(scene, terrain, light) {
     },
     vertexShader: `
  uniform mat4 textureMatrix;
- uniform float time,breeze;
+ uniform float time,breeze,frost;
  varying vec2 slope;
  varying vec4 projection;
  varying vec3 w;
@@ -342,6 +390,7 @@ function water(scene, terrain, light) {
    vec2 a=vec2(.31,.18), b=vec2(-.14,.51);
    vec2 phase=vec2(dot(p,a),dot(p,b))-time*vec2(1.28,1.67);
    vec2 amp=vec2(.18,.087)*smoothstep(.02,1.8,depth)*(.63+1.84*breeze);
+   amp*=1.-max(smoothstep(.33,.85,frost),smoothstep(410.,530.,p.y));
    local.z=dot(sin(phase),amp);
    slope=-(a*cos(phase.x)*amp.x+b*cos(phase.y)*amp.y);
    projection=textureMatrix*local;
@@ -354,7 +403,20 @@ function water(scene, terrain, light) {
  uniform float time;uniform sampler2D ripple,tDiffuse;
  uniform bool useMirror;
  uniform vec3 sunlight;
- uniform float dusk,day,cloud,rain,breeze,hazeDensity;
+ uniform float dusk,day,cloud,rain,breeze,hazeDensity,frost;
+ ${driftField}
+ float fracture(vec2 q) {
+    vec2 cell=floor(q),f=fract(q);
+    float a=10.,b=10.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec2 offset=vec2(float(i),float(j));
+      vec2 v=offset+vec2(driftHash(cell+offset),driftHash(cell+offset+6.2))-f;
+      float d=dot(v,v);
+      b=min(b,max(d,a));
+      a=min(a,d);
+    }
+    return 1.-smoothstep(.002,.009+min(.022,fwidth(b-a)),b-a);
+ }
  uniform vec3 hazeColor;
  uniform vec3 wakes[8];
  varying vec4 projection;
@@ -392,6 +454,8 @@ function water(scene, terrain, light) {
      spray+=envelope*(1.-smoothstep(0.,.22,abs(x)));
    }
  }
+ float ice=max(smoothstep(.33,.85,frost),smoothstep(410.,530.,-w.z));
+ wave=mix(wave,(texture2D(ripple,uv*.047).xy-.5)*.028,ice);
  vec3 n=normalize(vec3(wave.x,1.,wave.y));
  vec3 v=normalize(w-cameraPosition);
  vec3 r=reflect(v,n);
@@ -433,6 +497,14 @@ function water(scene, terrain, light) {
  c=mix(c,lightLevel*vec3(.81,1.,1.),clamp(foam,0.,1.));
  c+=sparkle*beam*pow(gleam,6.)*2.4*(1.-cloud);
 
+ if(ice>.0) {
+   float dust=drift(uv*.13);
+   float vein=fracture(uv*.12+.14*dust+.025*drift(uv*1.85));
+   float mirror=.29+.67*pow(1.-clamp(-dot(n,v),0.,1.),2.2);
+   vec3 blue=mix(vec3(.04,.19,.31)*lightLevel,reflection,mirror);
+   blue+=lightLevel*vec3(.57,.82,.96)*vein*smoothstep(.31,.72,dust);
+   c=mix(c,mix(blue,lightLevel*vec3(.69,.81,.99),smoothstep(.56,.76,dust)),ice);
+ }
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -724,7 +796,34 @@ export function landscape(scene) {
     scene.environmentRotation.y = 2.2
   }
   const light = atmosphere(scene, maps)
-  const groundMesh = ground(scene, light)
+  // Capture the very same sun, clouds and sky in linear HDR for specular and diffuse IBL.
+  const vault = new T.Scene()
+  const shell = new T.Mesh(light.sky.geometry, light.sky.material)
+  shell.rotation.copy(light.sky.rotation)
+  vault.add(shell)
+  let probe,
+    lastSky = '',
+    fallback
+  function skyLight(renderer, quality, climate) {
+    if (!fallback && maps.sky.image) {
+      illuminate()
+      fallback = scene.environment
+    }
+    if (quality !== 2 || !renderer.extensions.has('EXT_color_buffer_float')) {
+      if (fallback) scene.environment = fallback
+      return
+    }
+    const key = Math.round(climate.hour * 3) + '/' + Math.round(climate.cloud * 8)
+    probe ??= new T.CubeCamera(0.1, 3700, new T.WebGLCubeRenderTarget(64, { type: T.HalfFloatType }))
+    if (key !== lastSky) {
+      probe.update(renderer, vault)
+      lastSky = key
+    }
+    scene.environment = probe.renderTarget.texture
+    scene.environmentRotation.y = 0
+  }
+  const prints = footprints(scene)
+  const groundMesh = ground(scene, light, prints.atlas)
   const showers = precipitation(scene)
   const wind = {
     time: light.uniforms.skyTime,
@@ -740,10 +839,13 @@ export function landscape(scene) {
   fences(scene)
   return {
     groundMesh,
+    prints,
+    sky: light,
+    skyLight,
     contact: groundMesh.userData.contact,
     splash: waves.splash,
     update(p, t, settings, climate, camera, inside) {
-      if (!scene.environment && maps.sky.image) illuminate()
+      scene.environmentRotation.y = 2.2
       for (const [j, g] of airships.entries()) {
         g.position.x = g.userData.origin + Math.sin(t * 0.025 + j) * 47
         g.position.y = 82 + j * 16 + Math.sin(t * 0.23 + j) * 1.6
@@ -752,7 +854,7 @@ export function landscape(scene) {
       for (const batch of groves) {
         const { center, radius } = batch.boundingSphere
         const distance = Math.hypot(center.x - p.x, center.z - p.z) - radius
-        batch.visible = distance < Math.min(960, 1.65 / scene.fog.density)
+        batch.visible = distance < Math.min([320, 670, 960][settings.quality], 1.65 / scene.fog.density)
         const lod = batch.userData.lod
         if (lod && batch.visible)
           batch.geometry = distance < [0, 100, 170][settings.quality] ? lod.near : lod.far
@@ -760,6 +862,7 @@ export function landscape(scene) {
       groundMesh.userData.focus(p.x, p.z)
       birds(t, climate, settings.quality)
       showers(camera, p, inside, t, settings.quality, climate)
+      prints.update(p, t, climate, settings.quality)
       waves.update(t, settings.quality)
       grass(p, settings.quality)
     },
