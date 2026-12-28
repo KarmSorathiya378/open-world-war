@@ -125,7 +125,14 @@ export function doJob(w, u, a) {
   if (cmd === 'seat') {
     if (id === 'walk') {
       if (u.seat === 'gun0' && aloft(u)) {
-        Object.assign(u, gunStand, { seat: 'walk', walking: false, dx: 0, dz: 0 })
+        // Step clear of the grips so first person has room to look around.
+        Object.assign(u, gunStand, {
+          z: gunStand.z + 0.48 / classes[p.size].scale,
+          seat: 'walk',
+          walking: false,
+          dx: 0,
+          dz: 0,
+        })
         return true
       }
       if (u.seat === 'helm') {

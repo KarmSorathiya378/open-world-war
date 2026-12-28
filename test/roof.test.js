@@ -216,3 +216,20 @@ test('Checkpoint recovery rejects invalid decks, out-of-range climbs and seated 
   u.deck = 'tower'
   assert.equal(restore(JSON.stringify(data)), null)
 })
+
+test('A dismount clears the grips and the shoulder camera can pull away without crossing the gun', () => {
+  for (const size of [0, 1, 2]) {
+    const w = practice(size, true)
+    board(w)
+    const u = w.crew[0],
+      sz = scale(w.actors[0])
+    const grip = u.z * sz
+    assert.ok(doJob(w, u, ['seat', 'walk']))
+    assert.ok(u.z * sz - grip > 0.45)
+    for (const z of [grip, u.z * sz, -0.91 * sz]) {
+      const start = { x: 0, y: 1.49, z }
+      assert.equal(boomFraction(start, { ...start, z: z + 3.1 }, sz, true), 1)
+      assert.ok(boomFraction(start, { ...start, z: z - 3.1 }, sz, true) < 0.35)
+    }
+  }
+})

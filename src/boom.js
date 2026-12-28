@@ -9,6 +9,15 @@ export function boomFraction(start, end, scale, roof) {
     dz = end.z - start.z
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / 0.065))
   const r = 0.17
+  // A pilot at a mount may already overlap the extra lens margin. Allow the
+  // lens to leave that margin only if it travels outwards for the whole sweep.
+  function clears(cx, cz, radius) {
+    return (
+      (start.x - cx) * dx + (start.z - cz) * dz >= 0 && Math.hypot(end.x - cx, end.z - cz) >= radius + r
+    )
+  }
+  const clearGun = roof && clears(0, crownZ * scale, 0.85 * scale)
+  const clearStack = roof && clears(-1.39 * scale, 0.57 * scale, 0.58 * scale)
   for (let i = 1; i <= steps; i++) {
     const t = i / steps,
       x = start.x + t * dx,
@@ -17,8 +26,8 @@ export function boomFraction(start, end, scale, roof) {
     if (y < r) return (i - 1) / steps
     if (roof) {
       if (
-        Math.hypot(x + 1.39 * scale, z - 0.57 * scale) < 0.58 * scale + r ||
-        (y < 1.98 && Math.hypot(x, z - crownZ * scale) < 0.85 * scale + r) ||
+        (!clearStack && Math.hypot(x + 1.39 * scale, z - 0.57 * scale) < 0.58 * scale + r) ||
+        (!clearGun && y < 1.98 && Math.hypot(x, z - crownZ * scale) < 0.85 * scale + r) ||
         (y < 1.04 && (Math.abs(x) > 1.53 * scale - r || Math.abs(z) > 2.52 * scale - r))
       )
         return (i - 1) / steps
