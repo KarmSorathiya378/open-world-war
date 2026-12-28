@@ -353,3 +353,78 @@ test(
     assert.equal(after.actors[0].turn < 0, true)
   },
 )
+
+test(
+  'Live Kestrel duo climbs, fires, stows and returns while the helm keeps turning',
+  { timeout: 30000 },
+  async (t) => {
+    const join = await session(t)
+    const driver = await join({ operation: 'create', size: 0, roof: true })
+    const gunner = await join({ operation: 'join', code: driver.data.lobby.code })
+    gunner.post({ ready: true })
+    await driver.until((w) => w.crew[1]?.ready)
+    driver.post({ launch: true })
+    await gunner.until((w) => w.lobby.launched)
+    const input = (go = 0) => ({ input: { go, turn: 0, look: 0 } })
+    const stop = () => gunner.post(input())
+    const action = (...a) => gunner.post({ action: a })
+    action('seat', 'gun0')
+    action('ladder')
+    action('take', 1)
+    const initial = await driver.until((w) => w.crew[1].pack.length === 1)
+    assert.equal(initial.crew[1].seat, 'walk')
+    assert.equal(initial.crew[1].climb, undefined)
+    assert.deepEqual(initial.actors[0].weapons, [1, 0, 2])
+    let move = -1
+    let aim = null
+    const heartbeat = setInterval(() => {
+      driver.post({ input: { go: 0.42, turn: 0.18 } })
+      gunner.post(aim ? { input: aim } : input(move))
+    }, 100)
+    t.after(() => clearInterval(heartbeat))
+    await driver.until((w) => w.crew[1].z > 0.86)
+    move = 0
+    stop()
+    action('ladder')
+    await driver.until((w) => w.actors[0].hatch > 0.95)
+    move = 1
+    const halfway = await gunner.until((w) => w.crew[1].climb > 0.45)
+    assert.ok(halfway.actors[0].vel > 0 && halfway.actors[0].turn > 0)
+    const roof = await driver.until((w) => w.crew[1].deck === 'roof' && w.crew[1].z < -0.29)
+    assert.ok(roof.actors[0].z < halfway.actors[0].z)
+    move = 0
+    stop()
+    action('seat', 'gun0')
+    const mounted = await gunner.until((w) => w.crew[1].seat === 'gun0')
+    const p = mounted.actors[0]
+    const shot = {
+      go: 0,
+      turn: 0,
+      fire: true,
+      x: p.x + Math.sin(p.yaw) * 70,
+      y: deck(p) + 5,
+      z: p.z - Math.cos(p.yaw) * 70,
+    }
+    aim = shot
+    gunner.post({ input: shot })
+    const fired = await driver.until((w) => w.actors[0].ammo[0] < 60)
+    aim = null
+    assert.equal(fired.crew[0].seat, 'helm')
+    action('seat', 'walk')
+    move = -1
+    await gunner.until((w) => w.crew[1].z > 0.15)
+    move = 0
+    stop()
+    action('ladder')
+    await gunner.until((w) => w.actors[0].hatch > 0.96)
+    move = -1
+    await driver.until((w) => w.crew[1].deck === 'cabin' && w.crew[1].climb == null)
+    move = 0
+    stop()
+    action('stow', 1)
+    const done = await driver.until((w) => w.crew[1].pack.length === 0 && w.actors[0].hatch === 0)
+    assert.equal(done.actors[0].reserve[1], 180)
+    assert.equal(done.crew[0].seat, 'helm')
+    assert.equal(done.crew[1].seat, 'walk')
+  },
+)

@@ -71,7 +71,7 @@ export function attachArena(server) {
             do {
               key = randomBytes(3).toString('hex').toUpperCase()
             } while (rooms.has('crew:' + key))
-            const w = expedition(size)
+            const w = expedition(size, m.crew.roof === true)
             w.crew = []
             w.multiplayer = true
             w.lobby = {
@@ -109,6 +109,7 @@ export function attachArena(server) {
             room.w.actors.every((a) => distance(a, { x: road(z), z }) > 10),
           )
           player = fit(actor(room.next++, road(z), z), [0, 1, 2].includes(m.size) ? m.size : 0)
+          player.operator = person(player.id, true)
           player.yaw = z < 0 ? Math.PI : 0
           room.clients.set(ws, player)
           room.w.actors.push(player)
@@ -135,9 +136,17 @@ export function attachArena(server) {
           if (w.duel?.result) return
         }
         if (Array.isArray(m.action)) {
-          const seat = player.seat
-          const done = w.lobby ? doJob(w, player, m.action) : action(w, player, m.action)
-          if (player.seat !== seat) delete room.inputs[player.id]
+          const u = player.operator ?? player
+          const seat = u.seat
+          const done = w.lobby
+            ? doJob(w, player, m.action)
+            : ['seat', 'ladder', 'cancelClimb', 'slot', 'reload', 'sit', 'buy'].includes(m.action[0])
+              ? doJob({ ...w, actors: [player], crew: [u] }, u, m.action)
+              : action(w, player, m.action)
+          if (u.seat !== seat || (done && ['ladder', 'cancelClimb'].includes(m.action[0])))
+            delete room.inputs[player.id]
+          if (!done && ['ladder', 'seat'].includes(m.action[0]) && ws.orders)
+            send({ stationError: true })
           const [op, id] = m.action
           if (op === 'trade') send({ receipt: done ? id : false })
           else if (
@@ -155,6 +164,11 @@ export function attachArena(server) {
             go: Math.max(-1, Math.min(1, go)),
             turn: Math.max(-1, Math.min(1, turn)),
             look: m.input.look,
+            duck: !!m.input.duck,
+            jump: !!m.input.jump,
+            third: !!m.input.third,
+            strafe: !!m.input.strafe,
+            crab: !!m.input.crab,
             fast: !!fast,
             brake: !!m.input.brake,
             fire: !!fire,
@@ -167,6 +181,7 @@ export function attachArena(server) {
         if (!w.lobby && m.respawn && player.hp === 0 && room.w.time - player.death > 4) {
           const z = player.id % 2 ? 224 : -224
           Object.assign(player, fit(actor(player.id, road(z), z), player.size), {
+            operator: person(player.id, true),
             kills: player.kills,
             death: 0,
           })
@@ -205,8 +220,12 @@ export function attachArena(server) {
     for (const { w, inputs, duel } of rooms.values()) {
       for (const id in inputs) if (inputs[id].expires < w.time) delete inputs[id]
       if (duel) duels.add(duel)
-      else if (!w.lobby) step(w, inputs, 1 / 40)
-      else if (w.lobby.launched) step(w, { 1: crewInput(w, inputs, 1 / 40) }, 1 / 40)
+      else if (!w.lobby) {
+        const controls = {}
+        for (const p of w.actors)
+          if (p.hp) controls[p.id] = crewInput({ actors: [p], crew: [p.operator] }, inputs, 1 / 40)
+        step(w, controls, 1 / 40)
+      } else if (w.lobby.launched) step(w, { 1: crewInput(w, inputs, 1 / 40) }, 1 / 40)
     }
     for (const duel of duels) stepDuel(duel, 1 / 40)
     for (const { w, clients } of rooms.values()) {

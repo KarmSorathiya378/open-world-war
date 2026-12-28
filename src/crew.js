@@ -1,10 +1,21 @@
 import { action, classes, fit, guns, reload, world } from './game.js'
+import {
+  aloft,
+  attach,
+  climbing,
+  climbTick,
+  gunStand,
+  ladderReach,
+  ring,
+  settle,
+  walkTick,
+} from './deck.js'
 import { distance, clamp } from './land.js'
 export const stations = [
   { x: 0, z: -1.55, name: 'Take the wheel', id: 'helm' },
   { x: -1.86, z: -0.73, name: 'Port gun', id: 'gun2' },
   { x: 1.86, z: -0.73, name: 'Starboard gun', id: 'gun1' },
-  { x: 0, z: 1.85, name: 'Crown gun', id: 'gun0' },
+  { x: 0, z: 1.85, name: 'Roof ladder', id: 'gun0' },
   { x: -1.75, z: 1.45, name: 'Lodge chest', id: 'magazine' },
   { x: 1.75, z: 1.45, name: 'Pantry & supplies', id: 'pantry' },
 ]
@@ -16,30 +27,41 @@ export function person(id, leader = false) {
     seat: leader ? 'helm' : 'walk',
     look: 0,
     walking: false,
+    deck: 'cabin',
     pack: [],
     ready: leader,
   }
 }
-export function expedition(size = 0) {
+export function expedition(size = 0, roof = false) {
   const w = world()
-  fit(w.actors[0], size)
+  const p = fit(w.actors[0], size)
+  if (roof) {
+    action(w, p, ['buy', 'mount', 0, 1])
+    p.slot = 1
+  }
   w.crew = [person(1, true)]
   return w
 }
 // Build a separate, disposable range with a broadside target. The real
 // expedition and its checkpoint stay untouched even when changing chassis.
-export function practice(size = 0) {
-  const w = expedition(size)
+export function practice(size = 0, roof = false) {
+  const w = expedition(size, roof)
   w.actors.length = 2
   w.chests = []
-  w.drill = { hits: 0, shots: 0, damage: 0, direction: 1 }
+  w.drill = { hits: 0, shots: 0, damage: 0, direction: 1, roof }
   Object.assign(w.actors[1], { x: 0, z: -42, yaw: Math.PI / 2, vel: 4.7 })
   w.active = true
   return w
 }
 export const slotFor = (p, u) => (u?.seat.startsWith('gun') ? Number(u.seat[3]) : p.slot)
-export const nearby = (u) =>
-  stations.filter((s) => distance(s, u) < 1.06).sort((a, b) => distance(a, u) - distance(b, u))[0]
+export function nearby(u) {
+  if (climbing(u)) return null
+  if (ladderReach(u)) return { name: aloft(u) ? 'Descend ladder' : 'Open roof hatch', id: 'ladder' }
+  if (aloft(u)) return distance(u, gunStand) < 1.03 ? { name: 'Mount crown gun', id: 'gun0' } : null
+  return stations
+    .filter((s) => s.id !== 'gun0' && distance(s, u) < 1.06)
+    .sort((a, b) => distance(a, u) - distance(b, u))[0]
+}
 // Each pack slot holds one entire magazine or one ration. The lodge owns the rest.
 export const ration = guns.length
 export const capacity = 2
@@ -86,9 +108,26 @@ export function doJob(w, u, a) {
   const p = w.actors[0]
   if (!p.hp || !Array.isArray(a) || !u) return false
   const [cmd, id] = a
+  if (climbing(u)) {
+    if (cmd !== 'cancelClimb') return false
+    settle(u, u.climb >= 0.5)
+    return true
+  }
+  if (cmd === 'ladder') return attach(w, u)
+  if (
+    cmd === 'buy' &&
+    id === 'mount' &&
+    w.crew.some((m) => m.seat === 'gun0') &&
+    (a[2] === 0 || a[3] === p.weapons[0])
+  )
+    return false
   if (['take', 'stow', 'equip'].includes(cmd)) return transfer(p, u, cmd, id)
   if (cmd === 'seat') {
     if (id === 'walk') {
+      if (u.seat === 'gun0' && aloft(u)) {
+        Object.assign(u, gunStand, { seat: 'walk', walking: false, dx: 0, dz: 0 })
+        return true
+      }
       if (u.seat === 'helm') {
         u.x = 0.38
         u.z = -0.61
@@ -99,6 +138,9 @@ export function doJob(w, u, a) {
       u.seat = 'walk'
       return true
     }
+    if (aloft(u) && (id !== 'gun0' || u.seat !== 'walk' || nearby(u)?.id !== 'gun0' || u.jumpY > 0))
+      return false
+    if (id === 'gun0' && ring(p) && !aloft(u)) return false
     const target = stations.find((s) => s.id === id)
     if (
       !target ||
@@ -110,6 +152,8 @@ export function doJob(w, u, a) {
     u.x = Math.sign(target.x) * (2.18 - 0.91 / size)
     u.z = id === 'helm' ? -1.55 + 0.86 / size : id === 'gun0' ? 2.31 - 0.9 / size : target.z
     u.look = id === 'gun1' ? Math.PI / 2 : id === 'gun2' ? -Math.PI / 2 : id === 'gun0' ? Math.PI : 0
+    if (id === 'gun0' && aloft(u)) Object.assign(u, gunStand, { look: 0 })
+    u.jumpY = u.vy = u.duck = u.land = 0
     u.walking = false
     u.dx = u.dz = 0
     u.seat = id
@@ -119,6 +163,7 @@ export function doJob(w, u, a) {
   if (cmd === 'buy' && w.crew[0] !== u && id !== 'repair') return false
   if (cmd === 'sit' && u.seat !== 'helm') return false
   if (cmd === 'slot') {
+    if (id === 0 && ring(p) && !aloft(u)) return false
     if (u.seat !== 'helm') return doJob(w, u, ['seat', 'gun' + id])
     if (w.crew.some((m) => m.seat === 'gun' + id)) return false
   }
@@ -129,38 +174,21 @@ export function doJob(w, u, a) {
 export function crewInput(w, inputs, dt) {
   const p = w.actors[0],
     driver = w.crew.find((u) => u.seat === 'helm')
-  const command = driver ? inputs[driver.id] || {} : {}
+  const command = driver ? inputs[driver.id] || {} : { brake: true }
+  p.hatch = clamp((p.hatch || 0) + (w.crew.some(climbing) ? 1 : -1) * dt * 2.7)
+  p.roofCrew = []
   const weapons = {}
   for (const u of w.crew) {
     const input = inputs[u.id] || {}
-    if (u.seat === 'walk') {
-      const { go = 0, turn = 0, look = u.look } = input
-      u.look = Number.isFinite(look) ? look : 0
-      const size = classes[p.size].scale
-      const speed = (input.fast ? 3.85 : 2.85) / size / Math.max(1, Math.hypot(go, turn))
-      const blend = 1 - Math.exp(-dt * (go || turn ? 15 : 24))
-      const x = u.x,
-        z = u.z
-      u.dx =
-        (u.dx || 0) + (speed * (turn * Math.cos(u.look) + go * Math.sin(u.look)) - (u.dx || 0)) * blend
-      u.dz =
-        (u.dz || 0) + (speed * (turn * Math.sin(u.look) - go * Math.cos(u.look)) - (u.dz || 0)) * blend
-      u.x = clamp(x + dt * u.dx, -1.5, 1.5)
-      u.z = clamp(z + dt * u.dz, -1.48, 1.54)
-      // Leave clearance around the binnacle and the stores partition.
-      if (Math.abs(u.x) < 1.55 / size) u.z = Math.max(u.z, -1.55 + 0.54 / size)
-      if (Math.abs(u.z - 0.62) < 0.24 / size) u.x = clamp(u.x, -2.18 + 1.14 / size, 2.18 - 1.14 / size)
-      if (dt > 0) {
-        // A wall may push us sideways. Do not convert that correction into
-        // momentum or amplify a collision during a very short frame.
-        const constrained = (velocity, displacement) =>
-          Math.sign(velocity) *
-          Math.min(Math.abs(velocity), Math.max(0, (Math.sign(velocity) * displacement) / dt))
-        u.dx = constrained(u.dx, u.x - x)
-        u.dz = constrained(u.dz, u.z - z)
-      }
-      u.walking = Math.hypot(u.dx, u.dz) * size > 0.05
-    } else if (u.seat.startsWith('gun')) weapons[slotFor(p, u)] = input
+    if (climbing(u)) climbTick(p, u, input, dt)
+    else if (u.seat === 'walk') walkTick(u, input, classes[p.size].scale, dt)
+    else if (u.seat.startsWith('gun')) {
+      const slot = slotFor(p, u)
+      if (slot !== 0 || !ring(p) || aloft(u)) weapons[slot] = input
+    }
+    if ((aloft(u) && u.seat === 'walk') || (climbing(u) && u.climb > 0.55)) p.roofCrew.push([u.x, u.z])
   }
+  // The helm can still drive while another player runs the rotary ring.
+  if (ring(p) && !weapons[0]) weapons[0] = {}
   return { ...command, weapons }
 }

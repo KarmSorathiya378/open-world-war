@@ -14,6 +14,7 @@ import {
 } from './land.js'
 
 import { clearPath, crossHull, flightTime, openArc, obstruction } from './aim.js'
+import { crownZ, ring, obstructionAt } from './deck.js'
 import { paints, unlocked, dispatch, arrive } from './dispatch.js'
 import { trade, owned, gold } from './trade.js'
 import { villages } from './routes.js'
@@ -125,7 +126,7 @@ export function fit(p, size) {
   return p
 }
 export const slots = [
-  [0, -1.7, 5.5],
+  [0, crownZ, 5.5],
   [3.11, -0.65, 1.34],
   [-3.11, -0.65, 1.34],
 ]
@@ -138,7 +139,9 @@ export function muzzle(p, slot = p.slot) {
 // Both simulation and sight use this stop. A small forward overlap lets the
 // broadside guns converge down the road without traversing through the cabin.
 export function firingSolution(p, slot, point) {
-  const origin = muzzle(p, slot)
+  const pivot = muzzle(p, slot)
+  let origin = pivot,
+    reason = ''
   const gun = guns[p.weapons[slot]]
   let time = 0,
     aim = p.yaw,
@@ -153,15 +156,36 @@ export function firingSolution(p, slot, point) {
       -1.25,
       1.2,
     )
+    if (slot === 0 && ring(p)) {
+      // Solve the gravity correction from the rotating tip, not the centre of the ring.
+      for (let i = 0; i < 5; i++) {
+        const reach = Math.min(2.25, distance(pivot, point) * 0.75)
+        origin = {
+          x: pivot.x + Math.sin(aim) * Math.cos(pitch) * reach,
+          y: pivot.y + Math.sin(pitch) * reach,
+          z: pivot.z - Math.cos(aim) * Math.cos(pitch) * reach,
+        }
+        time = flightTime(origin, point, gun.speed, gun.gravity)
+        pitch = Math.atan2(
+          point.y + (time <= 3.6 ? 0.5 * gun.gravity * time * time : 0) - origin.y,
+          Math.max(0.01, distance(origin, point)),
+        )
+      }
+      reason = obstructionAt(p, aim, pitch, scale(p))
+      if (!reason && (distance(pivot, point) < 2.4 || time > 3.6)) reason = 'Beyond range'
+      blockedArc = !!reason
+      pitch = clamp(pitch, -Math.PI / 15, (65 * Math.PI) / 180)
+    }
     if (slot !== 0) {
       const beam = p.yaw + ((slot === 1 ? 1 : -1) * Math.PI) / 2
       const relative = wrap(aim - beam),
-        limit = Math.PI / 2 + 0.14
-      blockedArc = Math.abs(relative) > limit
+        limit = ring(p) ? ((gun === guns[2] ? 35 : 60) * Math.PI) / 180 : Math.PI / 2 + 0.14
+      // Wrapping the hull bearing can shift a stop by a few floating-point units.
+      blockedArc = Math.abs(relative) > limit + 1e-10
       aim = wrap(beam + clamp(relative, -limit, limit))
     }
   }
-  return { origin, aim, pitch, blockedArc, time }
+  return { origin, aim, pitch, blockedArc, time, reason }
 }
 export function actor(id, x = 0, z = 0, bot = false) {
   return {
@@ -542,7 +566,8 @@ function updateWalker(w, p, input, dt) {
   p.lift = clamp(p.lift + ((p.sit ? -1 : 1) * dt) / 3.4)
   const mobile = p.lift === 1 && !p.sit
   p.braking = mobile && !!input.brake
-  const helm = p.braking ? 0 : clamp(turn, -1, 1) * 1.12 * classes[p.size].speed
+  const crab = !!input.crab && mobile && !p.braking
+  const helm = p.braking || crab ? 0 : clamp(turn, -1, 1) * 1.12 * classes[p.size].speed
   // Settle quickly on release so fine corrections stay predictable.
   p.turn = mobile ? mix(p.turn, helm, 1 - Math.exp(-dt * (helm ? 8 : 16))) : 0
   if (!helm && Math.abs(p.turn) < 0.005) p.turn = 0
@@ -564,7 +589,11 @@ function updateWalker(w, p, input, dt) {
   const response = p.braking ? 12 : p.vel * target < 0 ? 7 : 4
   p.vel = mobile ? mix(p.vel, target, 1 - Math.exp(-dt * response)) : 0
   if (!target && Math.abs(p.vel) < 0.02) p.vel = 0
-  const next = offset(p, 0, -p.vel * dt)
+  p.sideSpeed = mobile
+    ? mix(p.sideSpeed || 0, crab ? clamp(turn, -1, 1) * speed * 0.42 : 0, 1 - Math.exp(-dt * 12))
+    : 0
+  if (Math.abs(p.sideSpeed) < 0.005) p.sideSpeed = 0
+  const next = offset(p, p.sideSpeed * dt, -p.vel * dt)
   const obstacle = blocked(next, 3.05 * scale(p))
   if (
     (!obstacle || distance(next, obstacle) > distance(p, obstacle)) &&
@@ -580,7 +609,7 @@ function updateWalker(w, p, input, dt) {
   ) {
     p.x = next.x
     p.z = next.z
-  } else p.vel = 0
+  } else p.vel = p.sideSpeed = 0
   if (p.job >= 0) arrive(w, p)
   for (let i = 0; i < 3; i++)
     if (p.reload[i]) {
@@ -599,7 +628,22 @@ function updateWalker(w, p, input, dt) {
       p.bearings[s] = null
       continue
     }
-    const { origin: m, aim, pitch, blockedArc } = firingSolution(p, s, command)
+    let { origin: m, aim, pitch, blockedArc } = firingSolution(p, s, command)
+    if (s === 0 && ring(p)) {
+      const { yaw = 0, elevation = 0 } = p.traverse ?? {}
+      const delta = wrap(aim - p.yaw - yaw),
+        rise = pitch - elevation,
+        limit = (dt * 110 * Math.PI) / 180
+      p.traverse = {
+        yaw: wrap(yaw + clamp(delta, -limit, limit)),
+        elevation: elevation + clamp(rise, -limit, limit),
+      }
+      blockedArc ||=
+        ![command.x, command.y, command.z].every(Number.isFinite) ||
+        Math.max(Math.abs(delta), Math.abs(rise)) > limit + 1e-6
+      aim = wrap(p.yaw + p.traverse.yaw)
+      pitch = p.traverse.elevation
+    }
     const kind = p.weapons[s],
       g = guns[kind]
     if (command.fire && !blockedArc && !p.delays[s] && !p.reload[s] && p.ammo[s]) {

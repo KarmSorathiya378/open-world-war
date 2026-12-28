@@ -115,7 +115,7 @@ test('All three cabins retain exclusive stations and release crew without extra 
       assert.ok(doJob(w, u, ['seat', id]))
       assert.equal(doJob(w, guest, ['seat', id]), false)
       assert.ok(doJob(w, u, ['seat', 'walk']))
-      assert.equal(nearby(u)?.id, id)
+      assert.equal(nearby(u)?.id, id === 'gun0' ? 'ladder' : id)
       crewInput(w, {}, 0.025)
       assert.equal(Math.hypot(u.dx, u.dz), 0)
     }

@@ -4,7 +4,7 @@ import { clamp, mix, wrap } from './land.js'
 // Only pose fields blend over a single 20 Hz network interval. Never predict through cover.
 const layouts = {
   actors: ['x', 'z', 'yaw', 'vel', 'turn', 'lift'],
-  crew: ['x', 'z', 'look'],
+  crew: ['x', 'z', 'look', 'climb', 'jumpY', 'duck'],
   shots: ['x', 'y', 'z'],
 }
 export class MotionBuffer {
@@ -25,7 +25,15 @@ export class MotionBuffer {
       const prior = new Map(last[kind].map((a) => [a.id, a]))
       for (const entity of current[kind]) {
         const before = prior.get(entity.id)
-        if (!before || before.seat !== entity.seat || before.hp === 0 || entity.hp === 0) continue
+        if (
+          !before ||
+          before.seat !== entity.seat ||
+          before.deck !== entity.deck ||
+          (before.climb == null) !== (entity.climb == null) ||
+          before.hp === 0 ||
+          entity.hp === 0
+        )
+          continue
         if (kind !== 'shots' && Math.hypot(entity.x - before.x, entity.z - before.z) > 6) continue
         for (const key of keys) {
           const from = before[key],
