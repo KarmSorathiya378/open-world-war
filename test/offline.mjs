@@ -119,6 +119,17 @@ try {
   await tap('[data-do="sensitivity 1.5"]')
   await snap('settings')
   await fits('.settings')
+  for (const [width, height] of [
+    [960, 600],
+    [1366, 768],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fits('.settings')
+    const resumeButton = await page.locator('.settings > .primary').boundingBox()
+    assert.ok(resumeButton && resumeButton.y + resumeButton.height <= height)
+    if (width === 960) await snap('compact-settings')
+  }
   assert.deepEqual(
     await page.evaluate((key) => {
       const s = JSON.parse(localStorage.getItem(key))
