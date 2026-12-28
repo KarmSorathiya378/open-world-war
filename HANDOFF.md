@@ -2,7 +2,11 @@
 
 ## Current milestone
 
-Version 0.12 adds a [disposable gunnery range](README.md#version-012--how-to-test-the-desktop-build), gravity and sight compensation, gyro control, seat handoffs, a planted stopping pose, a reversible shoulder camera and frame caps. A local range uses a separate two-actor world. The save path, load validation and export command exclude practice. Keep the client and server together for the projectile model and handoff rules.
+Version 0.13 ships the [Kestrel roof route](README.md#version-013--how-to-test-the-desktop-build). The same deck works on all three chassis. `src/deck.js` owns walk physics, the ladder, local coordinates and ring obstructions. `src/boom.js` sweeps the shoulder camera. `src/cabin.js` poses the pilot, hands and feet and `src/rig.js` builds the hatch and gun. Keep the simulation, visuals and camera clearance in sync if changing a floor plan. The existing jointed pilot still uses procedural animation.
+
+Run `ROOF_TEST=1 npm run test:desktop` against a build or set `DESKTOP_EXE` to the packaged executable. The optional `ROOF_FRAMES` path takes numbered JPEGs of the practice sequence. The test uses real keys, prompts and ammunition counts. Run the server and all clients from this revision together. Existing v2 saves load without a new checkpoint format.
+
+Version 0.12 adds a [disposable gunnery range](README.md#version-012--classic-siege-practice), gravity and sight compensation, gyro control, seat handoffs, a planted stopping pose, a reversible shoulder camera and frame caps. A local range uses a separate two-actor world. The save path, load validation and export command exclude practice. Keep the client and server together for the projectile model and handoff rules.
 
 Version 0.11 adds slope response, working pistons, jointed pilot movement and a rangefinder. The shared simulation uses the same hull and leg volumes as the sight. Rivals probe routes and warn crews before a volley. See [the field test record](docs/PRODUCTION.md#field-update--v011) for measurements and remaining checks. The game still accepts v2 checkpoints.
 
@@ -32,7 +36,9 @@ If restoring an earlier Git bundle, check `git remote -v` first. A bundle clone 
 
 ## Changes to shared state
 
-Crew members carry `pack` (two integer item IDs at most) and local velocities `dx`, `dz`. Items 0–3 are full magazines and 4 is a ration. The server handles take, stow and equip and returns supplies on departure. Checkpoints restore the pack and reset velocity. The simulation and sight share `firingSolution`, with full crown rotation and 98 degrees each way from the beam on side mounts.
+Crew members carry `pack` (two integer item IDs at most) and local velocities `dx`, `dz`. Items 0–3 are full magazines and 4 is a ration. The server handles take, stow and equip and returns supplies on departure. Checkpoints restore the pack and reset velocity. The simulation and sight share `firingSolution`. With the rotary on the crown, the side mounts traverse 60° either side of the beam (35° for rockets). Classic siege keeps its wider arcs. The rotary ring slews at 110°/s and checks elevation, rail, chimney, flagstaff, hatch and crew before spending ammunition.
+
+The server validates `ladder`, `cancelClimb` and `seat` in `doJob`. A climber reserves the ladder by holding a finite `climb` progress value. The lid follows occupancy. `crewInput` supplies a brake when no driver is present and blocks remote rotary input. Independent arena houses each have an operator. Checkpoint restoration settles interrupted climbs onto a safe landing.
 
 The player record adds `braking`, `job` (village id or −1), `delivered` (unique village ids) and `paint` (finish index). Retain the existing order of ids when editing the lists. Loading a previous version 2 checkpoint supplies defaults and preserves the existing cooldowns. Dispatches use the same movement update and arrival test in solo and shared expeditions. A duel blocks movement and firing during its countdown while still allowing station and meal preparation.
 

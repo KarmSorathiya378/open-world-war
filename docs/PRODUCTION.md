@@ -139,6 +139,49 @@ The renderer skips lake tiles outside the camera view and reduces distant buildi
 - A staged crossing shot reduced the Ironcrest from 470 to 412 HP. The High selection scene rendered at 1440 × 900. The packaged Linux app created and left a Duo room on loopback, checked the range, gyro and reset, then tested solo storage, the chest, firing, F3, Auto res and frame caps. The Mesa run used a test-only sandbox override. The application ships with sandboxing enabled.
 - Electron 45.8.2 produced x64 Windows and Linux packages. All 38 production client files matched in both packages. Windows is an unsigned cross-build and still needs a native run.
 
+## Field update · v0.13
+
+### The roof route
+
+Pick **Solo → Kestrel → Roof gunner → Gunnery range** and follow the [desktop test route](../README.md#version-013--how-to-test-the-desktop-build). The first milestone is the complete trip from wheel to roof gun and back. It also works with one person steering while a second crew member takes the gun. The **Classic siege** choice keeps the original starters and the practice range separate from expedition saves.
+
+- Movement follows the camera. A diagonal uses the same top speed as a straight run. The pilot can strafe, turn into a run, jump, land and crouch. Walkers can step sideways at the helm. The last driver leaving applies the brake.
+- First person shows the pilot’s hands. The shoulder camera retracts at obstacles, then eases back. The arm and knee joints follow the rungs. The pilot turns into the landing as the lid clears. Focus loss, changing seats and reaching the landing release held inputs.
+- The new deck has a hinged hatch, handrails, a forward gun platform and a ladder. The server admits one climber and one operator. Climb direction is reversible. Cancelling or restoring an interrupted climb uses the nearer landing.
+- The rotary has a 60-round belt, a traverse rate of 110°/s, elevation from −12° to +65° and a muzzle that rotates with the barrel. The sight and simulation check the same stops, chimney, flagstaff, rails, hatch and crew. A blocked shot costs no ammunition. The side guns on this loadout have narrower arcs. Classic siege retains its existing handling.
+- The chest and field pack use the same local SVG artwork. Supplies stay with the lodge when a pilot disconnects.
+
+![First-person view on the ladder](climbing.jpg)
+
+### Verification
+
+The original suite passed before implementation. All 85 simulation, server and integration tests passed after the changes. The new checks include movement at 30, 60 and 120 Hz, shoulder clearance, interrupted climbs and saves, all three house sizes, ammunition conservation, competing gunners and firing stops on each side of the yaw wrap. A two-client Kestrel run used the live WebSocket server while the driver turned and the gunner climbed, fired, descended and returned the spare magazine.
+
+On the packaged Linux client, a pilot left the helm, moved a magazine to the pack, paused mid-climb on focus loss, resumed, fired a five-round burst, descended and retook the wheel. The practice session left the existing checkpoint untouched. The two-client crew and duel checks covered lobby readiness, captain-only purchases, a shared delivery, changing stations, leadership transfer and victory on disconnect. The camera regression test checks the gun grips and two dismount distances on each chassis. The camera may pull away from a mount inside its clearance margin but cannot sweep through it.
+
+The two-column settings panel keeps Resume visible at 960 × 600, 1280 × 720 and 1366 × 768. The production offline client completed a delivery, restored the checkpoint without a second payout and displayed a warning when storage was blocked. Its gameplay JavaScript is byte-identical to the Linux route recording. The final packages include the new styles.
+
+![Field settings with camera controls at 1280 × 720](field-settings.jpg)
+
+### Rendering measurements
+
+The Low preset used a 1280 × 720 viewport and an 896 × 503 render buffer. The first-person cabin view now opens by default, so the cabin framing differs from v0.12. These counts come from controlled WebGL frames. The software renderer and frame stepping do not measure real-time performance on a laptop.
+
+| View | Draws v0.12 | Draws v0.13 | Triangles v0.12 | Triangles v0.13 |
+| --- | ---: | ---: | ---: | ---: |
+| Selection | 173 | 175 | 396,653 | 399,673 |
+| Chase | 252 | 255 | 463,736 | 466,684 |
+| Cabin | 221 | 195 | 430,998 | 433,396 |
+| Classic crown sight | 142 | 143 | 317,513 | 316,109 |
+
+The production JavaScript bundle is 819.78 kB minified and 245.12 kB gzipped. Vite reports a chunk over the 800 kB warning threshold. Keep the single-file build and offline startup in the test matrix when splitting the bundle.
+
+Electron 45.8.2 produced x64 packages for Windows and Linux. Each app archive matched all 38 production client files, the desktop entry point, crest and credits. All 72 Linux ZIP entries containing files and all 73 Windows files matched the extracted builds. Mesa ran the packaged Linux executable with a test-only sandbox override. The shipping app enables renderer sandboxing and context isolation. The Windows build is unsigned and awaits a native run.
+
+### Remaining work
+
+The three houses share the deck design at different scales. Design separate rooms, stairs, furniture and weapon placements for each class. The current procedural pilot still needs a skinned character, richer transitions and ledge mantling. Review sound changes at the hatch, hull-specific cannon limits, cabin lighting and world materials. Test the result with two human players on real GPUs before signing off on camera comfort or frame rate.
+
 ## Next work orders
 
 1. Drive with two human pilots over a ridge and exchange stations under fire. Check the gyro, occlusion, recoil and the aim guide as a rival crosses behind cover. Inspect foot planting and crew movement during abrupt reversals. Repeat the mill and shoreline routes in a full expedition.

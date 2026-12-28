@@ -2,19 +2,35 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
-## Version 0.12 · How to test the desktop build
+## Version 0.13 · How to test the desktop build
 
-1. Extract the entire x64 archive. Start **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Select **Solo → Kestrel → Gunnery range**. This opens a separate practice session and preserves your saved expedition.
+1. Extract the whole x64 ZIP. Run **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Pick **Solo → Kestrel → Roof gunner → Gunnery range**. This is a separate practice world. Your expedition save stays intact.
+2. Press **F** to leave the wheel. The last driver to step away applies the brake. You start in first person. Try **V** for a shoulder view and **Q** to switch sides. Move the mouse to look around, then use **WASD** to walk in that direction. Try **I** to take a rotary magazine from the lodge chest. Close it with **Esc**.
+3. Press **Z** to face the bow. Walk backwards with **S** until you see **Open roof hatch**. Press **E**, wait for the lid to lift, then hold **W**. **S** reverses the climb and **F** cancels to the nearer landing.
+4. Release **W** on the roof, then press it again to approach the gun. Press **E** at **Mount crown gun**. Aim with the mouse, scroll to zoom, then hold the **left mouse button** for a burst. Watch the magazine count drop from 60. **R** reloads. **Q** toggles the gyro. Try aiming back at the chimney to see a blocked shot that costs no rounds.
+5. Press **F** to step off the gun, **Z** to face forward, then **S** back to the hatch. Press **E** and hold **S** to descend. In the cabin, **F** returns you to the wheel. **V** restores chase view. Press **G** to reset practice or **Esc → Leave range** to finish.
+
+![A Kestrel pilot on the roof facing the crown gun](docs/roof-deck.jpg)
+
+In a Duo, have the host select **Roof gunner** before creating the room. A second pilot can climb while the driver steers. Only one pilot can use the ladder at a time. The roof rotary must be operated on the roof. In an existing expedition, move the rotary to the crown in the workshop. The **Classic siege** preset keeps the original siege cannon and remote sight.
+
+**Camera and movement.** Press **Tab** to release or capture the mouse. In **Esc** settings, adjust look speed, aim sensitivity, field of view, vertical inversion and free look or drag look. Hold the right mouse button while moving in shoulder view to strafe. **Shift** sprints, **Ctrl** crouches and **Space** jumps. At the wheel, hold **Left Alt + A/D** to step sideways.
+
+![Looking through the rotary gun sight in practice](docs/roof-sight.jpg)
+
+## Version 0.12 · Classic siege practice
+
+1. Extract the entire x64 archive. Start **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Select **Solo → Kestrel → Classic siege → Gunnery range**. This opens a separate practice session and preserves your saved expedition.
 2. Watch the Ironcrest cross the road. Hold the **right mouse button** and drag to aim. Scroll to zoom. A mint diamond estimates where the moving target will be. Line up the crosshair and **left-click**. Watch the magazine, hit count and damage. The target comes back after a kill. **R** reloads. **G** restarts the range and restores your starting supplies.
 3. Press **Q** in the sight to switch the gyro on. Turn with **A/D** and check that the sight keeps its compass bearing. Side guns still have mechanical limits. The gyro starts on for a dedicated gunner and off for the driver.
-4. Press **C** to leave the sight. Drive over a bank with **WASD** and brake with **X** halfway through a step. Press **F** to walk inside, **Q** to swap shoulders and **V** for first person. **E** takes a nearby free station. To leave practice, exit the sight and use **Esc → Leave range**.
+4. Press **C** to leave the sight. Drive over a bank with **WASD** and brake with **X** halfway through a step. Press **F** to walk inside, **V** for third person and **Q** to swap shoulders. **E** takes a nearby free station. To leave practice, exit the sight and use **Esc → Leave range**.
 5. For a saved game, select **Continue saved expedition** or **Start expedition**. When a rival lands a hit, a short amber arc points toward the incoming fire. In Duo, try swapping stations while the driver is turning. A seat change clears the previous station’s held inputs.
 
 ![Practice with a moving Ironcrest in the gunnery range](docs/gunnery-range.jpg)
 
 ### PC and laptop settings
 
-Start with **Low** and **Auto res** on for integrated graphics. Open **Esc → Display** and click **FPS · Auto** to cycle through 60, 30 and the display rate. A 30 FPS limit can reduce battery use. For a faster PC try **Balanced** first, then **High** for live reflections and film effects. **F3** toggles the frame-time readout. **Camera shake → Off** removes cabin bob, banking, recoil movement and zoom easing.
+Start with **Low** and **Auto res** on for integrated graphics. Open **Esc** and under **Display** click **FPS · Auto** to cycle through 60, 30 and the display rate. A 30 FPS limit can reduce battery use. For a faster PC try **Balanced** first, then **High** for live reflections and film effects. **F3** toggles the frame-time readout. **Camera shake → Off** removes cabin bob, banking, recoil movement and zoom easing.
 
 The siege cannon, rotary gun and rail cannon now use gravity. The sight compensates elevation for the selected distance. Rockets maintain their line under thrust. The lead guide accounts for travel time and terrain height. It assumes the target keeps its speed and heading. The shooter still controls the aim.
 
@@ -36,7 +52,7 @@ Extract the **entire** x64 ZIP to a writable folder. On Windows, open **OpenWorl
 
 - Press **F** to walk inside. Hold **Shift** to sprint. The camera shortens its distance near cabin walls and eases back as the pilot moves away.
 - Press **I** for the lodge chest. Take a ration or a full magazine into either pack slot. Reload, share a meal or return it for another pilot. The shared store gets your supplies back when you disconnect. Personal packs are available in solo and shared houses.
-- At the wheel, choose a mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if you see **Outside arc**. A gun outside its arc cannot fire. **Cover at muzzle** warns that a shot can strike an obstacle and still use a round.
+- At the wheel, choose a remotely operated mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if you see **Outside arc**. A gun outside its arc cannot fire. **Cover at muzzle** warns that a shot can strike an obstacle and still use a round.
 - For the winter scene, start **Solo** and choose **Esc → Sunset + Snow**. Try **High** for the live sky reflections, frost on the lake, warm lantern beams and film effects. Look behind the lodge for the stamped tread of each moving foot. The normal expedition still starts at 15:00. Return to **Cycle + Auto** for the moving sky.
 
 ![The lodge chest and two-slot pack](docs/lodge-chest.jpg)
@@ -181,7 +197,7 @@ Use the mint house symbols on **M** to locate the six outposts at Copperwind, No
 
 ## Work the deck
 
-Press **V** to drive from the wheelhouse. **F** lets you walk around the cabin. Drag to look around, then walk toward a console or the aft stores and press **E**. First-person and third-person views are available on foot. The leader outfits the house. Anyone can take an empty station, prepare a meal, craft ammunition, reload guns or repair the house. The pilot at the wheel can fire an unoccupied mount from chase view or through the sight.
+Press **V** to drive from the wheelhouse. **F** lets you walk around the cabin. Look around with the mouse, then walk toward a console or the aft stores and press **E**. First-person and third-person views are available on foot. The leader outfits the house. Anyone can take an empty station, prepare a meal, craft ammunition, reload guns or repair the house. The pilot at the wheel can fire an unoccupied remote mount from chase view or through the sight.
 
 ![The view from the wheel](docs/helm.jpg)
 
@@ -192,9 +208,10 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | Control | Action |
 | --- | --- |
 | W / S or ↑ / ↓ | Forward or reverse at the helm, walk forward or back on foot |
-| F | Leave the wheel or gun, take an empty wheel while walking |
+| F | Leave the wheel or gun, cancel a climb or take an empty wheel from the cabin |
 | V | Toggle chase and wheelhouse views, or change character perspective on foot |
-| E | Use a nearby station, trade when at the helm near a market |
+| E | Use a nearby station or hatch, trade at the helm near a market |
+| W / S on ladder | Climb up or down |
 | T | Trade or find the nearest outpost |
 | Hold Y | See nearby shops from chase view, click a counter to trade |
 | I / P | Open lodge chest or pantry |
@@ -202,11 +219,14 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | X | Brake and center steering |
 | J | Courier journal, delivery details and route markers |
 | Shift | Boost stride or sprint on foot |
-| Space | Fold legs or stand |
+| Space | Fold legs or stand at the helm, jump on foot |
+| Ctrl | Crouch on foot |
+| Left Alt + A / D | Step the house sideways |
+| Tab / Z | Toggle mouse capture / recenter |
 | Right drag / wheel | Orbit or aim / adjust chase distance or sight magnification |
 | Left click or hold | Fire toward the cursor, or down the sight |
 | C | Toggle gun sight |
-| 1 / 2 / 3 | Choose crown, starboard or port weapon, or occupy its station on foot |
+| 1 / 2 / 3 | Choose a remote mount or take its station. Use E at the ring for the roof rotary |
 | R | Reload early |
 | B | Workshop |
 | M | Valley map and village waypoints |
