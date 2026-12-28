@@ -119,14 +119,14 @@ export function meadow(scene, wind, focus) {
   const meshes = { grass: clump('grass'), reeds: clump('reeds'), flowers: clump('flowers') }
   const matrix = new T.Matrix4()
   const palette = {
-    grass: [0xdeed38, 0x39b64d],
-    reeds: [0xffc636, 0x1da56c],
+    grass: [0xb7ac6b, 0x597342],
+    reeds: [0xbd9857, 0x586f49],
     flowers: [0xff9e07, 0xfff6de, 0xb667ff],
   }
   for (const key in palette) palette[key] = palette[key].map((c) => new T.Color(c))
   const tint = new T.Color(),
     ochre = new T.Color(0xff7621),
-    jade = new T.Color(0x27cb79)
+    jade = new T.Color(0x648450)
   const pool = new Map()
   function tile(i, j) {
     const key = i + ',' + j

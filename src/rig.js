@@ -9,14 +9,14 @@ import { maps, V } from './environment.js'
 import { height, offset, ease, mix, clamp, wrap } from './land.js'
 import { slots, deck, materials, scale, classes, guns, muzzle } from './game.js'
 
-const metal = 0x384674,
-  black = 0x232346,
-  edge = 0x6a8bb0,
-  brass = 0xf39c36,
-  gold = 0xffdb5e,
-  beam = 0x773c27,
-  trim = 0x452337,
-  cream = 0xffdf99,
+const metal = 0x475155,
+  black = 0x242b30,
+  edge = 0x84918e,
+  brass = 0xac7946,
+  gold = 0xd3af71,
+  beam = 0x62442d,
+  trim = 0x3d2e27,
+  cream = 0xe1c798,
   silver = 0xb1bdbb
 const boxGeo = new T.BoxGeometry(),
   bevelGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.052),
@@ -54,10 +54,10 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
         .replace(
           '#include <map_fragment>',
           `
-    vec3 scan=texture2D(map,vMapUv,1.5).rgb;
+    vec3 scan=texture2D(map,vMapUv,.25).rgb;
     float luma=dot(scan,vec3(.299,.587,.114));
     float value=clamp(${grain}+luma*${metalness > 0.4 ? '8.3' : '3.85'},.42,1.62);
-    float brush=.65+.34*value+.16*smoothstep(.96,1.13,value);
+    float brush=.32+.61*value+.12*smoothstep(.96,1.13,value);
     ${
       map === maps.wood
         ? `
@@ -67,7 +67,9 @@ function surface(map, normalMap, amount, roughness, metalness, grain) {
     `
         : ''
     }
-    diffuseColor.rgb*=brush;
+    vec3 grainTint=clamp(scan/max(luma,.035),vec3(.69),vec3(1.31));
+    diffuseColor.rgb*=brush*mix(vec3(1.),grainTint,.52);
+    diffuseColor.rgb*=mix(.82,1.08,smoothstep(.07,.29,luma));
     `,
         )
         .replace(
@@ -104,7 +106,7 @@ function edgeLight(shader) {
       vec3 rim = mix(vec3(.085,.198,.45),vec3(.98,.72,.31),skyward);
       float lightness=dot(outgoingLight,vec3(.24,.65,.11));
       vec3 bounce=vec3(.008,.012,.031)*(1.-smoothstep(.035,.32,lightness));
-      outgoingLight+=(bounce+rim*(.048*smoothstep(.35,.82,grazing)+.26*smoothstep(.78,.97,grazing)))*daylight;
+      outgoingLight+=(bounce+rim*(.022*smoothstep(.35,.82,grazing)+.067*smoothstep(.78,.97,grazing)))*daylight;
       #include <opaque_fragment>
       `,
     )
@@ -130,8 +132,8 @@ const mats = {
     metalness: 0,
     envMapIntensity: 0.06,
   }),
-  alloy: surface(maps.plate, maps.plateNormal, 0.4, 0.77, 0.51, 0.76),
-  wood: surface(maps.wood, maps.oakNormal, 0.66, 0.81, 0.04, 0.39),
+  alloy: surface(maps.plate, maps.plateNormal, 0.68, 0.54, 0.62, 0.76),
+  wood: surface(maps.wood, maps.oakNormal, 0.91, 0.81, 0.04, 0.39),
   roof: surface(maps.roof, maps.slateNormal, 0.78, 0.54, 0.18, 0.45),
   glow: new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
 }
@@ -150,6 +152,9 @@ mats.glow.onBeforeCompile = (s) => {
 }
 const metals = new Set([
   metal,
+  0x282d33,
+  0xae7840,
+  0xd1b57a,
   black,
   edge,
   brass,
@@ -166,6 +171,8 @@ const metals = new Set([
 ])
 const timberColors = new Set([
   beam,
+  0x64432c,
+  0x3d2e27,
   trim,
   0x543221,
   0x351f18,
@@ -866,7 +873,7 @@ export class Rig {
       }
   }
   repaint(id) {
-    const color = paints[id]?.color ?? (this.enemy ? 0x823064 : classes[this.size].roof)
+    const color = paints[id]?.color ?? (this.enemy ? 0x744534 : classes[this.size].roof)
     if (color === this.color) return
     this.color = color
     this.house?.removeFromParent()

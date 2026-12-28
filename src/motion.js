@@ -4,7 +4,7 @@ import { clamp, mix, wrap } from './land.js'
 // Only pose fields blend over a single 20 Hz network interval. Never predict through cover.
 const layouts = {
   actors: ['x', 'z', 'yaw', 'vel', 'turn', 'lift'],
-  crew: ['x', 'z', 'look', 'climb', 'jumpY', 'duck'],
+  crew: ['x', 'z', 'dx', 'dz', 'look', 'climb', 'jumpY', 'duck', 'land'],
   shots: ['x', 'y', 'z'],
 }
 export class MotionBuffer {

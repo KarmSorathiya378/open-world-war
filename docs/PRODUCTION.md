@@ -182,6 +182,45 @@ Electron 45.8.2 produced x64 packages for Windows and Linux. Each app archive ma
 
 The three houses share the deck design at different scales. Design separate rooms, stairs, furniture and weapon placements for each class. The current procedural pilot still needs a skinned character, richer transitions and ledge mantling. Review sound changes at the hatch, hull-specific cannon limits, cabin lighting and world materials. Test the result with two human players on real GPUs before signing off on camera comfort or frame rate.
 
+## Field update · v0.14
+
+### Review of the downloads
+
+Both v0.13 desktop ZIPs passed their checksums and contained the same client archive. Running the Linux download in the Kestrel gunnery range exposed four problems. The pilot had rigid limbs, boots turned with the camera after stopping, the shoulder framing cut off the feet and the lodge controls crowded the walking view. The old chest required reopening the menu to use supplies.
+
+### Character, controls and presentation
+
+The [new pilot](mechanic.jpg) uses one skinned mesh with 24 bones per crew member. Elbow, knee and waist vertices blend between adjacent bones. The jacket, leather, brass and rubber use different surface finishes. Hand and foot targets live in the moving lodge’s coordinate frame. Gait phase follows distance. The body leans into a change of heading, compresses on landing and turns toward travel while the camera can look around independently. The crew pose buffer now interpolates velocity and landing compression.
+
+The shoulder camera starts farther back, changes sides with **Q**, retracts against obstructions and clears the foreground ladder. **V** saves a first-person or shoulder preference. Use **Left Alt** to walk slowly or hold right mouse to strafe. The [chest](field-pack.jpg) shows the pilot’s uniform from eight angles. The preview is rendered on demand. **4** and **5** feed the existing inventory actions, so the same server checks apply. The revised walking HUD shows the current stance, speed, deck and pack while leaving the wheel controls at the helm.
+
+The [selection screen](dispatch.jpg), lodge chest and walking instruments share warmer brass and green tones. The wood floor, riveted walkway and recessed bulkhead panels are visible from the [ladder](ladder-approach.jpg). The terrain, foliage, atmosphere and exposure use a quieter palette.
+
+### Rendering measurements
+
+Low at 1280 × 720 with an 896 × 503 render buffer. The earlier cabin view was first person. The new view includes the full pilot, equipment and contact shadow. These are individual WebGL submissions with stepped time on software rendering. They cannot establish a target FPS or camera comfort.
+
+| View | Draws v0.13 | Draws v0.14 | Triangles v0.13 | Triangles v0.14 |
+| --- | ---: | ---: | ---: | ---: |
+| Selection | 175 | 175 | 399,673 | 392,238 |
+| Chase | 255 | 254 | 466,684 | 454,595 |
+| Cabin | 195 | 191 | 433,396 | 440,853 |
+| Classic crown sight | 143 | 143 | 316,109 | 304,060 |
+
+The main production bundle measures 842.45 kB minified and 253.87 kB gzipped. Vite still flags the 800 kB chunk threshold. Measure startup on a real laptop before considering a different split.
+
+### Verification
+
+- 92 Node simulation and WebSocket tests passed. The movement tests compare 30, 60 and 120 updates per second. They cover heading at rest, foot contacts, normalized weights, the raised runner, walking speeds and seat changes.
+- The packaged Linux range test used the shoulder and first-person views, crouched, inspected the pilot, packed a magazine and ration, used both, climbed, fired five rounds, descended and took the wheel. Practice left the original checkpoint intact. The desktop client also created and left a local Duo room.
+- Two clients shared a house, hull upgrade, paint, delivery and meal. The gunner inherited the helm on disconnect. Two crews completed a duel by forfeit. The offline test restored a paid delivery and paint after a reload. It checked the new pack at 960 × 600, 1366 × 768 and 1280 × 720 and verified the saved walking perspective.
+- A separate run of the packaged Linux client at 960 × 600 confirmed zero horizontal or vertical overflow in the chest with both slots occupied. The pilot could be rotated to inspect the backpack. Client tests also passed for armor, weapon swaps, folding, the map, the sight and paint.
+- Electron 45.8.2 packaged Windows and Linux x64. Both application archives matched all 38 production client files, the desktop entry point, crest and credits. Every packaged file matched its ZIP entry. The Linux tests used Mesa with a sandbox override confined to the test process. The shipped client enables sandboxing and context isolation. Windows remains unsigned and untested on native hardware.
+
+### Remaining work
+
+The pilot still uses procedural movement. Review hands on the last rungs and fast turns next to furniture with two human players. The face is covered by goggles and a scarf. The landscape retains stylized foliage and the three houses still share a scaled cabin. Distinct interiors, authored motion clips, facial animation and vaulting remain future work.
+
 ## Next work orders
 
 1. Drive with two human pilots over a ridge and exchange stations under fire. Check the gyro, occlusion, recoil and the aim guide as a rival crosses behind cover. Inspect foot planting and crew movement during abrupt reversals. Repeat the mill and shoreline routes in a full expedition.

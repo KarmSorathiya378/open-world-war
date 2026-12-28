@@ -89,10 +89,10 @@ export function atmosphere(scene, maps) {
   vec3 ray=normalize(skyRay);
   float above=max(.0,ray.y);
   float altitude=smoothstep(.0,.65,above);
-  vec3 noon=mix(vec3(.21,.81,1.),vec3(.005,.108,.64),smoothstep(.026,.52,above));
-  noon=mix(noon,vec3(.025,.045,.37),smoothstep(.48,.96,above));
-  vec3 evening=mix(vec3(1.,.33,.081),vec3(.53,.12,.34),smoothstep(.05,.46,above));
-  evening=mix(evening,vec3(.038,.026,.235),smoothstep(.22,.8,above));
+  vec3 noon=mix(vec3(.68,.79,.87),vec3(.085,.224,.394),smoothstep(.026,.52,above));
+  noon=mix(noon,vec3(.035,.11,.235),smoothstep(.48,.96,above));
+  vec3 evening=mix(vec3(1.,.33,.081),vec3(.44,.205,.192),smoothstep(.05,.46,above));
+  evening=mix(evening,vec3(.036,.073,.148),smoothstep(.22,.8,above));
   vec3 sky=mix(noon,evening,dusk);
   float sunDist=length(ray-solar);
   vec3 sunTint=mix(vec3(1.,.92,.71),vec3(1.,.48,.135),dusk);
@@ -192,20 +192,20 @@ export function atmosphere(scene, maps) {
       if (daytime) sun.color.lerp(tint.set(0xff9447), dusk)
       sun.intensity =
         (daytime ? 4.1 + 0.58 * dusk : 1.32) * ease(0, 0.21, Math.abs(elevation)) * (1 - 0.955 * cloud)
-      hemi.intensity = mix(0.93, 1.69 - 0.36 * dusk, day) * (1 - 0.26 * cloud)
+      hemi.intensity = mix(0.93, 1.46 - 0.3 * dusk, day) * (1 - 0.26 * cloud)
       hemi.color
-        .set(0x9cd6ff)
+        .set(0xc7def6)
         .lerp(tint.set(0xd1bdfe), dusk)
         .lerp(tint.set(0x719be5), 1 - day)
-      hemi.groundColor.set(0xb99bc5).lerp(tint.set(0x788cd0), 1 - day)
+      hemi.groundColor.set(0xaa9479).lerp(tint.set(0x788cd0), 1 - day)
       scene.fog.color
-        .set(0x78c6f5)
+        .set(0xb7ccdc)
         .lerp(tint.set(0xf38994), dusk)
         .lerp(tint.set(0x829dc2), cloud)
         .lerp(tint.set(0xbecad6), mist)
         .lerp(tint.set(0x52637d), climate.rain * climate.rain * 0.79)
         .lerp(tint.set(0x25356e), 1 - day)
-      scene.fog.density = 0.00205 + 0.012 * mist * mist + 0.0018 * cloud
+      scene.fog.density = 0.00248 + 0.012 * mist * mist + 0.0018 * cloud
       uniforms.hazeDensity.value = scene.fog.density
       scene.environmentIntensity = mix(0.15, 0.82 - 0.26 * dusk, day) * (1 - 0.59 * cloud)
     },

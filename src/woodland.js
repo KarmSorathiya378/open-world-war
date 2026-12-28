@@ -41,7 +41,7 @@ export function treeShape(kind, seed = 1, distant = false) {
       })
     const low = ring(x, y, z, radius, 0.72),
       high = ring(u, v, w, radius * 0.44, 1.45)
-    const bark = new T.Color(0x924e40)
+    const bark = new T.Color(0x5f4836)
     for (let i = 0; i < 6; i++) {
       const j = (i + 1) % 6
       triangle(low[i], high[i], high[j], bark)
@@ -196,8 +196,8 @@ export function woodland(scene, trees, shrubs, pines, shade, wind, focus) {
         float leaf=smoothstep(.1,.75,barkPos.y);
         float crown=clamp(dot(normalize(vNormal),viewMatrix[1].xyz)*.31+.68,0.,1.);
         diffuseColor.rgb*=mix(vec3(.65,.72,.86),vec3(1.14,1.09,.98),crown*leaf);
-        diffuseColor.rgb*=1.+dapple*vec3(.93,.74,.55);
-        diffuseColor.rgb+=vec3(.007,.012,.021)+vec3(.056,.029,.0)*smoothstep(.2,.56,dapple);
+        diffuseColor.rgb*=1.+dapple*vec3(1.08,.98,.8);
+        diffuseColor.rgb+=vec3(.003,.006,.008)+vec3(.023,.018,.003)*smoothstep(.2,.56,dapple);
       `,
       )
   }
@@ -213,15 +213,15 @@ export function woodland(scene, trees, shrubs, pines, shade, wind, focus) {
     list.forEach(([x, y, z, h], i) => {
       const gold = noise(x / 72 + 2, z / 69 + 8) + random() * 0.24
       const tint = pine
-        ? new T.Color(0x116463).lerp(new T.Color(0x29ab66), random() ** 2)
+        ? new T.Color(0x243e33).lerp(new T.Color(0x54704a), random() ** 2)
         : shrub
-          ? new T.Color(0x148553).lerp(new T.Color(0xa5d732), random())
-          : new T.Color(0x24b550).lerp(new T.Color(0xffb41a), Math.min(0.84, gold ** 7 * 0.37))
+          ? new T.Color(0x405537).lerp(new T.Color(0x99a256), random())
+          : new T.Color(0x4d7139).lerp(new T.Color(0xe1b65e), Math.min(0.84, gold ** 7 * 0.37))
       const { grove, marsh, mesa } = biomeAt(x, z)
       tint
-        .lerp(new T.Color(gold > 0.62 ? 0xf3451f : 0xff9711), grove * 0.98)
-        .lerp(new T.Color(0x0aaa71), marsh * 0.85)
-        .lerp(new T.Color(0xafbf41), mesa * 0.93)
+        .lerp(new T.Color(gold > 0.62 ? 0xae5528 : 0xd48832), grove * 0.98)
+        .lerp(new T.Color(0x47785b), marsh * 0.85)
+        .lerp(new T.Color(0xa7a459), mesa * 0.93)
       dummy.position.set(x, y - (shrub ? 0.07 : 0), z)
       dummy.rotation.set(0, random() * 6.28, 0)
       const width = h * (shrub ? 1.33 : pine ? 0.72 + random() * 0.38 : 0.85 + random() * 0.43)

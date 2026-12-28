@@ -1,0 +1,463 @@
+/* A view-specific instrument strip. Keep the central sight line clear. */
+#hud,
+.panel.magazine {
+  --ink: #101b1ce8;
+  --latten: #e6c18a;
+  --rim: #dfd3b548;
+  --paper: #f2ecdc;
+  --green: #a8d3bb;
+}
+#hud .mast {
+  font: 700 21px/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  text-shadow: 0 2px 6px #000b;
+  color: var(--paper);
+}
+#hud .mast small {
+  font: 600 14px Barlow;
+  text-transform: none;
+  letter-spacing: 0.025em;
+  color: var(--paper);
+}
+#hud .mast svg {
+  width: 36px;
+  color: var(--latten);
+}
+#hud .utils button,
+#hud .utils .stock,
+#hud .stations button,
+#hud #market-key,
+#hud #journal-key,
+#hud #slots button,
+#hud #practice-hint {
+  background: var(--ink);
+  border: 1px solid var(--rim);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #0002;
+  color: var(--paper);
+}
+#hud .utils .stock,
+#hud .utils button {
+  height: 37px;
+}
+#hud .utils button {
+  width: 37px;
+  padding: 8px;
+}
+#hud .stations {
+  top: calc(var(--pad) + 45px);
+}
+#hud .stations button {
+  padding: 6px 9px;
+}
+#hud .stations svg,
+#hud .stock svg,
+#hud #bearing {
+  color: var(--latten);
+}
+#hud .actions .primary {
+  background: #d6b377;
+  color: #182122;
+  border-color: #f6cf85;
+}
+#hud .actions .hints {
+  opacity: 0.9;
+}
+#hud .fade {
+  background: linear-gradient(#08131599, transparent 15%, transparent 79%, #0912118a);
+}
+#hud #radar {
+  border-color: var(--rim);
+  background: var(--ink);
+}
+#hud #slots button.active {
+  background: linear-gradient(0deg, #203c35f0, #101d1cf7);
+  box-shadow: inset 0 -3px #d2ae72;
+  border-color: #dcb67b;
+}
+#hud.walking :is(.actions, .lowerleft, #market-key, #journal-key, #resources),
+#hud.sight :is(.actions, #market-key, #journal-key, #resources, #radar),
+#hud.walking .stations [data-do='magazine'],
+#hud[data-deck='ladder'] .stations,
+#hud.sight .stations [data-do='pantry'],
+#hud.sight .stations [data-do='magazine'] {
+  display: none;
+}
+#hud.walking .stations,
+#hud.sight .stations {
+  top: var(--pad);
+  right: calc(var(--pad) + 94px);
+}
+#hud.walking .stations button,
+#hud.sight .stations button {
+  min-height: 37px;
+}
+#hud.walking .stations [data-do='pantry'] {
+  display: none;
+}
+#hud.walking .stations svg,
+#hud.sight .stations svg {
+  display: none;
+}
+#hud.walking #prompts,
+#hud.gunning #prompts {
+  color: var(--paper);
+  background: linear-gradient(90deg, #101b1cec, #142324e8);
+  padding: 9px 15px;
+  font: 600 15px Barlow;
+  border: 1px solid var(--rim);
+  border-left: 2px solid var(--latten);
+  border-radius: 3px;
+}
+#hud.walking #prompts {
+  bottom: calc(var(--pad) + 10px);
+}
+#hud #prompts kbd,
+#field-belt kbd,
+.magazine .belt kbd {
+  color: var(--latten);
+  background: #171b19;
+  border: 1px solid #b6a89177;
+  padding: 2px 6px;
+  border-radius: 3px;
+  margin-right: 4px;
+  font: 700 14px var(--display);
+}
+#pilot-status {
+  position: absolute;
+  bottom: var(--pad);
+  left: var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 5px 22px 5px 5px;
+  border-radius: 34px 5px 5px 34px;
+  background: linear-gradient(90deg, #111a1bcb, #142020d4 75%, #14202096);
+  text-shadow: 0 1px 4px #0007;
+}
+#pilot-status[hidden] {
+  display: none;
+}
+#pilot-status .badge {
+  width: 59px;
+  height: 59px;
+}
+#pilot-status .identity {
+  display: grid;
+  gap: 3px;
+}
+#pilot-status small,
+.panel.magazine label {
+  font: 700 13px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--latten);
+}
+#pilot-status strong {
+  font: 600 16px Barlow;
+  letter-spacing: 0.013em;
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+#pilot-status .pace {
+  height: 3px;
+  width: 100%;
+  margin-top: 3px;
+  background: #e1d9b738;
+}
+#pilot-status i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--green);
+  transform-origin: left;
+  transform: scaleX(var(--pace));
+}
+#hud #field-belt {
+  bottom: var(--pad);
+  padding: 4px;
+  gap: 4px;
+  background: #101a1bea;
+  border: 1px solid var(--rim);
+  border-radius: 5px;
+}
+#field-belt .pack-key {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 4px 8px;
+  border: 0;
+  color: var(--latten);
+  background: transparent;
+}
+#field-belt .pack-key small {
+  font: 600 13px var(--display);
+  color: var(--latten);
+  text-transform: uppercase;
+}
+#field-belt kbd {
+  font-size: 12px;
+  padding: 1px 4px;
+  margin: 0;
+}
+#field-belt .pocket {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 60px;
+  height: 58px;
+  padding: 0;
+  background: radial-gradient(ellipse at center, #425445aa, #21302d64);
+  border: 1px solid #d8b27c88;
+  border-radius: 3px;
+}
+#field-belt .pocket kbd {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 1;
+}
+#field-belt .pocket b {
+  position: absolute;
+  bottom: 1px;
+  right: 4px;
+  font: 700 14px var(--display);
+  color: var(--paper);
+  text-shadow: 0 1px 4px #000;
+}
+#field-belt .pocket .cargo-icon {
+  width: 40px;
+  height: 40px;
+}
+#field-belt .pocket.vacant {
+  background: #dedfce06;
+  border: 1px dashed #cfc7a94d;
+}
+#field-belt .pocket span {
+  padding: 0;
+  font-size: 23px;
+  color: #b0c0b491;
+  background: none;
+  line-height: 1;
+}
+#hud.sight .arsenal {
+  left: auto;
+  right: var(--pad);
+  align-items: flex-end;
+  transform: none;
+  gap: 7px;
+}
+#hud.sight #slots button:not(.active) {
+  display: none;
+}
+#hud.sight #slots button.active {
+  width: 190px;
+  height: 62px;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+#hud.sight #slots .gun {
+  width: 74px;
+  transform: none;
+}
+#hud.sight #slots small {
+  position: static;
+  font-size: 28px;
+  color: var(--paper);
+}
+#hud.sight #slots em {
+  font-size: 17px;
+}
+#hud.sight #slots b {
+  display: none;
+}
+#hud.sight #fire-control {
+  background: #0e1c1de6;
+  border-radius: 2px;
+}
+#hud.sight #practice-hint {
+  font-size: 14px;
+}
+#hud.gunning #prompts {
+  bottom: var(--pad);
+}
+#hud .utils button:hover,
+#hud .stations button:hover,
+#hud #slots button:hover,
+#hud #field-belt button:hover,
+#hud button:focus-visible {
+  background: #354d43;
+  border-color: var(--latten);
+  color: #fff;
+}
+.panel.magazine {
+  background: linear-gradient(135deg, #1c2c2cfb, #0f191bfc);
+  border: 1px solid #ccaf79a6;
+  color: var(--paper);
+}
+.panel.magazine .belt > div {
+  background: #30433f77;
+  border-color: #a3c8b363;
+  border-radius: 4px;
+}
+.panel.magazine .empty-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: #b0bbb4;
+}
+.panel.magazine .take {
+  background: #2b493f;
+  color: #c3f4d6;
+}
+.panel.magazine .cargo-icon {
+  width: 33px;
+  height: 33px;
+}
+.panel.magazine button {
+  border-color: #c7c8b648;
+}
+.panel.magazine .pack-label svg {
+  color: var(--latten);
+}
+@media (max-height: 780px) {
+  .panel.magazine {
+    padding: 14px 22px;
+  }
+  .panel.magazine header {
+    margin-bottom: 9px;
+  }
+  .panel.magazine article {
+    padding-block: 5px;
+  }
+  .panel.magazine p {
+    margin-block: 9px;
+  }
+  .panel.magazine .belt > div {
+    padding: 6px;
+  }
+  .panel.magazine .belt strong {
+    margin-bottom: 4px;
+  }
+  .panel.magazine .cargo-icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 1100px) {
+  #hud.walking .stations,
+  #hud.sight .stations {
+    top: calc(var(--pad) + 43px);
+    right: var(--pad);
+  }
+  #hud #field-belt .pack-key small {
+    display: block;
+  }
+  #hud.walking #prompts {
+    font-size: 14px;
+    padding: 8px 11px;
+  }
+  #pilot-status {
+    padding-right: 11px;
+    gap: 6px;
+  }
+  #pilot-status .badge {
+    width: 49px;
+    height: 49px;
+  }
+  #pilot-status small {
+    font-size: 12px;
+  }
+  #pilot-status strong {
+    font-size: 14px;
+  }
+  #field-belt .pocket {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.panel.magazine:has(.locker) {
+  width: min(1016px, 95vw);
+}
+.locker {
+  display: grid;
+  grid-template-columns: minmax(175px, 27%) 1fr;
+  gap: clamp(14px, 2vw, 28px);
+}
+.locker aside {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--rim);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 40% 3% at 50% 84%, #0a131aaf, transparent),
+    radial-gradient(ellipse 69% 65% at 50% 38%, #7885808a, transparent),
+    repeating-linear-gradient(0deg, #eddbb710 0 1px, transparent 1px 29px), #22302f;
+  padding: 17px 0 11px;
+}
+.locker aside > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 600 16px Barlow;
+}
+.panel.magazine button:not(.take) {
+  color: var(--paper);
+  background: #142223;
+}
+.panel.magazine button:not(:disabled):hover,
+.panel.magazine button:focus-visible {
+  background: #405a52;
+  border-color: var(--latten);
+  color: var(--paper);
+}
+.locker aside button {
+  padding: 7px;
+  min-width: 34px;
+  min-height: 34px;
+}
+#pilot-stand {
+  position: absolute;
+  top: 40px;
+  height: calc(100% - 88px);
+  width: 100%;
+  object-fit: contain;
+  transform: scaleY(-1);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  .locker {
+    grid-template-columns: 1fr;
+  }
+  .locker aside {
+    display: none;
+  }
+}
+
+@media (max-height: 650px) {
+  .panel.magazine {
+    padding-block: 10px;
+  }
+  .panel.magazine article {
+    padding-block: 2px;
+  }
+  .panel.magazine article small {
+    line-height: 1.2;
+  }
+  .panel.magazine button {
+    padding-block: 7px;
+  }
+  .panel.magazine .belt > div {
+    min-height: 72px;
+  }
+  .panel.magazine p {
+    margin-block: 6px;
+    font-size: 14px;
+  }
+}

@@ -93,13 +93,19 @@ export function walkTick(u, input, sz, dt) {
   u.jumpHeld = !!input.jump
   u.duck = mix(u.duck || 0, input.duck && grounded ? 1 : 0, 1 - Math.exp(-16 * dt))
   u.land = (u.land || 0) * Math.exp(-14 * dt)
-  const sprint = input.fast && !input.duck && !input.strafe
-  const speed = (input.duck ? 1.42 : sprint ? 3.85 : 2.85) / sz / Math.max(1, Math.hypot(go, turn))
+  const sprint = input.fast && !input.duck && !input.strafe && !input.crab
+  const speed =
+    (input.duck ? 1.42 : input.crab ? 1.35 : input.strafe ? 1.92 : sprint ? 3.85 : 2.85) /
+    sz /
+    Math.max(1, Math.hypot(go, turn))
   const c = Math.cos(u.look),
     s = Math.sin(u.look)
-  const response = 1 - Math.exp(-dt * (grounded ? (go || turn ? 18 : 26) : 6))
-  u.dx = mix(u.dx || 0, speed * (turn * c + go * s), response)
-  u.dz = mix(u.dz || 0, speed * (turn * s - go * c), response)
+  const targetX = speed * (turn * c + go * s),
+    targetZ = speed * (turn * s - go * c)
+  const reverse = (u.dx || 0) * targetX + (u.dz || 0) * targetZ < 0
+  const response = 1 - Math.exp(-dt * (grounded ? (go || turn ? (reverse ? 14 : 18) : 22) : 4.2))
+  u.dx = mix(u.dx || 0, targetX, response)
+  u.dz = mix(u.dz || 0, targetZ, response)
   const n = Math.max(1, Math.ceil(dt * 120))
   for (let i = 0; i < n; i++) {
     const h = dt / n
@@ -116,7 +122,7 @@ export function walkTick(u, input, sz, dt) {
     u.vy = u.jumpY > 0 ? vy - 9.81 * h : 0
   }
   u.walking = Math.hypot(u.dx, u.dz) * sz > 0.05
-  u.travel = input.third && !input.strafe && u.walking
+  u.travel = !!input.third && !input.strafe
 }
 
 // Physical ring stops and obstacles, shared by the local sight and authority.

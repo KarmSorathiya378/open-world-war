@@ -2,7 +2,9 @@
 
 ## Current milestone
 
-Version 0.13 ships the [Kestrel roof route](README.md#version-013--how-to-test-the-desktop-build). The same deck works on all three chassis. `src/deck.js` owns walk physics, the ladder, local coordinates and ring obstructions. `src/boom.js` sweeps the shoulder camera. `src/cabin.js` poses the pilot, hands and feet and `src/rig.js` builds the hatch and gun. Keep the simulation, visuals and camera clearance in sync if changing a floor plan. The existing jointed pilot still uses procedural animation.
+Version 0.14 introduces a [skinned field mechanic and two-pocket HUD](README.md#version-014--how-to-test-the-desktop-build). The uniform is built in `src/mechanic.js` using the bind-space tools in `src/tailor.js`. Local stride and planted boot targets are in `src/stride.js`. Movement remains server-authoritative. `src/studio.js` draws the pilot and lodge inspection views with separate cached stills from the same WebGL renderer. Run `node --test test/mechanic.test.js` for the focused checks.
+
+Version 0.13 introduced the Kestrel roof route. The same deck works on all three chassis. `src/deck.js` owns walk physics, the ladder, local coordinates and ring obstructions. `src/boom.js` sweeps the shoulder camera. `src/cabin.js` poses the pilot, hands and feet and `src/rig.js` builds the hatch and gun. Keep the simulation, visuals and camera clearance in sync if changing a floor plan.
 
 Run `ROOF_TEST=1 npm run test:desktop` against a build or set `DESKTOP_EXE` to the packaged executable. The optional `ROOF_FRAMES` path takes numbered JPEGs of the practice sequence. The test uses real keys, prompts and ammunition counts. Run the server and all clients from this revision together. Existing v2 saves load without a new checkpoint format.
 

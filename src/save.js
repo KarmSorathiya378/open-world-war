@@ -19,6 +19,7 @@ export function preferences(raw) {
     weather: 'auto',
     sensitivity: 1,
     steady: false,
+    walkView: 'person',
     freeLook: true,
     fov: 70,
     invert: false,
@@ -33,6 +34,7 @@ export function preferences(raw) {
     return state
   }
   if (!data) return state
+  if (data.walkView === 'eyes') state.walkView = 'eyes'
   if ([0, 1, 2].includes(data.quality)) state.quality = data.quality
   if ([0, 30, 60].includes(data.cap)) state.cap = data.cap
   if ([60, 70, 80].includes(data.fov)) state.fov = data.fov

@@ -12,13 +12,14 @@
   display: none;
 }
 #dispatch {
+  --gold: #eec88b;
   position: fixed;
   inset: 0;
   pointer-events: none;
   color: var(--bone);
   background:
-    linear-gradient(97deg, #06163ffc 2%, #092250f2 19%, #0c2d59d6 30%, #12376355 40%, transparent 53%),
-    linear-gradient(#142c5c2b, transparent 21%, transparent 64%, #071539e0 100%);
+    linear-gradient(97deg, #0c1518fd 2%, #132426f7 20%, #192c2edc 31%, #1e343654 40%, transparent 53%),
+    linear-gradient(#1425272b, transparent 21%, transparent 64%, #10181ce8 100%);
 }
 #dispatch[hidden] {
   display: none;
@@ -58,21 +59,18 @@
   margin-bottom: clamp(25px, 5.5vh, 78px);
   font: 800 clamp(31px, 3.07vw, 58px)/1 var(--display);
   text-transform: uppercase;
-  letter-spacing: -0.018em;
+  letter-spacing: 0.025em;
   text-shadow:
-    0 4px #09153b,
+    0 2px #0c1314,
     0 6px 16px #00103285;
-  transform: rotate(-2deg);
 }
 .deck-side .mast b {
   color: var(--gold);
   font-weight: inherit;
 }
-.deck-side .mast span {
-  transform: skew(-7deg);
-}
+
 .deck-side .rose {
-  filter: drop-shadow(0 3px 0 #091538);
+  filter: drop-shadow(0 2px 0 #0c171a);
   transform: rotate(15deg);
   flex-shrink: 0;
 }
@@ -81,17 +79,17 @@
 }
 #dispatch label {
   display: block;
-  color: #88ede6;
+  color: #c9b590;
   font: 700 15px var(--display);
   letter-spacing: 2.9px;
   margin: 0 0 13px;
   text-transform: uppercase;
 }
 #dispatch button {
-  color: #f3f8ff;
-  background: #091b44b3;
+  color: #f4f0e4;
+  background: #112022ad;
   font: 600 16px Barlow;
-  border: 1px solid #86dafa63;
+  border: 1px solid #b5bab474;
   border-radius: 3px;
   transition:
     color 0.2s,
@@ -100,7 +98,7 @@
 }
 #dispatch button.chosen,
 #dispatch button:not(:disabled):hover {
-  background: linear-gradient(110deg, #0f668a, #144578);
+  background: linear-gradient(110deg, #315550, #243f3b);
   border-color: var(--gold);
   color: var(--gold);
 }
@@ -117,21 +115,20 @@
   gap: 8px;
   min-height: 46px;
   padding: 10px;
-  border-radius: 0;
   font: 700 17px var(--display);
   letter-spacing: 0.055em;
   text-transform: uppercase;
-  transform: skew(-5deg);
+  border-radius: 3px;
 }
 #dispatch .deck-tabs button + button {
   margin-left: -1px;
 }
 #dispatch .deck-tabs .chosen {
   z-index: 1;
-  background: #75efda;
-  color: #081f47;
-  border-color: #dcfff9;
-  box-shadow: 0 3px #1e939e;
+  background: #abcfb9;
+  color: #112322;
+  border-color: #d7e5d5;
+  box-shadow: 0 2px #47806c;
 }
 .class-list {
   display: grid;
@@ -148,11 +145,11 @@
   position: relative;
 }
 #dispatch .class-list button.chosen {
-  border-color: #ffe496;
-  background: linear-gradient(112deg, #136392 10%, #224e85 57%, #14376e);
+  border-color: #e4c190;
+  background: linear-gradient(112deg, #39554e 10%, #2a433f 57%, #1b3433);
   box-shadow:
     inset 5px 0 var(--gold),
-    inset 0 0 0 1px #ffd563,
+    inset 0 0 0 1px #edc38b,
     0 5px 12px #05162b44;
 }
 #dispatch .class-list button::after {
@@ -173,7 +170,7 @@
 }
 .elevation {
   width: clamp(57px, 5.5vw, 105px);
-  color: #a8d3ed;
+  color: #abc8bc;
 }
 .chosen .elevation {
   color: var(--gold);
@@ -187,7 +184,7 @@
 .class-list small {
   display: block;
   font: 500 14px Barlow;
-  color: #c3e4ff;
+  color: #cdd8d2;
   margin-top: 4px;
   letter-spacing: 0.04em;
 }
@@ -205,9 +202,9 @@
   color: #11211d;
 }
 #dispatch .embark {
-  background: linear-gradient(174deg, #ffe574 43%, #ffd03e 44%, #ffb825);
-  border: 2px solid #fff4aa;
-  color: #181c43;
+  background: linear-gradient(174deg, #ffdfa0, #dcae68);
+  border: 1px solid #ffe6b0;
+  color: #1b241f;
   display: flex;
   justify-content: space-between;
   padding: 0 21px;
@@ -217,7 +214,7 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
   box-shadow:
-    0 5px #cc6d21,
+    0 3px #8b643b,
     0 9px 21px #0011335c;
 }
 #dispatch .embark:not(:disabled):hover {
@@ -288,9 +285,9 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   padding: 8px 20px;
-  background: linear-gradient(105deg, #092656ee, #0b2a51a8);
-  border-bottom: 2px solid #ffd355;
-  transform: skew(-5deg);
+  background: linear-gradient(105deg, #142325ee, #18302cbd);
+  border-bottom: 2px solid var(--gold);
+  border-radius: 3px;
 }
 .landmark svg {
   color: var(--gold);
@@ -731,12 +728,12 @@
   min-height: 34px;
   font-size: 15px;
   padding: 4px 6px;
-  border: 1px solid #b1c9df55;
-  background: #071a3855;
+  border: 1px solid #b7d9c86c;
+  background: #0f202273;
 }
 #dispatch .launch-tools button[data-command='drill'] {
-  color: #9dffdf;
-  border-color: #86ffdd88;
+  color: #c5e3d3;
+  border-color: #8db69f9d;
 }
 #hud .mast #conditions:empty {
   display: none;

@@ -118,15 +118,15 @@ function ground(scene, light, atlas) {
       forest = noise(0.029 * x + 11, 0.029 * z),
       v = noise(x * 0.093, z * 0.093)
     const path = 1 - ease(2.7, 5.6, d + v * 1.25)
-    const c = color('#bbde34')
-      .lerp(color('#44b744'), forest)
-      .lerp(color('#119462'), v * 0.55)
-    c.lerp(color('#eb7928'), grove * 0.81)
-      .lerp(color('#14b087'), marsh * 0.81)
-      .lerp(color('#f38a45'), mesa)
+    const c = color('#ada05f')
+      .lerp(color('#667345'), forest)
+      .lerp(color('#47613b'), v * 0.55)
+    c.lerp(color('#a16c3d'), grove * 0.81)
+      .lerp(color('#466e56'), marsh * 0.81)
+      .lerp(color('#ba7953'), mesa)
       .lerp(color('#809498'), alpine)
     c.multiplyScalar(0.59 + 0.54 * noise(x / 14, z / 14) + 0.19 * v)
-    c.lerp(color('#f2b46b'), Math.max(path, 1 - ease(0.25, 2.3, y)))
+    c.lerp(color('#b49162'), Math.max(path, 1 - ease(0.25, 2.3, y)))
     colors.push(c.r, c.g, c.b)
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -206,20 +206,22 @@ function ground(scene, light, atlas) {
     weights /= dot(weights,vec3(1.));
     stoneCol = stoneCol*weights.y + texture2D(stone,world.zy*.074).rgb*weights.x
         + texture2D(stone,world.xy*.074).rgb*weights.z;
-    diffuseColor.rgb*=.53+.62*paint+.27*stroke+earth.r*.29;
+    float fleck=texture2D(map, st*.38).g;
+    diffuseColor.rgb*=.52+.44*paint+.22*stroke+earth.r*.28+fleck*.39;
+    diffuseColor.rgb*=mix(vec3(.77,.73,.64),vec3(1.15,1.13,1.04),smoothstep(.02,.34,paint+fleck*.42));
     `,
         )
         .replace(
           '#include <color_fragment>',
           `
-    diffuseColor.rgb*=mix(vColor.rgb,vec3(.765,.325,.123)*(.77+tracks*.25),1.-smoothstep(3.2,5.17,edge));
+    diffuseColor.rgb*=mix(vColor.rgb,mix(vec3(.26,.163,.091),earth*1.68,.54)*(.61+tracks*.43),1.-smoothstep(3.2,5.17,edge));
     float deposit=world.y+2.8*sin(st.x*.07+sin(st.y*.09))+.9*sin(st.y*.18)+stoneCol.r*4.;
     float layers=sin(deposit*.79+sin(deposit*.42)*1.8);
     vec3 sandstone=mix(vec3(.351,.032,.029),vec3(.92,.25,.071),.37+.27*layers+.08*sin(deposit*2.7));
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.086,.076,.20)+stoneCol*.41+paint*.092,sandstone,district.z),rocky);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.057,.065,.074)+stoneCol*.68+paint*.066,sandstone,district.z),rocky);
     float shade=.83+.12*sin(st.x*.032+sin(st.y*.048))*sin(st.y*.053+st.x*.034);
     float bank = 1.-smoothstep(.05,2.1,world.y+grass.r*.95);
-    vec3 gravel = vec3(.94,.68,.33)*(.54+stroke*.52+earth.r*.79);
+    vec3 gravel = vec3(.57,.45,.31)*(.54+stroke*.52+earth.r*.79);
     diffuseColor.rgb = mix(diffuseColor.rgb, gravel, bank);
     diffuseColor.rgb *= .55+.45*smoothstep(0.,.53,world.y+earth.r*.62);
     // Dark wheel ruts hold water longer. Snow collects on gentle slopes above the shoreline.
@@ -805,7 +807,7 @@ function plants(scene, groundMesh, wind) {
       batch.setMatrixAt(i, dummy.matrix)
       batch.setColorAt(
         i,
-        color(0x70607c)
+        color(0x746d61)
           .lerp(color(0xb44827), biomeAt(x, z).mesa)
           .multiplyScalar(0.82 + r() * 0.94),
       )

@@ -2,19 +2,29 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
-## Version 0.13 · How to test the desktop build
+## Version 0.14 · How to test the desktop build
 
 1. Extract the whole x64 ZIP. Run **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Pick **Solo → Kestrel → Roof gunner → Gunnery range**. This is a separate practice world. Your expedition save stays intact.
-2. Press **F** to leave the wheel. The last driver to step away applies the brake. You start in first person. Try **V** for a shoulder view and **Q** to switch sides. Move the mouse to look around, then use **WASD** to walk in that direction. Try **I** to take a rotary magazine from the lodge chest. Close it with **Esc**.
+2. Press **F** to leave the wheel. The last driver to step away applies the brake. The default walking camera is over the shoulder. **Q** swaps shoulders. **V** switches to first person and back, and the game remembers your choice. Move the mouse and try **W + D**. Release both keys and look around. Your boots should stay planted. Press **I** to inspect the pilot and take a rotary magazine followed by a ration. Close with **Esc** and press **5** to share the ration.
 3. Press **Z** to face the bow. Walk backwards with **S** until you see **Open roof hatch**. Press **E**, wait for the lid to lift, then hold **W**. **S** reverses the climb and **F** cancels to the nearer landing.
 4. Release **W** on the roof, then press it again to approach the gun. Press **E** at **Mount crown gun**. Aim with the mouse, scroll to zoom, then hold the **left mouse button** for a burst. Watch the magazine count drop from 60. **R** reloads. **Q** toggles the gyro. Try aiming back at the chimney to see a blocked shot that costs no rounds.
-5. Press **F** to step off the gun, **Z** to face forward, then **S** back to the hatch. Press **E** and hold **S** to descend. In the cabin, **F** returns you to the wheel. **V** restores chase view. Press **G** to reset practice or **Esc → Leave range** to finish.
+5. Press **F** to step off the gun and **4** to reload from your pack. Press **Z** to face forward, then **S** back to the hatch. Press **E** and hold **S** to descend. In the cabin, **F** returns you to the wheel. **V** restores chase view. Press **G** to reset practice or **Esc → Leave range** to finish.
 
-![A Kestrel pilot on the roof facing the crown gun](docs/roof-deck.jpg)
+![A field mechanic at the wheel in the Kestrel](docs/mechanic.jpg)
+
+### What changed on foot
+
+- The pilot wears a fitted jacket, leather harness, goggles, gloves, scarf and field pack. Look for weight transfer, elbow and knee bends, short pivot steps, crouch and the landing after a jump.
+- Tap **Q** at the ladder to check both shoulders. The camera retracts near walls. Press **V** for a view through the pilot’s eyes. **Z** faces the bow.
+- The bottom left shows deck, stance and speed. The bottom right shows your pockets. **I** opens the shared lodge chest. The arrows beneath the pilot rotate the uniform so you can inspect the harness and pack. **4** and **5** use the items currently shown in those pockets. Items shift left as you use them.
+
+![The pilot and two occupied pockets in the lodge chest](docs/field-pack.jpg)
+
+![Leaving the hatch to approach the crown gun](docs/upper-deck.jpg)
 
 In a Duo, have the host select **Roof gunner** before creating the room. A second pilot can climb while the driver steers. Only one pilot can use the ladder at a time. The roof rotary must be operated on the roof. In an existing expedition, move the rotary to the crown in the workshop. The **Classic siege** preset keeps the original siege cannon and remote sight.
 
-**Camera and movement.** Press **Tab** to release or capture the mouse. In **Esc** settings, adjust look speed, aim sensitivity, field of view, vertical inversion and free look or drag look. Hold the right mouse button while moving in shoulder view to strafe. **Shift** sprints, **Ctrl** crouches and **Space** jumps. At the wheel, hold **Left Alt + A/D** to step sideways.
+**Camera and movement.** Press **Tab** to release or capture the mouse. In **Esc** settings, adjust look speed, aim sensitivity, field of view, vertical inversion and free look or drag look. Hold the right mouse button while moving in shoulder view to strafe. **Left Alt** slows your steps, **Shift** sprints, **Ctrl** crouches and **Space** jumps. At the wheel, hold **Left Alt + A/D** to step sideways.
 
 ![Looking through the rotary gun sight in practice](docs/roof-sight.jpg)
 
@@ -55,7 +65,7 @@ Extract the **entire** x64 ZIP to a writable folder. On Windows, open **OpenWorl
 - At the wheel, choose a remotely operated mount with **1–3**. Press **C** to sight down the selected gun. Right-drag to aim and scroll for magnification. The sight reports distance and estimated flight time. Side guns have a limited arc. Turn the house or choose the crown gun if you see **Outside arc**. A gun outside its arc cannot fire. **Cover at muzzle** warns that a shot can strike an obstacle and still use a round.
 - For the winter scene, start **Solo** and choose **Esc → Sunset + Snow**. Try **High** for the live sky reflections, frost on the lake, warm lantern beams and film effects. Look behind the lodge for the stamped tread of each moving foot. The normal expedition still starts at 15:00. Return to **Cycle + Auto** for the moving sky.
 
-![The lodge chest and two-slot pack](docs/lodge-chest.jpg)
+![Start a practice run or expedition with the Kestrel](docs/dispatch.jpg)
 
 The following sections also cover the routes, merchants and crew modes carried forward from earlier versions. Some screenshots show their original interface.
 
@@ -201,9 +211,9 @@ Press **V** to drive from the wheelhouse. **F** lets you walk around the cabin. 
 
 ![The view from the wheel](docs/helm.jpg)
 
-The four dashboard gauges show speed, leg extension, hull integrity and ammunition from left to right. A meal gives the house 20% extra speed for 60 seconds. The ammunition locker uses six metal for two magazines of a chosen weapon. Empty weapons reload automatically if supplies remain. Salvage adds 40 crowns, one ration, one magazine of each type, 45 timber, 32 metal and seven gears.
+The four dashboard gauges show leg extension, speed, hull integrity and ammunition from left to right. A meal gives the house 20% extra speed for 60 seconds. The ammunition locker uses six metal for two magazines of a chosen weapon. Empty weapons reload automatically if supplies remain. Salvage adds 40 crowns, one ration, one magazine of each type, 45 timber, 32 metal and seven gears.
 
-![Walking between stations](docs/inside.jpg)
+![The pilot heading aft toward the ladder](docs/ladder-approach.jpg)
 
 | Control | Action |
 | --- | --- |
@@ -215,13 +225,14 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | T | Trade or find the nearest outpost |
 | Hold Y | See nearby shops from chase view, click a counter to trade |
 | I / P | Open lodge chest or pantry |
+| 4 / 5 | Use the magazine or ration in that pocket |
 | A / D or ← / → | Steer or sidestep |
 | X | Brake and center steering |
 | J | Courier journal, delivery details and route markers |
 | Shift | Boost stride or sprint on foot |
 | Space | Fold legs or stand at the helm, jump on foot |
 | Ctrl | Crouch on foot |
-| Left Alt + A / D | Step the house sideways |
+| Left Alt | Walk slowly on foot. At the helm, hold with A / D to step the house sideways |
 | Tab / Z | Toggle mouse capture / recenter |
 | Right drag / wheel | Orbit or aim / adjust chase distance or sight magnification |
 | Left click or hold | Fire toward the cursor, or down the sight |

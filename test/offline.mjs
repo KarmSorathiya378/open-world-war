@@ -144,6 +144,40 @@ try {
   assert.equal(restored.paint, 4)
   assert.deepEqual(restored.delivered, [0])
   assert.equal(restored.crowns, 360)
+  await page.keyboard.press('f')
+  await frame()
+  await page.keyboard.press('i')
+  await tap('[data-command="take 1"]')
+  await tap('[data-command="take 4"]')
+  for (const [width, height] of [
+    [960, 600],
+    [1366, 768],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await fits('.magazine')
+    const stand = await page.locator('#pilot-stand').boundingBox()
+    assert.ok(stand && stand.width > 160 && stand.height > 200)
+    if (width === 960) await snap('compact-locker')
+  }
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 960, height: 600 })
+  await frame()
+  const bounds = await Promise.all(
+    ['#pilot-status', '#prompts', '#field-belt'].map((selector) =>
+      page.locator(selector).boundingBox(),
+    ),
+  )
+  const [pilot, prompt, pack] = bounds
+  assert.ok(pilot.x + pilot.width < prompt.x && prompt.x + prompt.width < pack.x)
+  assert.ok(pack.x + pack.width <= 960)
+  await snap('compact-pilot')
+  await page.keyboard.press('v')
+  assert.equal(
+    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).walkView, settingsKey),
+    'eyes',
+  )
+  console.log('Field pack, small-screen walking controls and camera preference passed')
   await page.evaluate(() => {
     Storage.prototype.setItem = () => {
       throw new DOMException('Quota exceeded', 'QuotaExceededError')

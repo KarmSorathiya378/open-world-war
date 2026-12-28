@@ -30,7 +30,7 @@ import { settlements } from './settlements.js'
 import { billow } from './pennant.js'
 import { saveKey, settingsKey, checkpoint, restore, preferences } from './save.js'
 import { payout } from './dispatch.js'
-import { paintStudio } from './studio.js'
+import { paintStudio, pilotStudio } from './studio.js'
 import { goods } from './trade.js'
 import { height, clamp, wrap, heading, distance, radius, blocked, marketNear, markets } from './land.js'
 import { makeUI } from './ui.js'
@@ -55,7 +55,7 @@ const renderer = new T.WebGLRenderer({
 })
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.06
+renderer.toneMappingExposure = 0.97
 const env = landscape(scene)
 const present = film(renderer, scene, camera, env.sky)
 const updateVillages = villages(scene, env.groundMesh.userData.shade)
@@ -93,7 +93,7 @@ let paused = false,
   started = false,
   pointer = null,
   jump = false,
-  walkingView = 'eyes',
+  walkingView = 'person',
   onLadder = false,
   drag = false,
   fire = false,
@@ -143,6 +143,7 @@ try {
     if (debug && /llvmpipe|swiftshader|softpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))
       settings.quality = 0
   }
+  walkingView = settings.walkView
   const raw = localStorage.getItem(saveKey)
   const previous = restore(raw)
   if (previous) {
@@ -203,6 +204,7 @@ apply()
 addEventListener('resize', apply)
 const ui = makeUI({
   previewPaint: paintStudio(renderer),
+  previewPilot: pilotStudio(renderer),
   state,
   apply,
   act,
@@ -522,8 +524,10 @@ function connect(payload, endpoint) {
 }
 function switchView() {
   if (climbing(me())) return
-  if (me().seat === 'walk') view = walkingView = view === 'person' ? 'eyes' : 'person'
-  else if (me().seat === 'helm') {
+  if (me().seat === 'walk') {
+    view = settings.walkView = walkingView = view === 'person' ? 'eyes' : 'person'
+    save()
+  } else if (me().seat === 'helm') {
     if (view === 'outside') {
       look = off
       view = 'helm'
@@ -672,6 +676,12 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyV') return switchView()
   if (e.code === 'KeyE') return use()
   if (e.code === 'KeyI') return toggle('magazine')
+  if (e.code === 'Digit4' || e.code === 'Digit5') {
+    if (climbing(me())) return ui.toast('Finish climbing to use your pack')
+    const item = me().pack?.[e.code === 'Digit4' ? 0 : 1]
+    if (item === undefined) return ui.toast('Empty pocket · I opens the lodge chest')
+    return act(['equip', item])
+  }
   if (e.code === 'KeyP') return toggle('pantry')
   if (e.code === 'KeyH') document.getElementById('hud').hidden = !document.getElementById('hud').hidden
   if (e.code === 'Space') {
@@ -723,7 +733,7 @@ canvas.onpointerdown = (e) => {
     return
   }
   if (view !== 'outside') {
-    drag = true
+    drag = e.button === 2 || !settings.freeLook
     return
   }
   if (e.button === 2) drag = true
@@ -748,8 +758,8 @@ canvas.onpointermove = (e) => {
   ) {
     const dy = e.movementY * (settings.invert ? -1 : 1)
     if (view !== 'outside') {
-      look = wrap(look + e.movementX * 0.005 * settings.sensitivity)
-      pitch = clamp(pitch - dy * 0.004 * settings.sensitivity, -1.39, 1.39)
+      look = wrap(look + e.movementX * 0.0033 * settings.sensitivity)
+      pitch = clamp(pitch - dy * 0.0033 * settings.sensitivity, -1.39, 1.39)
       return
     }
     const sensitivity = sight
@@ -808,7 +818,7 @@ function placeCamera(dt, now) {
       onLadder = climbing(u)
       if (!onLadder) {
         look = 0
-        pitch = -0.09
+        pitch = 0
         clearInput()
       }
     }

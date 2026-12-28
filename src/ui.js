@@ -73,6 +73,7 @@ import { available } from './dispatch.js'
 import { sensitivities } from './save.js'
 import { journal, paintPanel } from './journal.js'
 import './journal.css'
+import './field.css'
 const $ = (id) => document.getElementById(id)
 const ic = (data, size = 20) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${data
@@ -84,6 +85,17 @@ const ic = (data, size = 20) =>
     )
     .join('')}</svg>`
 const emblem = `<svg class="crest" viewBox="0 0 64 64" fill="currentColor"><path fill="#142125" d="M3 8L32 3l29 5v27L32 61 3 35Z"/><path fill-rule="evenodd" d="M2 6 32 1l30 5v30L32 63 2 36Zm4 3v25l26 23 26-23V9L32 5Z"/><path d="M11 28 32 10l8 7v-5h6v10l7 6-3 4-18-15-18 15zm7 3 14-11 14 11v8L32 51 18 39Z"/><path fill="#142125" d="M26 31h5v5h-5zm7 0h5v5h-5zm-7 7h5v5h-5zm7 0h5v5h-5z"/></svg>`
+// The field badge mirrors the goggles, ear cups and scarf on the crew model.
+const pilotMark = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+<circle cx="32" cy="32" r="30" fill="#172428" stroke="#c9a76e" stroke-width="1.4"/>
+<circle cx="32" cy="32" r="26" stroke="#857759" stroke-width=".8" stroke-dasharray="1 3"/>
+<path d="M15 32v-5C15 6 49 6 49 27v5l-5 10H20z" fill="#79593d" stroke="#dcb782" stroke-width="1.5"/>
+<path d="M26 14l-2 10m14-10l2 10M17 26h30" stroke="#cdac73" stroke-width="1.6"/>
+<rect x="11" y="27" width="7" height="13" rx="3" fill="#c79458"/><rect x="46" y="27" width="7" height="13" rx="3" fill="#c79458"/>
+<path d="M19 40l13-5 13 5-2 9-11 6-11-6z" fill="#b55333" stroke="#e3ae77" stroke-width="1.3"/>
+<path d="m21 42 15 7m7-7-10 4" stroke="#753421" stroke-width="2"/>
+<g stroke="#f7d498" stroke-width="2.4" fill="#14272b"><circle cx="24" cy="31" r="7.2"/><circle cx="40" cy="31" r="7.2"/></g>
+<path d="m21 31 4-4m12 4 4-4" stroke="#b5d4c6" stroke-width="2"/></svg>`
 const resources = [
   '<svg viewBox="0 0 28 26"><g stroke="#452e1d"><path fill="#bc783c" d="M2 15 14 8l6 6-12 9ZM12 17l10-8 5 7-10 8Z"/><path fill="#d79854" d="M5 9 18 2q6 1 5 7l-12 8Z"/><g fill="#efbb71"><circle cx="6" cy="19" r="4.5"/><circle cx="15" cy="20" r="4"/><circle cx="9" cy="12" r="4.5"/></g><path fill="none" d="m12 9 8-5M6 17q-3 3 1 4m8-3q-3 2 1 4M9 10q-3 3 1 4"/></g></svg>',
   '<svg viewBox="0 0 28 26"><path fill="#748995" stroke="#24343e" d="m1 14 15-8 10 3 1 7-16 8-10-4Z"/><path fill="#c9dae2" d="m2 14 8 3 15-8-8-3Z"/><path fill="#9db0ba" stroke="#384353" d="m5 9 13-7 7 2 1 6-14 7-9-3Z"/><path fill="#eaf6ff" d="m5 9 7 2 13-7-7-2Z"/><path fill="#758794" d="m12 11 13-7 1 6-14 7Z"/></svg>',
@@ -126,7 +138,8 @@ const controls = [
   ['Shift', 'Long stride / sprint'],
   ['Space', 'Jump on foot / fold at helm'],
   ['Ctrl', 'Crouch on foot'],
-  ['Alt + A/D', 'Step sideways at helm'],
+  ['Alt', 'Walk slowly / sidestep at helm'],
+  ['4 / 5', 'Use a field pack item'],
   ['Tab', 'Capture / release mouse'],
   ['Z', 'Center camera'],
   ['W / S', 'Climb / descend ladder'],
@@ -157,6 +170,7 @@ export function makeUI(api) {
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
  <section class="arsenal"><div id="practice-hint" hidden>Right-drag to aim · Click to fire · Q gyro · G reset · C sight</div><div id="title"></div><div id="slots"></div></section>
+ <section id="pilot-status" hidden><div class="badge">${pilotMark}</div><div class="identity"><small id="pilot-deck"></small><strong id="pilot-action"></strong><div class="pace"><i></i></div></div></section>
  <div id="field-belt" hidden></div><div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Lodge chest (I)" aria-label="Lodge chest">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
@@ -183,6 +197,7 @@ export function makeUI(api) {
     tracked = -1,
     route = 0,
     angle = 0.63,
+    pilotAngle = 0.58,
     panel = '',
     tab = 0,
     selected = 0,
@@ -460,6 +475,13 @@ export function makeUI(api) {
         stationPanel(panel, p, crew, you, w, room) ||
         `<h2>Room ${room}</h2><p>${w.actors.length} / 8 pilots. Share the code to invite rivals.</p>${button('leave', 'Leave arena', 'class="primary"')}`
     }
+    if (panel === 'magazine' && w.crew && you.pack) {
+      html = `<div class="locker"><aside>
+        <label>Field mechanic</label>
+        <canvas id="pilot-stand" width="352" height="600" aria-label="Your crew uniform"></canvas>
+        <div>${button('spin -1', icons.left, 'aria-label="Rotate pilot left"')}<span>Inspect</span>${button('spin 1', icons.right, 'aria-label="Rotate pilot right"')}</div>
+        </aside><div>${html}</div></div>`
+    }
     if (['confirm', 'dead', 'won'].includes(panel)) {
       title = { confirm: 'Restart expedition?', dead: 'House destroyed', won: 'Valley secured' }[panel]
       html = `<p>${p.kills} rivals defeated · ${p.loot} caches salvaged · ${p.delivered.length} deliveries</p>`
@@ -479,6 +501,8 @@ export function makeUI(api) {
     if (['workshop', 'journal', 'magazine', 'pantry'].includes(panel))
       html += '<footer class="order-status" role="status">' + lastReceipt + '</footer>'
     overlay.innerHTML = `<div role="dialog" aria-label="${title}" class="panel ${panel}${panel === 'workshop' && tab === 4 ? ' painting' : ''}"><header><div><label>${label}</label><h1>${title}</h1></div>${['dead', 'won'].includes(panel) ? '' : button('close', ic(X), 'aria-label="Close"')}</header>${html}</div>`
+    const stand = $('pilot-stand')
+    if (stand) api.previewPilot(stand, you.id, pilotAngle)
     if (panel === 'workshop' && tab === 4) api.previewPaint($('turntable'), p, selected, angle)
   }
   function dispatch(e) {
@@ -517,6 +541,9 @@ export function makeUI(api) {
     } else if (op === 'plot') {
       waypoint = villages[+a]
       open('map')
+    } else if (op === 'spin') {
+      pilotAngle += (Number(a) * Math.PI) / 4
+      api.previewPilot($('pilot-stand'), api.state().you.id, pilotAngle)
     } else if (op === 'rotate') {
       angle += (Number(a) * Math.PI) / 4
       api.previewPaint($('turntable'), p, selected, angle)
@@ -689,31 +716,76 @@ export function makeUI(api) {
     hud.classList.toggle('inside', view !== 'outside')
     hud.classList.toggle('walking', onFoot)
     hud.classList.toggle('gunning', you.seat.startsWith('gun'))
+    const badge = $('pilot-status')
+    badge.hidden = !onFoot
+    if (onFoot) {
+      const pace = Math.hypot(you.dx || 0, you.dz || 0) * classes[p.size].scale
+      const ladder = climbing(you)
+      const stance = ladder
+        ? 'Climbing'
+        : you.jumpY > 0
+          ? 'Airborne'
+          : you.land > 0.4
+            ? 'Landing'
+            : you.duck > 0.42
+              ? 'Crouched'
+              : pace < 0.1
+                ? 'Standing'
+                : pace > 3.15
+                  ? 'Sprinting'
+                  : pace > 2.16
+                    ? 'Jogging'
+                    : Math.abs(
+                          (you.dx || 0) * Math.cos(you.look) + (you.dz || 0) * Math.sin(you.look),
+                        ) *
+                          classes[p.size].scale >
+                          pace * 0.68 && !you.travel
+                      ? 'Strafing'
+                      : 'Walking'
+      $('pilot-deck').textContent =
+        classes[p.size].name +
+        '   /   ' +
+        (ladder ? 'Ladder' : aloft(you) ? 'Upper deck' : 'Wheelhouse')
+      $('pilot-action').textContent =
+        stance + '   ·   ' + (ladder ? Math.round(you.climb * 100) + '%' : pace.toFixed(1) + ' m/s')
+      badge.style.setProperty('--pace', String(ladder ? you.climb : Math.min(1, pace / 3.85)))
+    }
     const belt = $('field-belt')
     belt.hidden = !w.crew || !onFoot || climbing(you)
     const held = (you.pack || []).join('-') + '!'
     if (!belt.hidden && belt.dataset.held !== held) {
       belt.dataset.held = held
       belt.innerHTML =
-        '<small>FIELD PACK <kbd>I</kbd></small>' +
+        '<button class="pack-key" data-do="magazine" aria-label="Open field pack">' +
+        ic(Backpack, 22) +
+        '<small>Pack <kbd>I</kbd></small></button>' +
         [0, 1]
           .map((i) => {
             const id = you.pack[i]
+            const name = id === undefined ? 'Empty pocket' : (guns[id]?.name ?? 'Field ration')
             return (
-              '<span class="' +
+              '<button class="pocket ' +
               (id === undefined ? 'vacant' : 'filled') +
-              '">' +
-              cargoIcons[id ?? 5] +
-              '<b>' +
-              (id === undefined ? '—' : '×' + (guns[id]?.clip ?? 1)) +
-              '</b></span>'
+              '" title="' +
+              name +
+              '" aria-label="' +
+              name +
+              '" ' +
+              (id === undefined ? 'data-do="magazine"' : 'data-command="equip ' + id + '"') +
+              '><kbd>' +
+              (4 + i) +
+              '</kbd>' +
+              (id === undefined
+                ? '<span>+</span>'
+                : cargoIcons[id] + '<b>' + (guns[id]?.clip ?? 1) + '</b>') +
+              '</button>'
             )
           })
           .join('')
     }
     hud.dataset.deck = climbing(you) ? 'ladder' : aloft(you) ? 'roof' : 'cabin'
     const tutorial = w.drill?.roof
-    $('prompts').textContent = climbing(you)
+    const prompt = climbing(you)
       ? 'W up  ·  S down  ·  F cancel   /   ' + Math.round(you.climb * 100) + '%'
       : onFoot
         ? near
@@ -730,6 +802,16 @@ export function makeUI(api) {
           : you.seat.startsWith('gun')
             ? 'Left click fire  ·  R reload  ·  F leave gun'
             : ''
+    const hint = $('prompts')
+    if (hint.dataset.text !== prompt) {
+      hint.dataset.text = prompt
+      const match = /^(WASD|W|S|E|F) (.*)/.exec(prompt)
+      if (match) {
+        const k = document.createElement('kbd')
+        k.textContent = match[1]
+        hint.replaceChildren(k, ' ' + match[2])
+      } else hint.textContent = prompt
+    }
     $('station-view').textContent = climbing(you)
       ? 'Ladder'
       : onFoot

@@ -69,16 +69,17 @@ export function stationPanel(which, p, crew, you, w, room) {
       ? `<label class="pack-label">${icon(Backpack)} Your field pack · ${pack.length} / ${capacity}</label>
     <div class="belt">${Array.from({ length: capacity }, (_, i) => {
       const id = pack[i]
-      if (id === undefined) return '<div class="empty-slot">Empty slot</div>'
+      if (id === undefined)
+        return '<div class="empty-slot"><kbd>' + (4 + i) + '</kbd> Empty pocket</div>'
       const s = p.weapons.indexOf(id)
       const unavailable =
         id === ration ? p.boost > 0 : s < 0 || p.reload[s] || p.ammo[s] >= guns[id].clip
-      return `<div><strong>${cargoIcons[id]} ${names[id]}</strong>${button('equip ' + id, id === ration ? 'Share meal' : 'Reload', '', unavailable)}${button('stow ' + id, 'Return')}</div>`
+      return `<div><strong><kbd>${4 + i}</kbd> ${cargoIcons[id]} ${names[id]}</strong>${button('equip ' + id, id === ration ? 'Share meal' : 'Reload', '', unavailable)}${button('stow ' + id, 'Return')}</div>`
     }).join('')}</div>`
       : ''
     return (
       carried +
-      `<p>${pack ? 'Take a full magazine or ration. Return it to share with the crew. ' : ''}Craft two magazines for 6 metal · ${p.stash[1]} available.</p>
+      `<p>${pack ? 'Use 4 or 5 for a packed magazine or ration. ' : ''}Craft two magazines for 6 metal · ${p.stash[1]} available.</p>
     ${names
       .map((name, id) => {
         const s = p.weapons.indexOf(id),

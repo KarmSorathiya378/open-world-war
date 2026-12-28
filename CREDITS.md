@@ -4,6 +4,10 @@ The walking lodge, animated machinery, procedural scenery, combat rules, interfa
 
 The journal postcards in `public/route-0.jpg` through `public/route-7.jpg` were captured in this game at each village. The playbook uses four of those captures. The paint preview renders the same lodge geometry and materials as active play.
 
+## Field mechanic
+
+The v0.14 pilot, uniforms, harness, goggles, tools, boots and field pack are original geometry. The mesh, skeleton, material shading and motion are generated in `src/mechanic.js`, `src/tailor.js`, `src/stride.js` and `src/cabin.js`. The lodge chest shows the same model in a separate lit preview. The pilot insignia and cabin details are drawn in code.
+
 ## Reference research
 
 [The Wandering House by blendi](https://patch.gg/blendi/the-wandering-house) is a design reference for walking vehicles. The public project metadata identifies Three.js, its canvas reports r185 and its README specifies WebGL 2 with keyboard and mouse. The automated reference page reported WebGL unavailable, so the inspection covered public metadata and documentation. No source files, models, music or other assets were imported from the reference.
