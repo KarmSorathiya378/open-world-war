@@ -784,3 +784,103 @@
 .settings [data-do='fullscreen'] {
   padding-inline: 7px;
 }
+
+#dispatch .loadout {
+  display: flex;
+  gap: 7px;
+  margin: -6px 0 14px;
+}
+#dispatch .loadout button {
+  flex: 1;
+  min-height: 36px;
+  white-space: nowrap;
+  font-size: 15px;
+  gap: 7px;
+  padding: 5px;
+}
+.cargo-icon {
+  width: 28px;
+  height: 28px;
+  vertical-align: middle;
+  flex: none;
+}
+#dispatch .cargo-icon {
+  width: 22px;
+  height: 22px;
+}
+#field-belt {
+  position: absolute;
+  right: var(--pad);
+  bottom: calc(var(--pad) + 71px);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 9px;
+  border: 1px solid #e7bc745e;
+  background: #10262ee8;
+  border-radius: 6px;
+}
+#field-belt[hidden] {
+  display: none;
+}
+#field-belt small {
+  font: 700 14px var(--display);
+  letter-spacing: 1px;
+  color: #ffcf82;
+}
+#field-belt span {
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+  padding: 3px 6px;
+  gap: 4px;
+  background: #101e28;
+  color: #fff1ca;
+  font: 600 14px var(--display);
+}
+#field-belt .vacant {
+  border: 1px dashed #75979f;
+  color: #b0c9d0;
+}
+#field-belt .vacant svg {
+  opacity: 0.45;
+}
+#field-belt .filled {
+  border: 1px solid #efc47c;
+}
+#hud[data-deck='roof'] #prompts,
+#hud[data-deck='ladder'] #prompts {
+  background: #10272efa;
+  border-color: #7cdec5;
+}
+#hud.gunning:has(#toast.on) #prompts {
+  visibility: hidden;
+}
+#hud[data-deck='ladder'] .actions {
+  display: none;
+}
+@media (max-height: 760px) {
+  #dispatch .loadout {
+    margin: 0 0 8px;
+  }
+  #dispatch .class-list button {
+    min-height: 59px;
+    padding-block: 5px;
+  }
+  #dispatch .deck-body .class-list,
+  #dispatch .deck-body .deck-tabs {
+    margin-bottom: 10px;
+  }
+  #dispatch .deck-side > .mast {
+    margin-bottom: 15px;
+  }
+}
+@media (max-width: 1100px) {
+  #field-belt small {
+    display: none;
+  }
+  #prompts {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}

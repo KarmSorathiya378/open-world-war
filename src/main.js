@@ -1,3 +1,4 @@
+import { aloft, climbing, ring } from './deck.js'
 import * as T from 'three'
 import { clearPath, crossHull, intercept, obstruction, openArc, sightTrack } from './aim.js'
 import { bufferRatio, diagnostics, governor, cadence } from './performance.js'
@@ -91,6 +92,9 @@ let w = expedition(),
 let paused = false,
   started = false,
   pointer = null,
+  jump = false,
+  walkingView = 'eyes',
+  onLadder = false,
   drag = false,
   fire = false,
   gyro = false,
@@ -125,10 +129,10 @@ let view = 'outside',
 const cabin = new Cabin(scene)
 const motion = new MotionBuffer()
 function me() {
-  return w.crew?.find((m) => m.id === pilot) ?? roam
+  return w.crew?.find((m) => m.id === pilot) ?? p.operator ?? roam
 }
 function state() {
-  return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [roam] }
+  return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [me()] }
 }
 try {
   const savedPreferences = localStorage.getItem(settingsKey)
@@ -206,6 +210,10 @@ const ui = makeUI({
   reset,
   pause(on) {
     paused = on
+    if (on) {
+      releaseLook()
+      if (w.multiplayer) send({ input: { go: 0, turn: 0 } })
+    }
     if (on && !w.multiplayer) fx.ambience(null)
     clearInput()
     save()
@@ -247,8 +255,8 @@ const menu = dispatchMenu({
   drill,
   challenge: (challenge) => send({ challenge }),
 })
-function preview(size) {
-  w = expedition(size)
+function preview(size, roof = false) {
+  w = expedition(size, roof)
   p = w.actors[0]
   off = -0.6
   roll = chaseYaw = kick = 0
@@ -258,6 +266,7 @@ function preview(size) {
   range = targetRange = 26 + size * 5
 }
 function choose(back = false) {
+  releaseLook()
   if (!w.multiplayer && !w.drill && !choosing) {
     save()
     solo = w
@@ -272,7 +281,7 @@ function choose(back = false) {
   menu.show(hasSave, back)
 }
 choose()
-function start(size) {
+function start(size, roof = false) {
   if (size !== undefined && damaged) {
     if (
       !confirm(
@@ -283,21 +292,21 @@ function start(size) {
     damaged = false
   }
   fx.unlock()
-  if (size !== undefined) solo = expedition(size)
+  if (size !== undefined) solo = expedition(size, roof)
   w = solo
   p = w.actors[0]
   pilot = 1
   room = ''
   enter()
 }
-function drill(size) {
+function drill(size, roof = false) {
   fx.unlock()
-  w = practice(size)
+  w = practice(size, roof)
   p = w.actors[0]
   pilot = 1
   room = ''
   enter()
-  toggleSight()
+  if (!roof) toggleSight()
 }
 function enter() {
   choosing = false
@@ -318,7 +327,8 @@ function enter() {
   roll = chaseYaw = kick = 0
   orbit = orbitGoal = w.duel ? 0.39 : 0.076
   off = w.duel ? -0.29 : -0.48
-  view = me().seat === 'walk' ? 'person' : 'outside'
+  onLadder = false
+  view = me().seat === 'walk' ? walkingView : 'outside'
   sight = false
   look = me().look || 0
   pitch = 0
@@ -328,7 +338,26 @@ function enter() {
   ui.open()
   save()
 }
+function captureLook() {
+  if (
+    !settings.freeLook ||
+    paused ||
+    choosing ||
+    document.pointerLockElement ||
+    !canvas.requestPointerLock
+  )
+    return
+  canvas.requestPointerLock()?.catch(() => {})
+}
+function releaseLook() {
+  if (document.pointerLockElement === canvas) document.exitPointerLock()
+}
+document.addEventListener('pointerlockchange', () => {
+  if (!document.pointerLockElement) clearInput()
+  else if (choosing || paused) releaseLook()
+})
 function clearInput() {
+  jump = false
   keys.clear()
   if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer)
   pointer = null
@@ -369,19 +398,14 @@ function orderResult(order, ok, cancelled) {
 }
 function act(a) {
   if (w.multiplayer) {
-    if (!w.crew && a[0] === 'seat') {
-      roam.seat = a[1]
-      if (roam.seat === 'walk') {
-        roam.x = 0
-        roam.z = 0
-      }
-    } else send({ action: a })
+    send({ action: a })
     return
   }
   const done = doJob(w, me(), a)
   if (a[0] === 'trade') receipt(done ? a[1] : false)
   else orderResult(a[0], done, a[1] === -1)
   if (done) save()
+  return done
 }
 function command(op, el) {
   if (op === 'export' && !w.drill && !w.multiplayer && p.hp) {
@@ -416,6 +440,7 @@ function command(op, el) {
   act([a, Number(b)])
 }
 function reset(op) {
+  releaseLook()
   if (op === 'respawn') {
     send({ respawn: true })
     ui.toast('Redeploy after four seconds')
@@ -427,7 +452,7 @@ function reset(op) {
   pilot = 1
   room = ''
   roam = person(1, true)
-  if (op === 'restart') return w.drill ? drill(p.size) : start(p.size)
+  if (op === 'restart') return w.drill ? drill(p.size, w.drill.roof) : start(p.size)
   w = solo
   p = w.actors[0]
   choosing = true
@@ -449,6 +474,7 @@ function connect(payload, endpoint) {
   ws.onmessage = (e) => {
     if (ws !== socket) return
     const data = JSON.parse(e.data)
+    if (data.stationError) return ui.toast('Station unavailable · Check distance and crew')
     if ('order' in data) return orderResult(data.order, data.ok, data.cancelled)
     if ('receipt' in data) return receipt(data.receipt)
     if (data.notice) return menu.fail(data.notice)
@@ -479,7 +505,7 @@ function connect(payload, endpoint) {
     }
     motion.receive(w, performance.now())
     if (choosing || (p.hp && ui.panel === 'dead')) enter()
-    else if (w.crew && previous !== me().seat) showSeat(me().seat)
+    else if (previous !== me().seat) showSeat(me().seat)
     handleEvents()
   }
   ws.onclose = () => {
@@ -495,20 +521,29 @@ function connect(payload, endpoint) {
   }
 }
 function switchView() {
-  if (me().seat === 'walk') view = view === 'person' ? 'eyes' : 'person'
-  else if (me().seat === 'helm') view = view === 'outside' ? 'helm' : 'outside'
-  else return toggleSight()
+  if (climbing(me())) return
+  if (me().seat === 'walk') view = walkingView = view === 'person' ? 'eyes' : 'person'
+  else if (me().seat === 'helm') {
+    if (view === 'outside') {
+      look = off
+      view = 'helm'
+    } else {
+      off = look
+      view = 'outside'
+    }
+  } else return toggleSight()
   sight = false
-  look = 0
-  pitch = 0
   document.getElementById('hud').classList.remove('sight')
 }
 function station(seat) {
   if (seat !== 'walk' && w.crew?.some((u) => u !== me() && u.seat === seat))
     return ui.toast('Station occupied')
-  act(['seat', seat])
+  const ok = act(['seat', seat])
   clearInput()
-  if (!w.lobby) showSeat(seat)
+  if (!w.multiplayer) {
+    if (!ok) return ui.toast('Approach the correct station first')
+    showSeat(seat)
+  }
 }
 function showSeat(seat) {
   look = 0
@@ -516,16 +551,23 @@ function showSeat(seat) {
   clearInput()
   if (seat.startsWith('gun')) {
     view = 'outside'
-    if (!w.crew) act(['slot', +seat[3]])
+
     if (!sight) toggleSight()
     off = seat === 'gun1' ? Math.PI / 2 : seat === 'gun2' ? -Math.PI / 2 : 0
   } else {
-    view = seat === 'helm' ? 'helm' : 'person'
+    if (seat === 'walk' && aloft(me())) look = off
+    view = seat === 'helm' ? 'helm' : walkingView
     sight = false
     document.getElementById('hud').classList.remove('sight')
   }
 }
 function walk() {
+  if (climbing(me())) {
+    act(['cancelClimb'])
+    clearInput()
+    return
+  }
+  if (me().seat === 'walk' && aloft(me())) return ui.toast('Return to the aft hatch · E to descend')
   if (me().seat === 'walk') station('helm')
   else station('walk')
 }
@@ -539,9 +581,18 @@ function tradeHere() {
 function use() {
   if (me().seat === 'helm' && marketNear(p)) return tradeHere()
   const u = me()
+  if (climbing(u)) return ui.toast('W climb · S descend · F cancel')
   if (u.seat !== 'walk') return walk()
   const target = nearby(u)
   if (!target) return ui.toast('Approach the wheel, a gun or a supply rack')
+  if (target.id === 'ladder') {
+    if (w.crew?.some(climbing)) return ui.toast('Ladder occupied')
+    if (u.jumpY > 0) return ui.toast('Land before climbing')
+    clearInput()
+    act(['ladder'])
+    fx.sound('servo')
+    return
+  }
   if (['magazine', 'pantry'].includes(target.id)) ui.open(target.id)
   else station(target.id)
 }
@@ -553,6 +604,8 @@ function toggle(which) {
 function toggleSight() {
   track(w, null, false)
   if (me().seat === 'walk') return ui.toast('Take the helm or a gun first')
+  if (me().seat === 'helm' && p.slot === 0 && ring(p))
+    return ui.toast('Use the aft ladder to man the rotary')
   view = 'outside'
   sight = !sight
   gyro = me().seat.startsWith('gun')
@@ -576,7 +629,14 @@ addEventListener('keydown', (e) => {
   if (choosing) return
   if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
   if (!paused && e.code.startsWith('Arrow')) e.preventDefault()
+  if (e.code === 'Tab' && !paused && !e.repeat) {
+    e.preventDefault()
+    if (document.pointerLockElement) releaseLook()
+    else captureLook()
+    return
+  }
   if (e.code === 'Escape' && !e.repeat) {
+    releaseLook()
     if (sight && !paused) toggleSight()
     else toggle('settings')
     return
@@ -585,13 +645,14 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') e.preventDefault()
   if (e.repeat) return
   fx.unlock()
+  if (e.code === 'KeyY' && !paused && view === 'outside' && !sight && marketNear(p)) releaseLook()
   if (e.code === 'KeyT') return tradeHere()
   if (e.code === 'KeyB') return toggle('workshop')
   if (e.code === 'KeyJ' && !w.drill) return toggle('journal')
   if (e.code === 'KeyM') return toggle('map')
   if (paused) return
   keys.add(e.code)
-  if (e.code === 'KeyG' && w.drill) return drill(p.size)
+  if (e.code === 'KeyG' && w.drill) return drill(p.size, w.drill.roof)
   if (e.code === 'KeyQ') {
     if (sight) {
       gyro = !gyro
@@ -600,18 +661,30 @@ addEventListener('keydown', (e) => {
     } else if (view === 'person') shoulder *= -1
     return
   }
+  if (e.code === 'KeyZ') {
+    off = look = 0
+    pitch = 0
+    orbitGoal = 0.14
+    return
+  }
+  if (['KeyF', 'KeyV', 'KeyE', 'KeyC'].includes(e.code)) captureLook()
   if (e.code === 'KeyF') return walk()
   if (e.code === 'KeyV') return switchView()
   if (e.code === 'KeyE') return use()
   if (e.code === 'KeyI') return toggle('magazine')
   if (e.code === 'KeyP') return toggle('pantry')
   if (e.code === 'KeyH') document.getElementById('hud').hidden = !document.getElementById('hud').hidden
-  if (e.code === 'Space') act(['sit'])
+  if (e.code === 'Space') {
+    if (me().seat === 'walk') jump = true
+    else act(['sit'])
+  }
   if (e.code === 'KeyC') toggleSight()
   if (e.code === 'KeyR') act(['reload'])
   if (/^Digit[123]$/.test(e.code)) chooseWeapon(Number(e.code.at(-1)) - 1)
 })
 function chooseWeapon(i) {
+  if (aloft(me()) || climbing(me()) || (i === 0 && ring(p)))
+    return ui.toast('Use E at the roof ring · F to dismount')
   if (me().seat !== 'helm') return station('gun' + i)
   if (w.crew?.some((u) => u.seat === 'gun' + i)) return ui.toast('Another gunner is using this mount')
   act(['slot', i])
@@ -623,6 +696,7 @@ function chooseWeapon(i) {
 }
 addEventListener('keyup', (e) => keys.delete(e.code))
 function loseFocus() {
+  releaseLook()
   clearInput()
   save()
   if (w.multiplayer) send({ input: { go: 0, turn: 0 } })
@@ -638,7 +712,8 @@ canvas.onpointerdown = (e) => {
   fx.unlock()
   if (choosing || paused) return
   pointer = e.pointerId
-  canvas.setPointerCapture(pointer)
+  if (!document.pointerLockElement) canvas.setPointerCapture(pointer)
+  if (settings.freeLook && !document.pointerLockElement && view !== 'outside') captureLook()
   if (inspecting()) {
     if (e.button === 0) {
       point(e)
@@ -667,17 +742,24 @@ canvas.onpointermove = (e) => {
     canvas.style.cursor = stallAtCursor() >= 0 ? 'pointer' : 'default'
     return
   }
-  if (drag) {
+  if (
+    drag ||
+    (settings.freeLook && (view !== 'outside' || sight || document.pointerLockElement === canvas))
+  ) {
+    const dy = e.movementY * (settings.invert ? -1 : 1)
     if (view !== 'outside') {
       look = wrap(look + e.movementX * 0.005 * settings.sensitivity)
-      pitch = clamp(pitch - e.movementY * 0.004 * settings.sensitivity, -0.86, 0.85)
+      pitch = clamp(pitch - dy * 0.004 * settings.sensitivity, -1.39, 1.39)
       return
     }
-    const sensitivity = settings.sensitivity * (sight ? sightZoom / 55 : 1)
+    const sensitivity = sight
+      ? (settings.aimSensitivity * Math.tan((sightZoom * Math.PI) / 360)) /
+        Math.tan((55 * Math.PI) / 360)
+      : settings.sensitivity
     off = wrap(off + e.movementX * 0.005 * sensitivity)
     freeUntil = performance.now() + 1600
-    if (sight) sightPitch = clamp(sightPitch - e.movementY * 0.004 * sensitivity, -0.93, 0.87)
-    else orbitGoal = clamp(orbitGoal + e.movementY * 0.004 * settings.sensitivity, -0.06, 0.91)
+    if (sight) sightPitch = clamp(sightPitch - dy * 0.004 * sensitivity, -1.12, 1.24)
+    else orbitGoal = clamp(orbitGoal + dy * 0.004 * settings.sensitivity, -0.06, 0.91)
   }
 }
 addEventListener('pointerup', (e) => {
@@ -721,11 +803,24 @@ function placeCamera(dt, now) {
     return
   }
   if (view !== 'outside' && p.hp) {
+    const u = me()
+    if (onLadder !== climbing(u)) {
+      onLadder = climbing(u)
+      if (!onLadder) {
+        look = 0
+        pitch = -0.09
+        clearInput()
+      }
+    }
+    if (onLadder) {
+      look = Math.PI * (1 - clamp((u.climb - 0.81) / 0.19))
+      pitch = 0.26 * Math.sin(Math.PI * clamp(u.climb / 0.86)) + 0.06
+    }
     dir = wrap(p.yaw + look)
     cabin.show(
       camera,
       p,
-      w.crew ?? [roam],
+      w.crew ?? [me()],
       me(),
       view,
       look,
@@ -734,13 +829,15 @@ function placeCamera(dt, now) {
       dt,
       shoulder,
       settings.steady,
+      settings.fov,
     )
     return
   }
-  if (!drag && !sight && now > freeUntil && (Math.abs(p.vel) > 0.1 || p.turn))
+  if (!settings.freeLook && !drag && !sight && now > freeUntil && (Math.abs(p.vel) > 0.1 || p.turn))
     off *= Math.exp(-dt * 2.6)
   const easing = 1 - Math.exp(-dt * 14)
-  const follow = !sight && !choosing && !drag && !settings.steady && now > freeUntil
+  const follow =
+    !settings.freeLook && !sight && !choosing && !drag && !settings.steady && now > freeUntil
   chaseYaw = follow ? chaseYaw + (-0.085 * p.turn - chaseYaw) * easing : 0
   roll = follow ? roll + (-0.012 * p.turn - roll) * easing : 0
   orbit = settings.steady ? orbitGoal : orbit + (orbitGoal - orbit) * easing
@@ -754,8 +851,12 @@ function placeCamera(dt, now) {
       ? zoomGoal
       : sightZoom + (zoomGoal - sightZoom) * (1 - Math.exp(-dt * 18))
     camera.fov = sightZoom
-    camera.position.set(m.x, m.y + 0.36, m.z)
-    camera.lookAt(m.x + Math.sin(dir), m.y + 0.36 + Math.tan(sightPitch), m.z - Math.cos(dir))
+    camera.position.set(m.x, m.y, m.z)
+    camera.rotation.set(sightPitch, -dir, 0, 'YXZ')
+    if (aloft(me()) && ring(p)) {
+      camera.translateZ(0.56)
+      camera.translateY(0.83)
+    } else camera.position.y += 0.36
   } else {
     range += (targetRange - range) * (1 - Math.exp(-dt * 10))
     camera.fov = 52 + (choosing || settings.steady ? 0 : Math.min(3, Math.abs(p.vel) * 0.26))
@@ -837,12 +938,17 @@ function input() {
       Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft')),
     brake: keys.has('KeyX'),
+    jump: jump || keys.has('Space'),
+    duck: keys.has('ControlLeft') || keys.has('ControlRight'),
+    crab: keys.has('AltLeft'),
+    third: view === 'person',
+    strafe: drag,
     fast: keys.has('ShiftLeft') || keys.has('ShiftRight'),
     fire: fire || trigger,
   }
   if (view !== 'outside') return { ...obj, fire: false, look }
   if (!sight && !obj.fire) return obj
-  ray.setFromCamera(sight ? center : cursor, camera)
+  ray.setFromCamera(sight || document.pointerLockElement === canvas ? center : cursor, camera)
   const { origin: eye, direction } = ray.ray
   let limit = 510,
     victim = null
@@ -861,8 +967,16 @@ function input() {
   }
   const target = ray.ray.at(limit, V())
   const s = slotFor(p, me())
-  const { origin, blockedArc, time: travel } = firingSolution(p, s, target)
-  const occupied = me().seat === 'helm' && w.crew?.some((u) => u.seat === 'gun' + s)
+  const {
+    origin,
+    blockedArc,
+    time: travel,
+    reason,
+    aim: desired,
+    pitch: rise,
+  } = firingSolution(p, s, target)
+  const needsRoof = me().seat === 'helm' && s === 0 && ring(p)
+  const occupied = needsRoof || (me().seat === 'helm' && w.crew?.some((u) => u.seat === 'gun' + s))
   const d = target.distanceTo(origin),
     gun = guns[p.weapons[s]]
   const coverAtGun = victim && travel <= 3.6 && !openArc(origin, target, travel, gun.gravity)
@@ -889,19 +1003,30 @@ function input() {
       }
     }
   }
+  const traversing =
+    s === 0 &&
+    ring(p) &&
+    Math.max(
+      Math.abs(wrap(desired - p.yaw - (p.traverse?.yaw || 0))),
+      Math.abs(rise - (p.traverse?.elevation || 0)),
+    ) > 0.045
   const status = occupied
-    ? 'Gunner aboard'
+    ? needsRoof
+      ? 'Climb to roof'
+      : 'Gunner aboard'
     : blockedArc
-      ? 'Outside arc'
-      : coverAtGun
-        ? 'Cover at muzzle'
-        : p.reload[s]
-          ? 'Reload ' + p.reload[s].toFixed(1) + ' s'
-          : !p.ammo[s]
-            ? 'Empty'
-            : travel > 3.6
-              ? 'Beyond range'
-              : rangeText
+      ? reason || 'Outside arc'
+      : traversing
+        ? 'Traversing'
+        : coverAtGun
+          ? 'Cover at muzzle'
+          : p.reload[s]
+            ? 'Reload ' + p.reload[s].toFixed(1) + ' s'
+            : !p.ammo[s]
+              ? 'Empty'
+              : travel > 3.6
+                ? 'Beyond range'
+                : rangeText
   if (sight || blockedArc || occupied || coverAtGun || !p.ammo[s]) {
     const remaining = p.reload[s] / reloadTime(p, guns[p.weapons[s]])
     document
@@ -909,7 +1034,7 @@ function input() {
       .setAttribute('stroke-dasharray', (remaining ? 1 - remaining : 0) + ' 1')
     fireControl.hidden = false
     fireControl.className =
-      blockedArc || occupied || coverAtGun || travel > 3.6 || !p.ammo[s]
+      traversing || blockedArc || occupied || coverAtGun || travel > 3.6 || !p.ammo[s]
         ? 'blocked'
         : victim
           ? 'targeted'
@@ -1015,8 +1140,25 @@ function drawEntities(dt, time) {
   // Let solo pilots reproduce the selection screen without changing the online forecast.
   if (choosing || (!w.multiplayer && settings.daytime === 'sunset' && settings.weather === 'snow'))
     Object.assign(climate, { cloud: 0.26, mist: 0.12, snow: 0.34, frost: 0.92 })
-  fx.ambience(choosing ? null : climate, cabin.root.visible)
-  env.update(p, time, settings, climate, camera, cabin.root.visible)
+  const inside = view !== 'outside' && !aloft(me()) && !climbing(me())
+  fx.ambience(choosing ? null : climate, inside)
+  env.update(p, time, settings, climate, camera, inside)
+  if (view === 'outside' && !choosing && (aloft(me()) || w.crew?.some((u) => aloft(u) || climbing(u))))
+    cabin.show(
+      camera,
+      p,
+      w.crew ?? [me()],
+      me(),
+      view,
+      look,
+      pitch,
+      time,
+      dt,
+      shoulder,
+      true,
+      settings.fov,
+      sight,
+    )
   env.skyLight(renderer, settings.quality, climate)
   weatherSurfaces(climate)
   billow(time, climate.wind)
@@ -1063,8 +1205,15 @@ function drawEntities(dt, time) {
       rigs.set(a.id, next)
     }
     const rig = rigs.get(a.id)
+    rig.occupied = a === p && !choosing && (aloft(me()) || climbing(me()) || w.crew?.some(aloft))
     rig.update(a, w.time, dt, (foot) => stepEffect(foot, a))
-    if ((a === p && (sight || inspecting() || view !== 'outside')) || (choosing && a !== p))
+    if (
+      (a === p &&
+        ((sight && !(aloft(me()) && ring(p))) ||
+          inspecting() ||
+          (view !== 'outside' && !aloft(me()) && !climbing(me())))) ||
+      (choosing && a !== p)
+    )
       rig.root.visible = false
     if (a !== p && !choosing) markers += pin(a, deck(a) + 8, 'hostile')
     if (w.time > (rig.puffAt || 0) && rig.root.visible) {
@@ -1132,14 +1281,9 @@ function loop(now) {
   document.getElementById('reticle').classList.toggle('confirmed', now < hitUntil)
   const cmd = paused ? { go: 0, turn: 0 } : input()
   if (w.multiplayer) {
-    if (!w.crew && roam.seat.startsWith('gun')) cmd.go = cmd.turn = 0
-    if (!w.crew && roam.seat === 'walk') {
-      crewInput({ actors: [p], crew: [roam] }, { 1: cmd }, dt)
-      cmd.go = cmd.turn = 0
-      cmd.fire = false
-    }
     if (now - lastSend > 38 || trigger) {
       send({ input: cmd })
+      jump = false
       lastSend = now
       trigger = false
     }
@@ -1147,7 +1291,7 @@ function loop(now) {
     if (cmd.go || cmd.fire || cmd.turn) w.active = true
     const frames = Math.max(1, Math.ceil(dt * 60))
     for (let n = 0; n < frames; n++) step(w, { 1: crewInput(w, { 1: cmd }, dt / frames) }, dt / frames)
-    trigger = false
+    trigger = jump = false
     handleEvents()
     if (now - lastSave > 3500) {
       lastSave = now

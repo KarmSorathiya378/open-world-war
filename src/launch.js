@@ -1,9 +1,6 @@
+import { cargoIcons } from './cargo-icons.js'
 import {
   Backpack,
-  Crosshair,
-  Target,
-  Rocket,
-  Zap,
   UserRound,
   Users,
   UsersRound,
@@ -66,7 +63,7 @@ export function stationPanel(which, p, crew, you, w, room) {
  <p>Repair supplies · 18 timber and 8 metal</p>${button('repair', icon(Wrench) + ' Repair house', 'primary', (p.hp >= hull(p) && !p.wear.some(Boolean)) || p.stash[0] < 18 || p.stash[1] < 8)}`
   if (which === 'magazine') {
     const names = [...guns.map((g) => g.name), 'Field ration']
-    const icons = [Target, Crosshair, Rocket, Zap, Apple]
+
     const pack = w.crew ? you.pack : null
     const carried = pack
       ? `<label class="pack-label">${icon(Backpack)} Your field pack · ${pack.length} / ${capacity}</label>
@@ -76,7 +73,7 @@ export function stationPanel(which, p, crew, you, w, room) {
       const s = p.weapons.indexOf(id)
       const unavailable =
         id === ration ? p.boost > 0 : s < 0 || p.reload[s] || p.ammo[s] >= guns[id].clip
-      return `<div><strong>${icon(icons[id])} ${names[id]}</strong>${button('equip ' + id, id === ration ? 'Share meal' : 'Reload', '', unavailable)}${button('stow ' + id, 'Return')}</div>`
+      return `<div><strong>${cargoIcons[id]} ${names[id]}</strong>${button('equip ' + id, id === ration ? 'Share meal' : 'Reload', '', unavailable)}${button('stow ' + id, 'Return')}</div>`
     }).join('')}</div>`
       : ''
     return (
@@ -87,7 +84,7 @@ export function stationPanel(which, p, crew, you, w, room) {
         const s = p.weapons.indexOf(id),
           g = guns[id]
         const count = g ? p.reserve[id] : p.food
-        return `<article><div><strong>${icon(icons[id])} ${name}</strong><small>${count} ${g ? 'reserve · ' + (s < 0 ? 'Unmounted' : p.ammo[s] + ' / ' + g.clip + ' loaded') : 'in pantry'}</small></div><div>
+        return `<article><div><strong>${cargoIcons[id]} ${name}</strong><small>${count} ${g ? 'reserve · ' + (s < 0 ? 'Unmounted' : p.ammo[s] + ' / ' + g.clip + ' loaded') : 'in pantry'}</small></div><div>
       ${s < 0 ? '' : button('load ' + s, p.reload[s] ? 'Loading…' : 'Load', '', p.reload[s] || !count || p.ammo[s] >= g.clip)}
       ${g ? button('supply ' + id, 'Craft +' + 2 * g.clip, '', p.stash[1] < 6) : button('meal', 'Share meal', '', !count || p.boost)}
       ${pack ? button('take ' + id, 'Take ' + (g?.clip ?? 1), 'take', pack.length >= capacity || count < (g?.clip ?? 1)) : ''}
@@ -104,6 +101,7 @@ export function dispatchMenu(api) {
   document.body.append(el)
   let mode = 'solo',
     size = 0,
+    roof = false,
     role = 'lead',
     access = 'private',
     key = '',
@@ -182,6 +180,7 @@ export function dispatchMenu(api) {
           )
         : ''
     }
+    ${!net || role === 'lead' ? '<div class="loadout">' + button('classic', 'Classic siege', selected(!roof)) + button('roof', cargoIcons[6] + ' Roof gunner', selected(roof)) + '</div>' : ''}
     ${net && desktop ? '<label for="arena-address">Crew server</label><input id="arena-address" spellcheck="false" placeholder="wss://server.example" maxlength="240">' : ''}
     ${net && role !== 'lead' ? `<div class="invite"><input aria-label="Room code" placeholder="${arena ? 'Arena code' : 'Invite code'}" id="invite" maxlength="${arena ? 8 : 6}" value="${key}">${button('connect ' + (arena ? 'arena' : 'join'), arena ? 'Enter arena' : 'Join by code')}</div>` : ''}
     ${net && !network ? '<p>Run the full game on a server for online crews. This download supports solo play.</p>' : ''}
@@ -231,14 +230,18 @@ export function dispatchMenu(api) {
     if (cmd === 'access') access = a
     if (cmd === 'size') {
       size = +a
-      api.preview(size)
+      api.preview(size, roof)
     }
-    if (cmd === 'drill') return api.drill(size)
+    if (cmd === 'roof' || cmd === 'classic') {
+      roof = cmd === 'roof'
+      api.preview(size, roof)
+    }
+    if (cmd === 'drill') return api.drill(size, roof)
     if (cmd === 'import') return api.importSave()
     if (cmd === 'resume') return api.start()
     if (cmd === 'start') {
       if (saved && !confirm('Replace the saved solo expedition?')) return
-      return api.start(size)
+      return api.start(size, roof)
     }
     if (cmd === 'connect') {
       if (desktop && !arenaEndpoint(host)) error = 'Enter a valid ws:// or wss:// server address.'
@@ -258,7 +261,7 @@ export function dispatchMenu(api) {
         api.connect(
           a === 'arena'
             ? { join: key, size }
-            : { crew: { mode, size, code: key, operation: a, visibility: access } },
+            : { crew: { mode, size, roof, code: key, operation: a, visibility: access } },
           desktop ? arenaEndpoint(host) : undefined,
         )
       }

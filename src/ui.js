@@ -1,3 +1,5 @@
+import { aloft, climbing, ring } from './deck.js'
+import { cargoIcons } from './cargo-icons.js'
 import {
   Settings,
   BookOpen,
@@ -122,7 +124,12 @@ const controls = [
   ['X', 'Brake and center steering'],
   ['J', 'Courier journal'],
   ['Shift', 'Long stride / sprint'],
-  ['Space', 'Sit or stand · 3.4 seconds'],
+  ['Space', 'Jump on foot / fold at helm'],
+  ['Ctrl', 'Crouch on foot'],
+  ['Alt + A/D', 'Step sideways at helm'],
+  ['Tab', 'Capture / release mouse'],
+  ['Z', 'Center camera'],
+  ['W / S', 'Climb / descend ladder'],
   ['Left click', 'Fire at the pointer'],
   ['Right drag', 'Orbit / aim the camera'],
   ['Scroll', 'Zoom in or out'],
@@ -150,7 +157,7 @@ export function makeUI(api) {
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
  <section class="arsenal"><div id="practice-hint" hidden>Right-drag to aim · Click to fire · Q gyro · G reset · C sight</div><div id="title"></div><div id="slots"></div></section>
- <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Lodge chest (I)" aria-label="Lodge chest">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
+ <div id="field-belt" hidden></div><div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Lodge chest (I)" aria-label="Lodge chest">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
  <button id="market-key" title="Trade here · Hold Y in chase view to see the stalls" data-do="market" hidden>${ic(Store, 19)}<span></span><kbd>T</kbd></button>
@@ -425,6 +432,8 @@ export function makeUI(api) {
    <article><strong>Sound effects</strong>${button('sound', ic(settings.sound ? Volume2 : VolumeX) + (settings.sound ? ' On' : ' Off'))}</article>
    ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
    <article><strong>Look sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('sensitivity ' + v, ['Low', 'Normal', 'High'][i], 'aria-pressed="' + (v === settings.sensitivity) + '" class="' + (v === settings.sensitivity ? 'selected' : '') + '"')).join('')}</div></article>
+   <article><strong>Camera</strong><div class="segments">${button('freeLook', settings.freeLook ? 'Free look' : 'Drag look')}${button('invert', settings.invert ? 'Y inverted' : 'Y normal')}${button('fov', 'FOV · ' + settings.fov + '°')}</div></article>
+   <article><strong>Aim sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('aimSensitivity ' + v, ['Low', 'Normal', 'High'][i], settings.aimSensitivity === v ? 'class="selected"' : '')).join('')}</div></article>
    <article><strong>Camera shake</strong>${button('steady', settings.steady ? 'Off' : 'On', 'aria-pressed="' + !settings.steady + '"')}</article>
    <article><strong>Display</strong><div class="segments">${w.multiplayer || w.drill ? '' : '<button data-command="export">Export solo save</button>'}${button('cap', settings.cap ? settings.cap + ' FPS' : 'FPS · Auto', 'title="Cycle frame limit between display rate, 60 and 30"')}${button('fullscreen', ic(Maximize) + ' Fullscreen')}</div></article>
    <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
@@ -530,13 +539,28 @@ export function makeUI(api) {
       render()
     } else if (op === 'slot') api.command('weapon ' + a)
     else if (
-      ['quality', 'daytime', 'weather', 'sound', 'steady', 'sensitivity', 'adaptive'].includes(op)
+      [
+        'quality',
+        'daytime',
+        'weather',
+        'sound',
+        'steady',
+        'sensitivity',
+        'aimSensitivity',
+        'freeLook',
+        'invert',
+        'adaptive',
+      ].includes(op)
     ) {
-      settings[op] = ['quality', 'sensitivity'].includes(op)
+      settings[op] = ['quality', 'sensitivity', 'aimSensitivity'].includes(op)
         ? +a
-        : ['steady', 'sound', 'adaptive'].includes(op)
+        : ['steady', 'sound', 'adaptive', 'freeLook', 'invert'].includes(op)
           ? !settings[op]
           : a
+      api.apply()
+      render()
+    } else if (op === 'fov') {
+      settings.fov = settings.fov === 80 ? 60 : settings.fov + 10
       api.apply()
       render()
     } else if (op === 'cap') {
@@ -569,7 +593,7 @@ export function makeUI(api) {
     $('journal-key').querySelector('span').textContent =
       p.job >= 0 ? villages[p.job].name : 'Deliveries'
     const outpost = marketNear(p)
-    $('market-key').hidden = !outpost
+    $('market-key').hidden = !outpost || climbing(you) || aloft(you)
     $('market-key').classList.toggle('battle', !!w.duel)
     if (outpost) $('market-key').querySelector('span').textContent = outpost.name + ' Market'
     if (!outpost && panel === 'market') {
@@ -648,6 +672,9 @@ export function makeUI(api) {
       $('countdown').textContent = 'Crew duel begins in ' + w.duel.countdown
     }
     $('practice-hint').hidden = !w.drill || view !== 'outside' || you.seat !== 'helm'
+    $('practice-hint').textContent = w.drill?.roof
+      ? 'F leave wheel  ·  S walk aft  ·  E open hatch'
+      : 'Right-drag to aim · Click to fire · Q gyro · G reset · C sight'
     $('location').textContent = w.drill ? 'Gunnery range' : loc
     $('conditions').textContent = w.drill ? '' : describeClimate(api.state().climate)
     $('mode').textContent = w.drill
@@ -662,27 +689,69 @@ export function makeUI(api) {
     hud.classList.toggle('inside', view !== 'outside')
     hud.classList.toggle('walking', onFoot)
     hud.classList.toggle('gunning', you.seat.startsWith('gun'))
-    $('prompts').textContent = onFoot
-      ? near
-        ? 'E   ' + near.name
-        : 'WASD   Walk     •     Drag to look     •     F   Take wheel'
-      : view === 'helm'
-        ? 'WASD   Steer     •     F   Leave wheel     •     V   Chase view'
-        : you.seat.startsWith('gun')
-          ? 'Left click   Fire     •     R   Reload     •     F   Leave gun'
-          : ''
-    $('station-view').textContent = onFoot
-      ? view === 'person'
-        ? 'First person'
-        : 'Third person'
-      : view === 'helm'
-        ? 'Chase view'
-        : you.seat.startsWith('gun')
-          ? hud.classList.contains('sight')
-            ? 'Chase view'
-            : 'Gun sight'
-          : 'Wheelhouse'
-    $('station-walk').textContent = onFoot ? 'Take wheel' : 'Walk inside'
+    const belt = $('field-belt')
+    belt.hidden = !w.crew || !onFoot || climbing(you)
+    const held = (you.pack || []).join('-') + '!'
+    if (!belt.hidden && belt.dataset.held !== held) {
+      belt.dataset.held = held
+      belt.innerHTML =
+        '<small>FIELD PACK <kbd>I</kbd></small>' +
+        [0, 1]
+          .map((i) => {
+            const id = you.pack[i]
+            return (
+              '<span class="' +
+              (id === undefined ? 'vacant' : 'filled') +
+              '">' +
+              cargoIcons[id ?? 5] +
+              '<b>' +
+              (id === undefined ? '—' : '×' + (guns[id]?.clip ?? 1)) +
+              '</b></span>'
+            )
+          })
+          .join('')
+    }
+    hud.dataset.deck = climbing(you) ? 'ladder' : aloft(you) ? 'roof' : 'cabin'
+    const tutorial = w.drill?.roof
+    $('prompts').textContent = climbing(you)
+      ? 'W up  ·  S down  ·  F cancel   /   ' + Math.round(you.climb * 100) + '%'
+      : onFoot
+        ? near
+          ? tutorial && !aloft(you) && near.id === 'helm'
+            ? 'S walk aft to the ladder'
+            : 'E   ' +
+              near.name +
+              (near.id === 'ladder' ? (aloft(you) ? '   ·   W toward gun' : '   ·   W climb') : '')
+          : aloft(you)
+            ? 'W toward gun  ·  S toward hatch'
+            : 'WASD move  ·  V view  ·  S toward ladder'
+        : view === 'helm'
+          ? 'WASD steer  ·  F leave wheel  ·  V chase view'
+          : you.seat.startsWith('gun')
+            ? 'Left click fire  ·  R reload  ·  F leave gun'
+            : ''
+    $('station-view').textContent = climbing(you)
+      ? 'Ladder'
+      : onFoot
+        ? view === 'person'
+          ? 'First person'
+          : 'Third person'
+        : view === 'helm'
+          ? 'Chase view'
+          : you.seat.startsWith('gun')
+            ? hud.classList.contains('sight')
+              ? 'Chase view'
+              : 'Gun sight'
+            : 'Wheelhouse'
+    $('station-walk').textContent = climbing(you)
+      ? 'Cancel climb'
+      : aloft(you)
+        ? onFoot
+          ? 'Find hatch'
+          : 'Leave gun'
+        : onFoot
+          ? 'Take wheel'
+          : 'Walk inside'
     $('online').className = w.multiplayer ? 'selected' : ''
     radar($('mini'), map, w, p, dir, false, waypoint)
     const stash = p.stash.join('-')
@@ -701,21 +770,35 @@ export function makeUI(api) {
             ? 'Braking'
             : p.vel < -0.1
               ? 'Reversing'
-              : p.vel > 0.1
-                ? 'Walking'
-                : Math.abs(p.turn) > 0.05
-                  ? 'Turning'
-                  : 'Standing'
+              : Math.abs(p.sideSpeed || 0) > 0.1
+                ? 'Side step'
+                : p.vel > 0.1
+                  ? 'Walking'
+                  : Math.abs(p.turn) > 0.05
+                    ? 'Turning'
+                    : 'Standing'
           : (p.sit ? 'Folding ' : 'Rising ') + Math.round((p.sit ? 1 - p.lift : p.lift) * 100) + '%'
     if (state !== prevState) {
       $('state').innerHTML = ic(p.lift === 0 ? House : Footprints, 16) + ' ' + state
       prevState = state
     }
-    $('speed').textContent = Math.round(Math.abs(p.vel) * 3.6) + ' km/h'
+    $('speed').textContent = Math.round(Math.hypot(p.vel, p.sideSpeed || 0) * 3.6) + ' km/h'
     $('sit').textContent = p.sit ? 'Stand up' : 'Sit down'
-    const key = JSON.stringify([slot, p.weapons, p.reserve, p.ammo, p.reload.map((r) => r.toFixed(1))])
+    const key = JSON.stringify([
+      slot,
+      you.seat,
+      p.weapons,
+      p.reserve,
+      p.ammo,
+      p.reload.map((r) => r.toFixed(1)),
+    ])
     if (key !== prevSlots) {
-      $('title').textContent = guns[p.weapons[slot]].name
+      $('title').textContent =
+        slot === 0 && ring(p)
+          ? you.seat === 'gun0'
+            ? 'Crown · Rotary gun'
+            : 'Rotary · Roof access'
+          : guns[p.weapons[slot]].name
       $('slots').innerHTML = p.weapons
         .map(
           (v, i) =>

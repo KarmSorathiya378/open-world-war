@@ -1,3 +1,4 @@
+import { hatch, crownZ, roofY, ring } from './deck.js'
 import * as T from 'three'
 import { driftField } from './winter.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -6,7 +7,7 @@ import { paints } from './dispatch.js'
 import { pennant } from './pennant.js'
 import { maps, V } from './environment.js'
 import { height, offset, ease, mix, clamp, wrap } from './land.js'
-import { slots, deck, materials, scale, classes, guns } from './game.js'
+import { slots, deck, materials, scale, classes, guns, muzzle } from './game.js'
 
 const metal = 0x384674,
   black = 0x232346,
@@ -303,56 +304,55 @@ function timber(g, paint, size) {
       box(metal, s * 2.26, 0.52, f * 2.37, 0.38, 0.65, 0.36)
       for (let i = 0; i < 3; i++) cyl(brass, s * 2.26, 0.39 + 0.17 * i, f * 2.575, 0.07, 0.06, 'z')
     }
-    // Gable inset and contrasting beams
-    for (let j = 0; j < 13; j++)
-      box(j % 2 ? 0xb6612e : 0xc57234, 0, 3.43 + j * 0.14, s * 2.32, 4.59 - j * 0.34, 0.138, 0.13)
-    box(beam, 0, 3.46, s * 2.41, 5.27, 0.22, 0.22)
-    box(trim, 0, 4.33, s * 2.47, 0.18, 1.72, 0.16)
-    for (const side of both) {
-      box(beam, side * 1.24, 4.27, s * 2.46, 0.16, 1.95, 0.13, 0, 0, side * 0.65)
-      box(beam, side * 1.31, 4.32, s * 2.76, 3.51, 0.23, 0.24, 0, 0, -side * 0.664)
-      box(brass, side * 1.31, 4.46, s * 2.78, 3.49, 0.065, 0.21, 0, 0, -side * 0.664)
-    }
-    // Compass rose, glowing core and copper bezel.
-    cyl(trim, 0, 4.23, s * 2.57, 1.26, 0.18, 'z')
-    cyl(brass, 0, 4.23, s * 2.7, 1.17, 0.11, 'z')
-    cyl(black, 0, 4.23, s * 2.77, 0.97, 0.085, 'z')
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4,
-        h = i % 2 ? 0.39 : 0.58
-      const x = Math.sin(a) * h * 0.69,
-        y = 4.23 + Math.cos(a) * h * 0.69
-      box(i % 2 ? cream : gold, x, y, s * 2.84, 0.112, h, 0.074, 0, 0, -a)
-      box(gold, x * 1.41, 4.23 + (y - 4.23) * 1.41, s * 2.87, 0.149, 0.149, 0.068, 0, 0, a + 0.785)
-    }
-    cyl(0xffe38b, 0, 4.23, s * 2.923, 0.41, 0.086, 'z', 'glow')
-    box(paint, s * 1.35, 4.38, 0, 3.53, 0.24, 5.65, 0, 0, -s * 0.664, 'roof')
-    // Shingles overlap downhill and stagger at every other course.
+    // A clipped hip roof leaves a level gun deck between the two shingled wings.
     for (let j = 0; j < 6; j++)
-      for (let k = 0; k < 8 + (j % 2); k++) {
-        const half = j % 2 && (k === 0 || k === 8)
-        const z = (k - 3.5 - 0.5 * (j % 2)) * 0.702 + (half ? (k === 0 ? 0.176 : -0.176) : 0)
-        const t = (j + 0.5) / 6
-        const light = 0.71 + 0.49 * (1 - t) + 0.17 * Math.sin(51 * j + 12 * k)
-        const tile = new T.Color(paint).multiplyScalar(light)
+      box(j % 2 ? 0xad512b : 0xc57234, 0, 3.49 + j * 0.16, s * 2.32, 4.65 - j * 0.29, 0.158, 0.13)
+    box(beam, 0, 3.45, s * 2.41, 5.26, 0.22, 0.22)
+    for (const side of both) {
+      box(trim, side * 1.25, 3.92, s * 2.45, 0.16, 1.12, 0.13, 0, 0, -side * 0.77)
+      box(brass, side * 1.92, 3.9, s * 2.58, 1.61, 0.1, 0.22, 0, 0, -side * 0.73)
+    }
+    // Compass rose
+    cyl(trim, 0, 3.91, s * 2.59, 1.18, 0.16, 'z')
+    cyl(brass, 0, 3.91, s * 2.7, 1.02, 0.12, 'z')
+    cyl(black, 0, 3.91, s * 2.78, 0.84, 0.09, 'z')
+    for (let n = 0; n < 8; n++) {
+      const a = (n * Math.PI) / 4
+      box(
+        n % 2 ? cream : gold,
+        Math.sin(a) * 0.24,
+        3.91 + Math.cos(a) * 0.24,
+        s * 2.84,
+        0.09,
+        n % 2 ? 0.2 : 0.33,
+        0.06,
+        0,
+        0,
+        -a,
+      )
+    }
+    cyl(cream, 0, 3.91, s * 2.88, 0.24, 0.04, 'z', 'glow')
+    box(paint, s * 2.16, 3.86, 0, 1.62, 0.18, 5.3, 0, 0, -s * 0.723, 'roof')
+    for (let j = 0; j < 4; j++)
+      for (let k = 0; k < 10; k++) {
+        const color = new T.Color(paint).multiplyScalar(1.36 - j * 0.12 + 0.12 * Math.sin(25 * k + j))
         box(
-          tile,
-          s * (2.71 * t + 0.106),
-          5.44 - 2.12 * t + 0.148,
-          z,
-          0.669,
-          0.096,
-          half ? 0.34 : 0.692,
+          color,
+          s * (1.74 + j * 0.3),
+          4.37 - j * 0.26,
+          (k - 4.5) * 0.54,
+          0.47,
+          0.115,
+          0.53,
           0,
           0,
-          -s * 0.588,
+          -s * 0.6,
           'roof',
         )
       }
-    // Flared eaves with inlaid ends and turned finials.
     for (const f of both) {
-      box(paint, s * 1.37, 4.405, f * 2.885, 3.81, 0.31, 0.16, 0, 0, -s * 0.664, 'wood')
-      box(gold, s * 1.443, 4.54, f * 2.965, 3.89, 0.084, 0.087, 0, 0, -s * 0.664)
+      box(paint, s * 2.17, 3.92, f * 2.742, 1.8, 0.235, 0.14, 0, 0, -s * 0.716, 'wood')
+      box(gold, s * 2.22, 4.04, f * 2.83, 1.87, 0.065, 0.086, 0, 0, -s * 0.716)
       box(brass, s * 2.84, 3.44, f * 2.9, 0.63, 0.245, 0.265, 0, 0, s * 0.42)
       ball(gold, s * 3.131, 3.59, f * 2.904, 0.27)
       box(paint, s * 1.97, 0.74, f * 3.236, 0.683, 0.942, 0.067, 0, 0, 0, 'wood')
@@ -392,13 +392,45 @@ function timber(g, paint, size) {
       cyl(metal, s * 2.77, 1.98, z, 0.15, 0.28)
     }
   }
-  cyl(paint, 0, 5.595, 0, 0.45, 6.12, 'z', 'base')
-  for (const f of both) {
-    cyl(brass, 0, 5.598, 3.042 * f, 0.55, 0.19, 'z')
-    cyl(gold, 0, 5.598, 3.148 * f, 0.28, 0.087, 'z')
-    box(brass, 0, 5.85, 3.01 * f, 0.124, 0.52, 0.124)
-    ball(gold, 0, 6.142, 3.01 * f, 0.228)
+  // Four pieces surround a genuine cutout. Deck planks stop at the opening.
+  const fore = hatch.z - hatch.halfZ,
+    aft = hatch.z + hatch.halfZ
+  for (let n = -5; n <= 5; n++) {
+    const x = 0.29 * n,
+      c = n % 2 ? 0xb57946 : 0x965334
+    const plank = (start, end) =>
+      box(c, x, roofY - 0.076, (start + end) / 2, 0.286, 0.152, end - start, 0, 0, 0, 'wood')
+    if (Math.abs(n) < 2) {
+      plank(-2.64, fore)
+      plank(aft, 2.64)
+    } else plank(-2.64, 2.64)
   }
+  for (const s of both) {
+    box(brass, s * 1.6, roofY - 0.06, 0, 0.08, 0.21, 5.36)
+    box(trim, 0, roofY - 0.07, s * 2.62, 3.22, 0.22, 0.11)
+    box(brass, 0, roofY + 0.01, s * 2.66, 3.29, 0.065, 0.09)
+    for (let i = -2; i <= 2; i++) {
+      const z = 1.27 * i
+      cyl(metal, 1.56 * s, roofY + 0.39, z, 0.089, 0.82)
+      cyl(gold, 1.56 * s, roofY + 0.78, z, 0.135, 0.09)
+      if (i % 2 === 0) cyl(metal, i * 0.54, roofY + 0.39, s * 2.54, 0.078, 0.82)
+    }
+    for (const y of [0.36, 0.76]) {
+      cyl(y > 0.5 ? brass : metal, 1.56 * s, roofY + y, 0, 0.065, 5.14, 'z')
+      cyl(y > 0.5 ? brass : metal, 0, roofY + y, s * 2.54, 0.065, 3.14, 'x')
+    }
+    box(gold, s * 0.57, roofY + 0.025, hatch.z, 0.052, 0.06, 1.22)
+    box(brass, 0, roofY + 0.025, hatch.z + s * hatch.halfZ, 1.19, 0.06, 0.05)
+    for (let n = 0; n < 5; n++)
+      box(black, s * 0.57, roofY + 0.06, hatch.z + 0.225 * (n - 2), 0.053, 0.015, 0.105)
+  }
+  for (const [y, d, h, color] of [
+    [0.08, 1.49, 0.17, black],
+    [0.18, 1.36, 0.07, brass],
+    [0.49, 0.76, 0.6, metal],
+    [0.74, 0.93, 0.11, brass],
+  ])
+    cyl(color, 0, roofY + y, crownZ, d, h)
   // Curved copper steam lines, trim, and pressure tanks under the deck.
   for (const s of both) {
     cyl(0x67452b, s * 1.42, -0.68, 0, 1.04, 5.65, 'z')
@@ -419,12 +451,8 @@ function timber(g, paint, size) {
         )
     }
     for (let j = -4; j <= 4; j++) box(brass, s * 2.65, 3.09, j * 0.62, 0.13, 0.36, 0.16, 0, 0, -s * 0.6)
-    // Side lookout with a narrow awning
-    box(beam, s * 1.8, 4.11, 0.05, 1, 1.08, 1.45)
     for (let j = -1; j <= 1; j++)
-      box(0xffcf80, s * 2.31, 4.18, 0.05 + j * 0.4, 0.05, 0.62, 0.31, 0, 0, 0, 'glow')
-    box(paint, s * 1.77, 4.81, 0.05, 1.46, 0.15, 1.84, 0, 0, -s * 0.14)
-    box(brass, s * 2.48, 4.67, 0.05, 0.07, 0.08, 1.83)
+      box(0xffc775, s * 2.32, 3.63, j * 0.42, 0.05, 0.26, 0.3, 0, 0, 0, 'glow')
     if (size >= 1) {
       cyl(metal, s * 2.19, 4.39, -1.72, 0.45, 2.2)
       for (let j = 0; j < 3; j++) cyl(brass, s * 2.19, 5.42 - 0.23 * j, -1.72, 0.53, 0.1)
@@ -667,6 +695,19 @@ function fitting(g, id) {
       }
   finish(g)
 }
+function lid(g) {
+  const { box, cyl, finish } = kit(g.userData.distant)
+  box(metal, -0.56, 0, 0, 1.115, 0.094, 1.14)
+  for (const s of both) {
+    box(brass, -0.56, 0.052, s * 0.46, 1.1, 0.04, 0.067)
+    cyl(gold, 0, 0, s * 0.397, 0.13, 0.22, 'z')
+    box(edge, -0.56, -0.056, s * 0.42, 1.09, 0.031, 0.075)
+    box(gold, -0.87, 0.09, s * 0.13, 0.07, 0.16, 0.06)
+  }
+  cyl(brass, -0.87, 0.16, 0, 0.07, 0.34, 'z')
+  for (let j = -2; j <= 2; j++) box(black, -0.46 + j * 0.12, 0.05, 0, 0.048, 0.024, 0.53)
+  finish(g)
+}
 function weapon(g, kind) {
   const { box, cyl, finish } = kit(g.userData.distant)
   cyl(black, 0, -0.36, 0, 1.27, 0.25)
@@ -681,7 +722,24 @@ function weapon(g, kind) {
     box(brass, s * 0.47, 0.557, 0.016, 0.047, 0.083, 1.182)
     for (let j = -2; j <= 2; j++) cyl(silver, s * 0.349, 0.539, j * 0.216, 0.055, 0.072)
   }
-  if (kind === 2) {
+  if (kind === 1) {
+    const rotor = group(g, 0, 0.1, -0.57),
+      k = kit(g.userData.distant)
+    rotor.name = 'rotor'
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3,
+        x = 0.186 * Math.cos(a),
+        y = 0.186 * Math.sin(a)
+      k.cyl(edge, x, y, -0.805, 0.119, 1.62, 'z')
+      k.cyl(black, x, y, -1.64, 0.128, 0.09, 'z')
+      k.cyl(silver, x, y, -1.535, 0.137, 0.065, 'z')
+    }
+    for (const z of [-0.3, -0.79, -1.39]) k.cyl(z === -0.79 ? brass : metal, 0, 0, z, 0.572, 0.14, 'z')
+    k.finish(rotor)
+    box(black, -0.74, 0.1, 0.06, 0.37, 0.68, 0.94)
+    for (let n = 0; n < 8; n++) cyl(gold, -0.77, 0.49, 0.4 - n * 0.097, 0.08, 0.26, 'x')
+    for (const s of both) cyl(beam, s * 0.29, 0.11, 0.77, 0.094, 0.37)
+  } else if (kind === 2) {
     box(black, 0, 0.12, -0.09, 1.46, 0.93, 1.85)
     for (let x = -1; x <= 1; x++)
       for (const y of both) {
@@ -773,6 +831,9 @@ export class Rig {
     this.enemy = enemy
     this.size = size
     this.body.scale.set(classes[size].scale, 1, classes[size].scale)
+    this.lid = this.part('roof-lid', lid)
+    this.lid.position.set(hatch.halfX, roofY + 0.064, hatch.z)
+    this.body.add(this.lid)
     this.repaint(0)
     this.phase = 0
     this.legs = []
@@ -817,8 +878,9 @@ export class Rig {
     this.root.visible = !!p.hp
     if (!p.hp) return
     const lift = ease(0, 1, p.lift),
-      pace = Math.min(1, Math.abs(p.vel) * 0.3 + Math.abs(p.turn))
-    const cadence = Math.abs(p.vel) * 0.18 + Math.abs(p.turn) * 0.92
+      speed = Math.hypot(p.vel, p.sideSpeed || 0),
+      pace = Math.min(1, speed * 0.3 + Math.abs(p.turn))
+    const cadence = speed * 0.18 + Math.abs(p.turn) * 0.92
     const nextStrike = Math.min(0.66, 0.71 / Math.max(0.01, cadence))
     this.phase += dt * cadence
     const lean = 1 - Math.exp(-dt * 6)
@@ -839,6 +901,12 @@ export class Rig {
       this.bank - p.turn * 0.033,
       'YXZ',
     )
+    // Keep the deck and its occupants in the same reference frame.
+    if (this.occupied || ring(p) || p.hatch > 0 || p.roofCrew?.length) {
+      this.body.position.y = deck(p)
+      this.body.rotation.set(0, -p.yaw, 0, 'YXZ')
+    }
+    this.lid.rotation.z = -(p.hatch || 0) * Math.PI * 0.52
     for (const key of ['frame', 'winch', 'garden']) {
       const installed = !!p.fittings?.includes(key)
       if (installed && !this.gear.has(key)) {
@@ -871,13 +939,24 @@ export class Rig {
       const id = p.weapons[i],
         key = 'gun' + id
       if (this.turrets[i]?.name !== key) {
-        if (this.turrets[i]) this.body.remove(this.turrets[i])
+        this.turrets[i]?.removeFromParent()
         const gun = this.part(key, (g) => weapon(g, id))
         gun.name = key
         const [x, z, y] = slots[i]
         gun.position.set(x, y + 0.15, z)
+        gun.userData.rotor = gun.getObjectByName('rotor')
         this.turrets[i] = gun
-        this.body.add(gun)
+        if (i === 0 && ring(p)) this.root.add(gun)
+        else this.body.add(gun)
+      }
+      const rotor = this.turrets[i].userData.rotor
+      if (rotor) {
+        rotor.userData.rpm = mix(
+          rotor.userData.rpm || 0,
+          p.delays[i] > 0 ? 32 : 0,
+          1 - Math.exp(-dt * 11),
+        )
+        rotor.rotation.z += dt * rotor.userData.rpm
       }
       // Recoil travels along the local bore and settles before the next shot.
       const elapsed = guns[id].cycle - p.delays[i] / (p.bot ? 2.3 : 1)
@@ -899,6 +978,15 @@ export class Rig {
         0,
         'YXZ',
       )
+      if (i === 0 && ring(p)) {
+        const gun = this.turrets[i]
+        // Mount the rotary in metres. Its tip and the simulation now coincide
+        // regardless of the surrounding house's nonuniform X/Z scale.
+        const m = muzzle(p, 0)
+        gun.rotation.set(pitch, -yaw, 0, 'YXZ')
+        gun.position.set(m.x, m.y, m.z)
+        gun.translateY(-0.1)
+      }
       this.turrets[i].translateZ(recoil)
     }
     this.body.updateWorldMatrix(true, false)
@@ -938,7 +1026,7 @@ export class Rig {
           leg.start = foot.clone()
           const future = offset(
             { x: p.x, z: p.z, yaw: p.yaw + p.turn * nextStrike },
-            scale(p) * s * 4.38,
+            scale(p) * s * 4.38 + (p.sideSpeed || 0) * nextStrike,
             scale(p) * f * 3.07 - p.vel * nextStrike,
           )
           leg.goal = V(future.x, height(future.x, future.z), future.z)

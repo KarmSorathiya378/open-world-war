@@ -20,7 +20,8 @@ else {
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)
     const allow = (wc, name) =>
-      name === 'clipboard-sanitized-write' && wc?.getURL() === 'stonepine://app/index.html'
+      ['clipboard-sanitized-write', 'pointerLock'].includes(name) &&
+      wc?.getURL() === 'stonepine://app/index.html'
     session.defaultSession.setPermissionCheckHandler(allow)
     session.defaultSession.setPermissionRequestHandler((wc, name, reply) => reply(allow(wc, name)))
     protocol.handle('stonepine', async ({ url }) => {

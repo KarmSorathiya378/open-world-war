@@ -26,6 +26,10 @@ The 0.8 art update uses original geometry, shaders and procedural patterns. The 
 | `red_slate_roof_tiles_01.jpg` | [Red Slate Roof Tiles 01](https://polyhaven.com/a/red_slate_roof_tiles_01) |
 | `metal_plate_diff.jpg`, `metal_plate_rough.jpg`, `metal_plate_nor_gl.jpg` | [Metal Plate](https://polyhaven.com/a/metal_plate), diffuse, roughness and OpenGL normals |
 
+## Roof gunner
+
+The hatch, rotary assembly, deck, gloves and crew poses are built locally in Three.js. The field pack, supply and hatch illustrations in `src/cargo-icons.js` are original SVG artwork for Stonepine.
+
 ## Software and typography
 
 Third-party notices accompany the game in [public/licenses](public/licenses). Three.js is MIT-licensed, Lucide uses ISC and MIT terms and ws uses MIT terms. Cinzel by the Cinzel Project Authors and the Barlow and Barlow Condensed fonts by the Barlow Project Authors are distributed through Fontsource under the SIL Open Font License 1.1. Vite, Prettier and Playwright Core are development tools.

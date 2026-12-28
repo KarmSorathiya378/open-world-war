@@ -1,3 +1,4 @@
+import { roofRoute } from './roof-desktop.mjs'
 import { once } from 'node:events'
 import { createGameServer } from '../server.js'
 import { _electron as electron } from 'playwright-core'
@@ -53,7 +54,8 @@ try {
           new Promise((done, reject) =>
             raf((t) => {
               try {
-                callback(t)
+                window.testTime = (window.testTime ?? t) + 120
+                callback(window.testTime)
                 done()
               } catch (err) {
                 reject(err)
@@ -95,6 +97,7 @@ try {
   await tap('[data-command="mode solo"]')
   console.log('Packaged client created and left a live Duo room')
   const rawSave = () => win.evaluate(() => localStorage.getItem('oww:solo:2'))
+  if (process.env.ROOF_TEST) await roofRoute(win, tick, tap, snap, rawSave)
   const original = await rawSave()
   await tap('[data-command="drill"]')
   await tick()

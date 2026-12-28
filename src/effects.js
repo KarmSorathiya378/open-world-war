@@ -192,10 +192,29 @@ export function effects(scene, settings) {
     const pos = V(b.x, b.y, b.z),
       v = V(b.vx, b.vy, b.vz).normalize()
     sound(b.kind === 1 ? 'gun' : 'blast', Math.min(1, 15 / (distance(p, b) + 1)))
-    pos.addScaledVector(v, 3)
+    if (b.slot === 0 && b.kind === 1) {
+      // Ring rounds already start at the barrel tip. Eject one casing to the right.
+      if (chips.length < 96)
+        chips.push({
+          pool: brass,
+          pos: pos.clone().addScaledVector(v, -1.85),
+          vel: V(-v.z * 1.7, 1.5, v.x * 1.7),
+          angle: Math.random() * 6.28,
+          age: 0,
+          life: 1.18,
+          floor: b.y - 1.26,
+        })
+    } else pos.addScaledVector(v, 3)
     illuminate(pos, p, [220, 48, 135, 280][b.kind])
-    puff(pos, v, 0xffdc47, 0.2, b.kind === 1 ? 2 : 5, 1, true)
-    puff(pos, v, 0xf3be9b, 0.84, 2, 0.59)
+    puff(pos, v, 0xffdc47, b.kind === 1 ? 0.055 : 0.2, b.kind === 1 ? 0.6 : 5, 1, true)
+    puff(
+      pos,
+      v,
+      0xf3be9b,
+      b.kind === 1 ? 0.25 : 0.84,
+      b.kind === 1 ? 0.52 : 2,
+      b.kind === 1 ? 0.23 : 0.59,
+    )
   }
   function burst(b, p, big = false) {
     const pos = V(b.x, b.y, b.z),
@@ -221,8 +240,13 @@ export function effects(scene, settings) {
     96,
   )
   const transform = new T.Object3D()
+  const brass = new T.InstancedMesh(
+    new T.CylinderGeometry(0.036, 0.033, 0.14, 7),
+    new T.MeshStandardMaterial({ color: 0xffbc52, metalness: 0.42, roughness: 0.36 }),
+    96,
+  )
   const chips = []
-  for (const pool of [splinters, sparks]) {
+  for (const pool of [splinters, sparks, brass]) {
     pool.count = 0
     pool.frustumCulled = false
     pool.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -246,7 +270,7 @@ export function effects(scene, settings) {
     }
   }
   function updateFragments(dt) {
-    sparks.count = splinters.count = 0
+    brass.count = sparks.count = splinters.count = 0
     for (let i = chips.length - 1; i >= 0; i--) {
       const chip = chips[i],
         { vel, pos, pool } = chip
@@ -260,7 +284,17 @@ export function effects(scene, settings) {
       pos.addScaledVector(vel, dt)
       transform.position.copy(pos)
       const fade = 1 - chip.age / chip.life
-      if (pool === sparks) {
+      if (pool === brass) {
+        if (pos.y < chip.floor && vel.y < 0) {
+          pos.y = chip.floor
+          vel.y *= -0.37
+          vel.x *= 0.71
+          vel.z *= 0.71
+        }
+        transform.position.copy(pos)
+        transform.scale.setScalar(Math.min(1, fade * 7))
+        transform.rotation.set(chip.age * 17, chip.angle, chip.age * 6)
+      } else if (pool === sparks) {
         transform.lookAt(pos.x + vel.x, pos.y + vel.y, pos.z + vel.z)
         transform.scale.set(0.048, 0.048, 0.88 * fade)
       } else {
@@ -270,7 +304,8 @@ export function effects(scene, settings) {
       transform.updateMatrix()
       pool.setMatrixAt(pool.count++, transform.matrix)
     }
-    for (const pool of [splinters, sparks]) if (pool.count) pool.instanceMatrix.needsUpdate = true
+    for (const pool of [splinters, sparks, brass])
+      if (pool.count) pool.instanceMatrix.needsUpdate = true
   }
   // One reusable tracer draw for all weapons, including simultaneous
   // broadsides. The streak ends at the simulated round and trails behind it.
@@ -290,7 +325,7 @@ export function effects(scene, settings) {
   const streaks = [0xffc05b, 0xffef9e, 0xff7932, 0x90faff]
   function reset() {
     particles.length = chips.length = tracers.count = flash.intensity = 0
-    for (const pool of [...clouds, splinters, sparks]) pool.count = 0
+    for (const pool of [...clouds, splinters, sparks, brass]) pool.count = 0
   }
   function update(dt, w) {
     flash.visible = settings.quality > 0
