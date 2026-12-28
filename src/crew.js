@@ -26,6 +26,17 @@ export function expedition(size = 0) {
   w.crew = [person(1, true)]
   return w
 }
+// Build a separate, disposable range with a broadside target. The real
+// expedition and its checkpoint stay untouched even when changing chassis.
+export function practice(size = 0) {
+  const w = expedition(size)
+  w.actors.length = 2
+  w.chests = []
+  w.drill = { hits: 0, shots: 0, damage: 0, direction: 1 }
+  Object.assign(w.actors[1], { x: 0, z: -42, yaw: Math.PI / 2, vel: 4.7 })
+  w.active = true
+  return w
+}
 export const slotFor = (p, u) => (u?.seat.startsWith('gun') ? Number(u.seat[3]) : p.slot)
 export const nearby = (u) =>
   stations.filter((s) => distance(s, u) < 1.06).sort((a, b) => distance(a, u) - distance(b, u))[0]

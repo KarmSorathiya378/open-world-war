@@ -103,7 +103,9 @@ test('a windmill blocks entry and incoming fire but a round above the roof can p
   w.shots.push(shell, { ...shell, y: 36 })
   run(w, 0.08)
   assert.equal(w.shots.length, 1)
-  assert.equal(w.shots[0].y, 36)
+  const elapsed = 5 / 60
+  assert.ok(Math.abs(w.shots[0].y - (36 - 0.5 * 9.81 * elapsed ** 2)) < 1e-9)
+  assert.ok(Math.abs(w.shots[0].vy + 9.81 * elapsed) < 1e-9)
   run(w, 2, { go: 1 })
   assert.ok(p.z > -118)
 })

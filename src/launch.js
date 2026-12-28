@@ -186,7 +186,7 @@ export function dispatchMenu(api) {
     ${net && role !== 'lead' ? `<div class="invite"><input aria-label="Room code" placeholder="${arena ? 'Arena code' : 'Invite code'}" id="invite" maxlength="${arena ? 8 : 6}" value="${key}">${button('connect ' + (arena ? 'arena' : 'join'), arena ? 'Enter arena' : 'Join by code')}</div>` : ''}
     ${net && !network ? '<p>Run the full game on a server for online crews. This download supports solo play.</p>' : ''}
     ${!net ? button('start', (saved ? 'New expedition' : 'Start expedition') + icon(ArrowRight), 'embark') + (saved && !canBack ? button('resume', 'Continue saved expedition', 'quiet') : '') : arena ? '<p>Each pilot commands a separate house. Enter the same 4–8 character code to battle.</p>' : button('connect ' + (role === 'lead' ? 'create' : 'find'), (role === 'lead' ? 'Create crew' : 'Find open crew') + icon(ArrowRight), 'embark', pending || !network)}
-    ${!net && !canBack ? button('import', 'Import solo save', 'quiet') : ''}
+    ${!net && !canBack ? '<div class="launch-tools">' + button('drill', 'Gunnery range', 'quiet') + button('import', 'Import solo save', 'quiet') + '</div>' : ''}
     ${canBack ? button('resume', icon(ChevronLeft, 15) + ' Back to game', 'quiet') : ''}`
     }
     el.innerHTML = `<div class="deck-side">${mast}<div class="deck-body">${html}</div><p id="connection" role="status"></p></div>
@@ -233,6 +233,7 @@ export function dispatchMenu(api) {
       size = +a
       api.preview(size)
     }
+    if (cmd === 'drill') return api.drill(size)
     if (cmd === 'import') return api.importSave()
     if (cmd === 'resume') return api.start()
     if (cmd === 'start') {

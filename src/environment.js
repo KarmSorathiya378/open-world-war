@@ -132,6 +132,7 @@ function ground(scene, light, atlas) {
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setAttribute('region', new T.BufferAttribute(regions, 3))
   geo.computeVertexNormals()
+  const rivals = [new T.Vector4(), new T.Vector4()]
   const hull = new T.Vector4()
   const feet = Array.from({ length: 4 }, () => new T.Vector3())
   const mat = new T.MeshStandardMaterial({
@@ -144,6 +145,7 @@ function ground(scene, light, atlas) {
     Object.assign(s.uniforms, light.uniforms)
     s.uniforms.treads = { value: atlas.texture }
     s.uniforms.trackOrigin = { value: atlas.origin }
+    s.uniforms.rivals = { value: rivals }
     s.uniforms.hull = { value: hull }
     s.uniforms.feet = { value: feet }
     s.uniforms.dirt = { value: maps.dirt }
@@ -169,7 +171,7 @@ function ground(scene, light, atlas) {
       )
     s.fragmentShader =
       driftField +
-      'uniform vec2 trackOrigin; uniform sampler2D treads; varying float driftTop; uniform vec3 sunlight; uniform float dusk,day; varying vec3 district; uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
+      'uniform vec2 trackOrigin; uniform sampler2D treads; varying float driftTop; uniform vec3 sunlight; uniform float dusk,day; varying vec3 district; uniform sampler2D vapor; uniform float skyTime, cloud, wet, frost; varying float vShade; uniform vec4 rivals[2]; uniform vec4 hull; uniform vec3 feet[4]; uniform sampler2D dirt, stone,grassN,dirtN,rockN;\n' +
       s.fragmentShader
         // Hardware depth comparisons estimate separation from the closest blocker.
         .replace(
@@ -241,7 +243,17 @@ function ground(scene, light, atlas) {
     shade *= 1.-(.2+.17*cloud)*smoothstep(.39,.71,clouds);
     diffuseColor.rgb *= shade*mix(vec3(.18,.25,.37),vec3(1.),vShade);
     // Local contact occlusion follows the suspension, even beyond the shadow map.
+    // Soft contact under the nearest two opponents even with shadows disabled.
     float contactShade=0.;
+    for(int j=0;j<2;j++){
+      vec2 delta=st-rivals[j].xy;
+      float rr=dot(delta,delta);
+      if(rivals[j].z>0. && rr<260.) {
+        float mask=exp(-rr*.078*rivals[j].z)*rivals[j].w;
+        contactShade=max(contactShade,mask);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.17,.29,.5),mask);
+      }
+    }
     vec2 center = st-hull.xy;
     if (hull.z>0. && dot(center,center)<225.) {
       float under = exp(-dot(center,center)*.083/hull.z);
@@ -256,7 +268,7 @@ function ground(scene, light, atlas) {
         vec2 penumbra=center+sunlight.xz*min(10.,4./max(.3,sunlight.y));
         occlusion+=.50*day*(1.-cloud)*exp(-dot(penumbra,penumbra)*.046/hull.z);
       #endif
-      contactShade=min(1.,occlusion);
+      contactShade=max(contactShade,min(1.,occlusion));
       diffuseColor.rgb *= mix(vec3(1.),vec3(.17,.29,.50),contactShade);
     }
     `,
@@ -306,7 +318,26 @@ function ground(scene, light, atlas) {
         shade[id] = Math.min(shade[id], 1 - opacity * (1 - ease(0, r, Math.hypot(i - cx, j - cz))))
       }
   }
-  g.userData.contact = (rig) => {
+  g.userData.contact = (rig, rigs, p) => {
+    let near = 150,
+      far = 150
+    for (const other of rigs.values()) {
+      if (other === rig || !other.root.visible) continue
+      const { x, z } = other.body.position
+      const r = Math.hypot(x - p.x, z - p.z)
+      if (r >= far) continue
+      if (r < near) {
+        rivals[1].copy(rivals[0])
+        far = near
+        near = r
+        rivals[0].set(x, z, 1 / other.body.scale.x ** 2, 0.62 * (1 - ease(112, 150, r)))
+      } else {
+        far = r
+        rivals[1].set(x, z, 1 / other.body.scale.x ** 2, 0.62 * (1 - ease(112, 150, r)))
+      }
+    }
+    if (near === 150) rivals[0].z = 0
+    if (far === 150) rivals[1].z = 0
     if (!rig?.root.visible) {
       hull.z = 0
       return
@@ -540,6 +571,9 @@ function water(scene, terrain, light) {
     indices = terrain.geometry.index.array
   // Keep the shoreline grid without duplicating the entire terrain buffer.
   const vertexIds = new Int32Array(pos.count).fill(-1)
+  const patches = new Map()
+  const frustum = new T.Frustum(),
+    vp = new T.Matrix4()
   function vertex(i) {
     if (vertexIds[i] === -1) {
       vertexIds[i] = points.length / 3
@@ -551,11 +585,54 @@ function water(scene, terrain, light) {
     const a = indices[i],
       b = indices[i + 1],
       c = indices[i + 2]
-    if (pos.getY(a) < 0.4 || pos.getY(b) < 0.4 || pos.getY(c) < 0.4)
-      ids.push(vertex(a), vertex(b), vertex(c))
+    if (pos.getY(a) < 0.4 || pos.getY(b) < 0.4 || pos.getY(c) < 0.4) {
+      const x = Math.floor(pos.getX(a) / 128),
+        z = Math.floor(pos.getZ(a) / 128),
+        key = x * 4096 + z
+      // Bounds include a full grid cell beyond each patch plus wave height.
+      if (!patches.has(key))
+        patches.set(key, {
+          sphere: new T.Sphere(V(128 * x + 64, 0, 128 * z + 64), 97),
+          indices: [],
+          visible: false,
+        })
+      patches.get(key).indices.push(vertex(a), vertex(b), vertex(c))
+    }
   }
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  for (const patch of patches.values()) for (const i of patch.indices) ids.push(i)
   geo.setIndex(ids)
+  const index = geo.index
+  index.setUsage(T.DynamicDrawUsage)
+  // One reflector for all lakes. Compact only the visible patches when
+  // the set changes. Dry views skip both the water and its reflection pass.
+  function visibleWater(camera) {
+    frustum.setFromProjectionMatrix(
+      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    let dirty = false
+    for (const patch of patches.values()) {
+      const visible =
+        frustum.intersectsSphere(patch.sphere) &&
+        camera.position.distanceTo(patch.sphere.center) < 97 + 2.35 / scene.fog.density
+      if (visible !== patch.visible) dirty = true
+      patch.visible = visible
+    }
+    if (!dirty && geo.drawRange.count !== Infinity) return
+    let len = 0
+    for (const patch of patches.values())
+      if (patch.visible) {
+        index.array.set(patch.indices, len)
+        len += patch.indices.length
+      }
+    lake.visible = len > 0
+    geo.setDrawRange(0, len)
+    index.clearUpdateRanges()
+    if (len) {
+      index.addUpdateRange(0, len)
+      index.needsUpdate = true
+    }
+  }
   const lake = new Reflector(geo, {
     shader,
     textureWidth: 640,
@@ -588,7 +665,8 @@ function water(scene, terrain, light) {
       uniforms.wakes.value[next].set(x, z, time)
       next = (next + 1) % uniforms.wakes.value.length
     },
-    update(time, quality) {
+    update(time, quality, camera) {
+      visibleWater(camera)
       if (time < uniforms.time.value) for (const wake of uniforms.wakes.value) wake.z = -10
       uniforms.time.value = time
       high = quality === 2
@@ -706,15 +784,26 @@ function plants(scene, groundMesh, wind) {
   {
     const list = rocks.filter((v) => v[3] < 0.3 || clearing(v))
     const mat = new T.MeshLambertMaterial({ flatShading: true })
+    // The dense loose gravel at Copperwind is a single batch. Reserve the
+    // full silhouette and shadow pass for boulders large enough to read.
     const mesh = new T.InstancedMesh(new T.DodecahedronGeometry(1, 0), mat, list.length)
-    list.forEach(([x, y, z, h], i) => {
+    const gravel = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), mat, list.length)
+    gravel.count = mesh.count = 0
+    gravel.receiveShadow = true
+    gravel.userData.simple = new T.OctahedronGeometry(1)
+    gravel.userData.detailed = gravel.geometry
+    scene.add(gravel)
+    scene.userData.gravel = gravel
+    list.forEach(([x, y, z, h]) => {
+      const batch = h < 0.3 ? gravel : mesh
+      const i = batch.count++
       if (h > 0.7) groundMesh.userData.shade(x, z, 1.5 + h * 1.8, 0.65)
       dummy.position.set(x, y, z)
       dummy.scale.set(h, h * (0.45 + 0.64 * r()), h * 0.8)
       dummy.rotation.set(r(), r() * 6, r())
       dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
-      mesh.setColorAt(
+      batch.setMatrixAt(i, dummy.matrix)
+      batch.setColorAt(
         i,
         color(0x70607c)
           .lerp(color(0xb44827), biomeAt(x, z).mesa)
@@ -880,11 +969,14 @@ export function landscape(scene) {
         if (lod && batch.visible)
           batch.geometry = distance < [0, 100, 170][settings.quality] ? lod.near : lod.far
       }
+      const gravel = scene.userData.gravel
+      gravel.geometry = settings.quality === 0 ? gravel.userData.simple : gravel.userData.detailed
+      gravel.visible = Math.hypot(p.x, p.z) < 220
       groundMesh.userData.focus(p.x, p.z, camera, scene.fog.density)
       birds(t, climate, settings.quality)
       showers(camera, p, inside, t, settings.quality, climate)
       prints.update(p, t, climate, settings.quality)
-      waves.update(t, settings.quality)
+      waves.update(t, settings.quality, camera)
       grass(p, settings.quality)
     },
   }

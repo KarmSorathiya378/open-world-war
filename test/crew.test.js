@@ -323,3 +323,33 @@ test(
     await one[0].until((w) => w.actors.every((p) => p.hp < 1750))
   },
 )
+
+test(
+  'Live pilots can trade control while steering without carrying a held trigger to the new station',
+  { timeout: 14000 },
+  async (t) => {
+    const join = await session(t)
+    const a = await join({ operation: 'create' })
+    const b = await join({ operation: 'join', code: a.data.lobby.code })
+    b.post({ ready: true })
+    await a.until((w) => w.crew[1]?.ready)
+    a.post({ launch: true })
+    await b.until((w) => w.lobby.launched)
+    b.post({ action: ['seat', 'gun1'] })
+    a.post({ input: { go: 1, turn: 0.5 } })
+    b.post({ input: { go: 0, turn: 0, fire: true, x: 100, y: 10, z: 0 } })
+    await a.until((w) => w.actors[0].vel > 0 && w.actors[0].ammo[1] < 60)
+    a.post({ action: ['seat', 'walk'] })
+    await b.until((w) => w.crew[0].seat === 'walk')
+    b.post({ action: ['seat', 'helm'] })
+    const swapped = await a.until((w) => w.crew[1].seat === 'helm')
+    assert.equal(swapped.actors[0].ammo[0], 5)
+    a.post({ action: ['seat', 'gun1'] })
+    b.post({ input: { go: -1, turn: -0.5 } })
+    await b.until((w) => w.actors[0].vel < 0 && w.crew[0].seat === 'gun1')
+    a.post({ input: { go: 0, turn: 0, fire: true, x: 100, y: 10, z: 0 } })
+    const after = await b.until((w) => w.actors[0].ammo[1] < swapped.actors[0].ammo[1])
+    assert.equal(after.actors[0].ammo[0], 5)
+    assert.equal(after.actors[0].turn < 0, true)
+  },
+)

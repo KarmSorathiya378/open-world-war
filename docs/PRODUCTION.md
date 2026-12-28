@@ -108,8 +108,39 @@ The eight extra draws at selection animate four piston sleeves and rods. The lar
 - The rendered [crossing test](crossing.jpg) loads a staged checkpoint with an Ironcrest moving to the right. The sight identified its right panel and placed the guide ahead. Firing once reduced the crown magazine from five to four and [hit the right steel panel](impact.jpg) for 58 damage, taking the rival from 470 HP to 412. The High winter selection scene also rendered at 1440 × 900 in the portable Chromium harness.
 - The Linux and Windows x64 builds use Electron 45.8.2. Both application archives have the same SHA-256 and all packaged client files match the production build. The packaged Linux app created and left a real Duo room on loopback, started solo, took and stowed a magazine, entered the crown sight, fired one round and stored the new ammunition count. It also toggled F3 and saved Auto res in both states. This check ran on Mesa with a test-only sandbox override. The normal application keeps sandboxing enabled. Run the unsigned Windows build on Windows and repeat the test on physical laptop graphics before release.
 
+## Field update · v0.12
+
+### Rehearse a shot
+
+Open **Solo → Kestrel → Gunnery range**. Watch the [moving Ironcrest](gunnery-range.jpg), lead it with the mint diamond and fire once. Check that the magazine loses a round and the hit updates the score. Toggle Q, turn the helm and compare the compass with the gyro on and off. G restarts the exercise. Press C to leave the sight, then Esc and **Leave range**. The app keeps practice out of the expedition save and export paths. Test the same route with each chassis.
+
+### Movement and combat
+
+- A braking walker lowers a raised foot at its current position. Foot pads follow the slope and climbing affects drive speed. Pilots brace during turns and acceleration. The shoulder camera can switch sides and pulls in near the cabin walls.
+- The sight adjusts for gravity and displays flight time. The diamond assumes steady motion and samples the terrain under the predicted position. The trajectory check can reject a shot obstructed by a mill. Rockets fly straight. An amber arc marks the direction of incoming damage.
+- A gunner starts with the gyro on. The helm starts with it off. Changing seats releases previous inputs. Run the server and desktop client from the same revision. Rivals that stop making progress try a short detour around local obstacles.
+
+### Rendering measurements
+
+The Low preset used a 1280 × 720 viewport with an 896 × 503 scene buffer in both versions. These measurements count submitted geometry in controlled frames on Mesa. Use F3 on physical graphics hardware for frame rates and timings.
+
+| View | Draws v0.11 | Draws v0.12 | Triangles v0.11 | Triangles v0.12 |
+| --- | ---: | ---: | ---: | ---: |
+| Selection | 172 | 173 | 487,204 | 396,653 |
+| Chase | 267 | 252 | 557,840 | 463,736 |
+| Cabin | 256 | 221 | 529,828 | 430,998 |
+| Crown sight | 156 | 142 | 413,064 | 317,513 |
+
+The renderer skips lake tiles outside the camera view and reduces distant building and gravel detail. Nearby rivals cast soft contact shadows. Balanced and High add warm light around shots. Projectile trails share an instanced batch. The display limit cycles through Auto, 60 and 30 FPS. The local production JavaScript bundle is 803.42 kB minified, 238.35 kB gzipped. Vite warns above 800 kB. Check startup and the offline single-file build before changing how the code is split.
+
+### Verification
+
+- All 65 baseline tests and all 74 v0.12 tests passed on Node 24.22.3. New checks cover shell flight at 40 Hz, 60 Hz and uneven intervals, uphill and downhill aim, mill cover, foot contact, reversals at cabin walls, range isolation, rival paths, high-refresh frame caps and held inputs during a live two-client seat swap.
+- A staged crossing shot reduced the Ironcrest from 470 to 412 HP. The High selection scene rendered at 1440 × 900. The packaged Linux app created and left a Duo room on loopback, checked the range, gyro and reset, then tested solo storage, the chest, firing, F3, Auto res and frame caps. The Mesa run used a test-only sandbox override. The application ships with sandboxing enabled.
+- Electron 45.8.2 produced x64 Windows and Linux packages. All 38 production client files matched in both packages. Windows is an unsigned cross-build and still needs a native run.
+
 ## Next work orders
 
-1. Observe two pilots trading stations in a live session. Check occlusion, the leading diamond and recoil while the other player steers across slopes. Test fast reversals at a wall, a stopped foot halfway up a bank and a moving target disappearing behind a building.
-2. Complete 12 and 23–29 with a human drive and recorded graphics measurements. Record where the new short-range probes still leave rivals stranded, especially on the shoreline and near village corners. Camera shake can be switched off. Full motion accessibility and separate sound levels remain open.
+1. Drive with two human pilots over a ridge and exchange stations under fire. Check the gyro, occlusion, recoil and the aim guide as a rival crosses behind cover. Inspect foot planting and crew movement during abrupt reversals. Repeat the mill and shoreline routes in a full expedition.
+2. Complete 12 and 23–29 with the visual capture matrix. Run the Windows package on a desktop and integrated laptop graphics. Record resolution, preset, adapter, FPS and p95 frame time on the same route with each cap. Include a one-hour session, test with camera shake off and review the remaining motion and sound options.
 3. Use 30–38 for keyboard-only audits, reconnect behavior, save recovery across real browsers, hosting, load, deployment tests and an independent full match. The desktop checkpoint is local to the app profile and can be transferred as JSON. Online matches are in memory. Recovery of a damaged record still requires a separate good copy.

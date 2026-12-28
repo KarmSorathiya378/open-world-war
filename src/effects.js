@@ -81,8 +81,14 @@ export function effects(scene, settings) {
     noise.connect(filter).connect(amp)
     noise.start(t)
   }
-  const particles = [],
-    rounds = []
+  const particles = []
+  const flash = new T.PointLight(0xffbe71, 0, 16, 1.8)
+  scene.add(flash)
+  function illuminate(pos, p, power) {
+    if (!settings.quality || distance(pos, p) > 76 || flash.intensity > power) return
+    flash.position.copy(pos)
+    flash.intensity = power
+  }
   const cv = document.createElement('canvas')
   cv.width = cv.height = 64
   const ctx = cv.getContext('2d'),
@@ -187,6 +193,7 @@ export function effects(scene, settings) {
       v = V(b.vx, b.vy, b.vz).normalize()
     sound(b.kind === 1 ? 'gun' : 'blast', Math.min(1, 15 / (distance(p, b) + 1)))
     pos.addScaledVector(v, 3)
+    illuminate(pos, p, [220, 48, 135, 280][b.kind])
     puff(pos, v, 0xffdc47, 0.2, b.kind === 1 ? 2 : 5, 1, true)
     puff(pos, v, 0xf3be9b, 0.84, 2, 0.59)
   }
@@ -194,6 +201,7 @@ export function effects(scene, settings) {
     const pos = V(b.x, b.y, b.z),
       s = big ? 4 : b.kind === 1 ? 0.42 : 1
     sound('burst', Math.min(1, 20 / (distance(p, b) + 1)))
+    illuminate(pos, p, big ? 500 : 120 * s)
     puff(pos, V(0, 1, 0), 0xff9922, 0.35, 8 * s, 1, true)
     for (let i = 0; i < (big ? 16 : 5); i++) {
       const v = V(Math.random() - 0.5, Math.random(), Math.random() - 0.5).multiplyScalar(s * 4)
@@ -264,9 +272,29 @@ export function effects(scene, settings) {
     }
     for (const pool of [splinters, sparks]) if (pool.count) pool.instanceMatrix.needsUpdate = true
   }
-  const geo = new T.SphereGeometry(0.16, 6, 4),
-    mat = new T.MeshBasicMaterial({ color: 0xffde60 })
+  // One reusable tracer draw for all weapons, including simultaneous
+  // broadsides. The streak ends at the simulated round and trails behind it.
+  const tracers = new T.InstancedMesh(
+    new T.SphereGeometry(1, 6, 4),
+    new T.MeshBasicMaterial({ toneMapped: false }),
+    256,
+  )
+  tracers.frustumCulled = false
+  tracers.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  tracers.setColorAt(0, new T.Color())
+  tracers.instanceColor.setUsage(T.DynamicDrawUsage)
+  tracers.count = 0
+  scene.add(tracers)
+  const velocity = V(),
+    forward = V(0, 0, 1)
+  const streaks = [0xffc05b, 0xffef9e, 0xff7932, 0x90faff]
+  function reset() {
+    particles.length = chips.length = tracers.count = flash.intensity = 0
+    for (const pool of [...clouds, splinters, sparks]) pool.count = 0
+  }
   function update(dt, w) {
+    flash.visible = settings.quality > 0
+    flash.intensity *= Math.exp(-dt * 14)
     updateFragments(dt)
     for (const mesh of clouds) mesh.count = 0
     for (let i = particles.length - 1; i >= 0; i--) {
@@ -287,21 +315,30 @@ export function effects(scene, settings) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
     }
-    for (let i = 0; i < Math.max(rounds.length, w.shots.length); i++) {
-      const b = w.shots[i]
-      if (!rounds[i]) {
-        const m = new T.Mesh(geo, mat)
-        rounds.push(m)
-        scene.add(m)
+    tracers.count = 0
+    for (const b of w.shots) {
+      if (tracers.count >= 256) break
+      velocity.set(b.vx, b.vy, b.vz)
+      const speed = velocity.length()
+      velocity.normalize()
+      const tail = Math.min([2.6, 5.2, 1.7, 8][b.kind], speed * Math.max(0, 3.6 - b.life))
+      const size = [0.084, 0.041, 0.134, 0.059][b.kind]
+      transform.position.set(b.x, b.y, b.z).addScaledVector(velocity, -tail * 0.5)
+      transform.quaternion.setFromUnitVectors(forward, velocity)
+      transform.scale.set(size, size, tail * 0.5 + size)
+      transform.updateMatrix()
+      tracers.setMatrixAt(tracers.count, transform.matrix)
+      tracers.setColorAt(tracers.count++, tint.set(streaks[b.kind]))
+      if (b.kind === 2) puff(transform.position, V(0, 0.4, 0), 0xe3d6c7, 0.45, 1, 0.64)
+    }
+    tracers.visible = tracers.count > 0
+    if (tracers.visible) {
+      for (const attr of [tracers.instanceMatrix, tracers.instanceColor]) {
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0, tracers.count * attr.itemSize)
+        attr.needsUpdate = true
       }
-      const m = rounds[i]
-      m.visible = !!b
-      if (!b) continue
-      m.position.set(b.x, b.y, b.z)
-      m.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz)
-      m.scale.z = b.kind === 1 ? 9 : 4
-      if (b.kind === 2) puff(m.position, V(0, 0.4, 0), 0xe3d6c7, 0.45, 1, 0.64)
     }
   }
-  return { unlock, sound, ambience, step, spray, smoke, blast, burst, fragments, update }
+  return { reset, unlock, sound, ambience, step, spray, smoke, blast, burst, fragments, update }
 }

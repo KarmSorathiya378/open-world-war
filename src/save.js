@@ -19,6 +19,7 @@ export function preferences(raw) {
     sensitivity: 1,
     steady: false,
     adaptive: true,
+    cap: 0,
   }
   let data
   try {
@@ -28,6 +29,7 @@ export function preferences(raw) {
   }
   if (!data) return state
   if ([0, 1, 2].includes(data.quality)) state.quality = data.quality
+  if ([0, 30, 60].includes(data.cap)) state.cap = data.cap
   if (sensitivities.includes(data.sensitivity)) state.sensitivity = data.sensitivity
   if (dayModes.includes(data.daytime)) state.daytime = data.daytime
   if (data.sunset === true) state.daytime = 'sunset'
@@ -101,6 +103,7 @@ export function restore(raw) {
   const w = data.world
   if (
     !w ||
+    w.drill ||
     w.multiplayer ||
     w.lobby ||
     w.duel ||

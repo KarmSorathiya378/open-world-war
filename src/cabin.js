@@ -426,7 +426,18 @@ export class Cabin {
     this.root.add(this.light)
     this.root.visible = false
   }
-  show(camera, p, people, me, view, angle, pitch, time, dt) {
+  reset() {
+    this.boom = 0
+    this.side = 0
+    this.pace = 0
+    this.roll = 0
+    this.walkBob = 0
+    for (const model of this.people.values()) {
+      model.stride = model.phase = model.lean = model.load = 0
+      model.faceAngle = null
+    }
+  }
+  show(camera, p, people, me, view, angle, pitch, time, dt, shoulder = 1, steady = false) {
     const g = this.root,
       sz = scale(p),
       walk = me.seat === 'walk',
@@ -449,8 +460,12 @@ export class Cabin {
     wheel.userData.needles.forEach((needle, i) => (needle.rotation.z = 2.25 - 4.5 * clamp(readings[i])))
     wheel.rotation.z = mix(wheel.rotation.z, -p.turn * 0.64, 1 - Math.exp(-dt * 7))
     const sway = Math.min(1, Math.abs(p.vel) * 0.25)
-    g.position.set(p.x, deck(p) + 0.23 + 0.047 * sway * Math.sin(time * 5), p.z)
-    g.rotation.set(0, -p.yaw, -0.018 * p.turn, 'YXZ')
+    const damping = 1 - Math.exp(-dt * 9)
+    this.pace = mix(this.pace ?? p.vel, p.vel, damping)
+    this.roll = mix(this.roll ?? 0, -0.021 * p.turn, damping)
+    const lurch = clamp((this.pace - p.vel) * 0.012, -0.045, 0.045)
+    g.position.set(p.x, deck(p) + 0.23 + (steady ? 0 : 0.047 * sway * Math.sin(time * 5)), p.z)
+    g.rotation.set(steady ? 0 : lurch, -p.yaw, steady ? 0 : this.roll, 'YXZ')
     for (const [id, model] of this.people) {
       if (people.some((u) => u.id === id)) continue
       model.shadow.removeFromParent()
@@ -487,24 +502,36 @@ export class Cabin {
       const pilotZ = u.seat === 'helm' ? -1.55 * sz + 0.79 : u.z * sz
       const floor = Math.abs(u.x * sz) < 1.04 && Math.abs(pilotZ) < 1.64 * sz ? 0.081 : 0
       model.lean = mix(model.lean, clamp(vx * sz * 0.052, -0.15, 0.15), 1 - Math.exp(-14 * dt))
+      // Brace against braking and lateral acceleration. The head counterbalances the coat.
+      model.load = mix(
+        model.load ?? 0,
+        clamp((u.walking ? vz * sz * 0.045 : 0) + lurch, -0.19, 0.19),
+        damping,
+      )
+      const support = Math.sin(cycle) * stride
+      const shift = 0.024 * support + 0.038 * model.lean
       const pelvis =
         floor - 0.026 - 0.078 * stride + breathe + 0.045 * stride * Math.abs(Math.sin(cycle))
-      model.body.position.set(u.x * sz, pelvis, pilotZ)
+      model.body.position.set(
+        u.x * sz + Math.cos(face) * shift,
+        pelvis,
+        pilotZ + Math.sin(face) * shift,
+      )
       model.shadow.position.set(u.x * sz, floor + 0.012, pilotZ)
       model.shadow.visible = model.body.visible
       model.body.rotation.set(
-        -0.073 * stride + recoil * 0.042,
+        -model.load * 0.62 + recoil * 0.042,
         -face + 0.055 * stride * Math.sin(cycle),
         -0.028 * stride * Math.sin(cycle) - 0.26 * model.lean,
         'YXZ',
       )
       model.head.rotation.set(
-        0.026 * Math.sin(time * 2) + recoil * 0.11,
+        0.026 * Math.sin(time * 2) + recoil * 0.11 + model.load * 0.42,
         clamp(-turn, -0.58, 0.58) + 0.055 * Math.sin(time * 1.24 + u.id),
         model.lean * 0.34,
       )
       model.scarf.rotation.set(
-        -0.48 - 0.72 * stride - 0.12 * Math.cos(time * 6),
+        -0.48 - 0.72 * stride - 0.12 * Math.cos(time * 6) + 0.12 * support - 2 * lurch,
         0.09 * Math.sin(cycle),
         -0.61 - 0.2 * stride,
       )
@@ -520,7 +547,7 @@ export class Cabin {
           leg,
           knee,
           V(
-            0.121 * s + (extension * vx) / length,
+            0.121 * s - shift + (extension * vx) / length,
             floor + 0.048 - pelvis + lift,
             (-extension * vz) / length,
           ),
@@ -528,9 +555,13 @@ export class Cabin {
           0.418,
         )
         sole.quaternion.copy(leg.quaternion).multiply(knee.quaternion).invert()
-        sole.rotateX(0.28 * lift)
+        sole.rotateX(0.8 * lift + model.load * 0.62)
         if (u.seat === 'walk') {
-          arm.rotation.set(-0.48 * s * stride * Math.sin(cycle) - 0.115, 0, s * (0.105 + 0.09 * stride))
+          arm.rotation.set(
+            (-0.51 * s * stride * Math.sin(cycle) * vz) / length - 0.115,
+            0,
+            s * (0.105 + 0.09 * stride) + (0.18 * support * vx) / length,
+          )
           elbow.rotation.set(0.29 + 0.61 * stride, 0, 0)
         } else {
           const angle = wheel.rotation.z
@@ -546,6 +577,15 @@ export class Cabin {
     const x = me.x * sz,
       z = me.z * sz
     const facing = V(Math.sin(angle), 0, -Math.cos(angle))
+    const self = this.people.get(me.id)
+    this.walkBob = steady
+      ? 0
+      : mix(
+          this.walkBob ?? 0,
+          self.stride * 0.024 * Math.cos(self.phase * 4 * Math.PI),
+          1 - Math.exp(-dt * 24),
+        )
+    this.side = mix(this.side || 0, shoulder, 1 - Math.exp(-dt * 11))
     let eye, aim
     if (third) {
       const back = facing.clone().multiplyScalar(-1)
@@ -560,17 +600,28 @@ export class Cabin {
       eye = V(x, 2.27 + pitch * 0.1, z).addScaledVector(back, this.boom)
       // Shoulder offset is limited by interior clearance, even at the aft shelves.
       const side = V(Math.cos(angle), 0, Math.sin(angle))
-      eye.addScaledVector(side, Math.min(0.34, 0.17 * this.boom))
+      eye.addScaledVector(side, this.side * Math.min(0.34, 0.17 * this.boom))
       eye.x = clamp(eye.x, -2.09 * sz, 2.09 * sz)
       eye.z = clamp(eye.z, -2.2 * sz, 2.2 * sz)
       aim = V(x, 1.08 + pitch, z).addScaledVector(facing, 0.93)
-      aim.addScaledVector(side, 0.31)
-      if (this.boom < 1.03) {
+      aim.addScaledVector(side, this.side * 0.31)
+      eye.y += this.walkBob * 0.6
+      // Intersect the shoulder ray with the solid walls either side of the hatch.
+      const span = eye.z - z
+      if (Math.abs(span) > 0.001) {
+        const f = (0.62 * sz - z) / span
+        if (f > 0 && f < 1 && Math.abs(x + (eye.x - x) * f) > 2.18 * sz - 1.27) {
+          const reach = Math.max(0, f - 0.2 / Math.abs(span))
+          eye.x = x + (eye.x - x) * reach
+          eye.z = z + span * reach
+        }
+      }
+      if (Math.hypot(eye.x - x, eye.z - z) < 1.03) {
         this.people.get(me.id).body.visible = false
         this.people.get(me.id).shadow.visible = false
       }
     } else {
-      eye = V(x, walk ? 1.72 : 1.695, walk ? z : -1.55 * sz + 1.15)
+      eye = V(x, walk ? 1.72 + this.walkBob : 1.695, walk ? z : -1.55 * sz + 1.15)
       aim = eye.clone().add(facing)
       aim.y += Math.tan(clamp(pitch - (walk ? 0 : 0.144), -0.95, 0.85))
     }

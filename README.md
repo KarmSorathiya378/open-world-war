@@ -2,6 +2,22 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
+## Version 0.12 · How to test the desktop build
+
+1. Extract the entire x64 archive. Start **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Select **Solo → Kestrel → Gunnery range**. This opens a separate practice session and preserves your saved expedition.
+2. Watch the Ironcrest cross the road. Hold the **right mouse button** and drag to aim. Scroll to zoom. A mint diamond estimates where the moving target will be. Line up the crosshair and **left-click**. Watch the magazine, hit count and damage. The target comes back after a kill. **R** reloads. **G** restarts the range and restores your starting supplies.
+3. Press **Q** in the sight to switch the gyro on. Turn with **A/D** and check that the sight keeps its compass bearing. Side guns still have mechanical limits. The gyro starts on for a dedicated gunner and off for the driver.
+4. Press **C** to leave the sight. Drive over a bank with **WASD** and brake with **X** halfway through a step. Press **F** to walk inside, **Q** to swap shoulders and **V** for first person. **E** takes a nearby free station. To leave practice, exit the sight and use **Esc → Leave range**.
+5. For a saved game, select **Continue saved expedition** or **Start expedition**. When a rival lands a hit, a short amber arc points toward the incoming fire. In Duo, try swapping stations while the driver is turning. A seat change clears the previous station’s held inputs.
+
+![Practice with a moving Ironcrest in the gunnery range](docs/gunnery-range.jpg)
+
+### PC and laptop settings
+
+Start with **Low** and **Auto res** on for integrated graphics. Open **Esc → Display** and click **FPS · Auto** to cycle through 60, 30 and the display rate. A 30 FPS limit can reduce battery use. For a faster PC try **Balanced** first, then **High** for live reflections and film effects. **F3** toggles the frame-time readout. **Camera shake → Off** removes cabin bob, banking, recoil movement and zoom easing.
+
+The siege cannon, rotary gun and rail cannon now use gravity. The sight compensates elevation for the selected distance. Rockets maintain their line under thrust. The lead guide accounts for travel time and terrain height. It assumes the target keeps its speed and heading. The shooter still controls the aim.
+
 ## Version 0.11 · Gunners and crew
 
 - **Drive over a ridge.** Watch the suspension lean into the grade and the pistons extend as each foot reaches for the ground. The chase camera follows turns and moves closer near rooftops. Set **Esc → Camera shake → Off** for a steady view.
@@ -41,7 +57,7 @@ Open **B → Paint** to rotate the house and preview all eight roof and trim cho
 
 For a steady approach, ease off the throttle and use **X** to stop and center the steering. Turning now builds gradually, so a short press makes a fine correction. Use **Esc** to adjust look sensitivity and camera shake. When refitting guns, the ammunition, reload and firing cooldown travel with the module. A gun moved into storage returns its loaded rounds to reserve.
 
-Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.11 is a desktop test build.
+Read the [master brief, art direction and 38 feature prompts](docs/PROMPTS.md) and the [production plan and test record](docs/PRODUCTION.md). These describe future work alongside the current game. Version 0.12 is a desktop test build.
 
 ## The painted valley
 
@@ -195,6 +211,8 @@ The four dashboard gauges show speed, leg extension, hull integrity and ammuniti
 | B | Workshop |
 | M | Valley map and village waypoints |
 | H | Hide or show the HUD |
+| Q | Toggle gun gyro in the sight or swap shoulders while walking |
+| G | Reset the gunnery range |
 | F3 | Show frame times and rendering statistics |
 | Esc | Settings, controls or back |
 

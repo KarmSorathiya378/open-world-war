@@ -8,8 +8,8 @@ const oak = 0x773c27,
   brass = 0xf39c36,
   sides = [-1, 1]
 
-function cottage(roof, shutters, plaster) {
-  const { box, cyl, finish } = kit()
+function cottage(roof, shutters, plaster, distant = false) {
+  const { box, cyl, finish } = kit(distant)
   box(plaster, 0, 0.89, 0, 5.83, 4.94, 6.59)
   box(0x633e2a, 0, 0.29, 0, 6, 0.46, 6.73)
   box(trim, 0, 3.17, 0, 6.28, 0.25, 6.86)
@@ -45,9 +45,9 @@ function cottage(roof, shutters, plaster) {
   return finish(new T.Group())
 }
 
-function tower() {
+function tower(distant = false) {
   const group = new T.Group()
-  const { box, cyl, finish } = kit()
+  const { box, cyl, finish } = kit(distant)
   function shell(radius, base, h, y, map, normalMap, color) {
     const geo = new T.CylinderGeometry(radius, base, h, 20)
     const uv = geo.attributes.uv
@@ -97,8 +97,8 @@ function tower() {
   return finish(group)
 }
 
-function sails() {
-  const { box, cyl, finish } = kit()
+function sails(distant = false) {
+  const { box, cyl, finish } = kit(distant)
   for (let j = 0; j < 4; j++) {
     const a = (j * Math.PI) / 2,
       c = Math.cos(a),
@@ -123,13 +123,16 @@ function sails() {
 
 // Build each design once. Distant groups are culled as a whole, including their shadow casters.
 export function villages(scene, shade) {
-  const homes = [
-    cottage(0x8d3d28, 0x53665f, 0xe2bc89),
-    cottage(0x405968, 0x8e452e, 0xe7d7b6),
-    cottage(0x627361, 0x775434, 0xf2cd95),
-  ]
-  const mill = tower(),
-    blades = sails()
+  function templates(far) {
+    const homes = [
+      cottage(0x8d3d28, 0x53665f, 0xe2bc89, far),
+      cottage(0x405968, 0x8e452e, 0xe7d7b6, far),
+      cottage(0x627361, 0x775434, 0xf2cd95, far),
+    ]
+    return { homes, mill: tower(far), blades: sails(far) }
+  }
+  const { homes, mill, blades } = templates(false),
+    far = templates(true)
   const sites = []
   for (const [i, [x, z]] of millSites.entries()) {
     const y = height(x, z)
@@ -147,18 +150,38 @@ export function villages(scene, shade) {
       const h = height(x + dx, z + dz)
       if (h < 0.4) continue
       const home = homes[(j + i) % homes.length].clone()
+      home.userData.palette = (j + i) % homes.length
       home.position.set(dx, h - y, dz)
       home.rotation.y = -0.5 * Math.PI * ((i + j) % 3)
       site.add(home)
       shade(x + dx, z + dz, 7, 0.73)
     }
     scene.add(site)
-    sites.push({ site, rotor })
+    const simple = far.mill.clone(),
+      fan = far.blades.clone()
+    fan.position.copy(rotor.position)
+    simple.add(fan)
+    const close = site.children.slice()
+    const distant = close.map((obj, j) => {
+      const model = j === 0 ? simple : far.homes[obj.userData.palette].clone()
+      model.position.copy(obj.position)
+      model.rotation.copy(obj.rotation)
+      return model
+    })
+    sites.push({ site, close, distant, rotor, fan, far: false })
   }
-  return (p, time) => {
-    for (const [i, { site, rotor }] of sites.entries()) {
-      site.visible = Math.hypot(site.position.x - p.x, site.position.z - p.z) < 550
-      if (site.visible) rotor.rotation.z = time * (0.32 + 0.05 * Math.sin(i)) + i * 1.19
+  return (p, time, detail = 180) => {
+    for (const [i, state] of sites.entries()) {
+      const { site, rotor, fan } = state
+      const d = Math.hypot(site.position.x - p.x, site.position.z - p.z)
+      site.visible = d < 550
+      if (!site.visible) continue
+      const distant = d > detail - (state.far ? 14 : 0)
+      if (state.far !== distant) {
+        state.far = distant
+        site.clear().add(...(distant ? state.distant : state.close))
+      }
+      rotor.rotation.z = fan.rotation.z = time * (0.32 + 0.05 * Math.sin(i)) + i * 1.19
     }
   }
 }

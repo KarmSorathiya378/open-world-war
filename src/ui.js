@@ -134,6 +134,8 @@ const controls = [
   ['Y', 'Hold to view nearby stalls'],
   ['M', 'Expand terrain map'],
   ['H', 'Hide or show HUD'],
+  ['Q', 'Sight gyro / swap shoulder'],
+  ['G', 'Reset gunnery range'],
   ['F3', 'Performance readings'],
   ['Esc', 'Settings / resume'],
 ]
@@ -147,7 +149,7 @@ export function makeUI(api) {
  <section class="lowerleft"><button id="radar" data-do="map" title="Valley map (M)"><canvas id="mini" width="368" height="368"></canvas><b id="north">N</b><kbd>M</kbd></button>
  <div id="condition"><div class="line">${ic(Shield, 18)}<strong>Hull integrity</strong><span id="hp"></span></div><div class="bar"><div id="health"></div></div>
  <div class="motion"><span id="state"></span><span id="speed"></span></div></div></section>
- <section class="arsenal"><div id="title"></div><div id="slots"></div></section>
+ <section class="arsenal"><div id="practice-hint" hidden>Right-drag to aim · Click to fire · Q gyro · G reset · C sight</div><div id="title"></div><div id="slots"></div></section>
  <div id="prompts"></div><section class="stations"><button data-do="view">${ic(ShipWheel, 17)} <span id="station-view">Wheelhouse</span><kbd>V</kbd></button><button data-do="walk">${ic(Footprints, 16)} <span id="station-walk">Walk inside</span><kbd>F</kbd></button><button data-do="magazine" title="Lodge chest (I)" aria-label="Lodge chest">${ic(Backpack, 17)}</button><button data-do="pantry" title="Pantry (P)" aria-label="Pantry">${ic(Apple, 17)}</button></section><section class="actions"><div class="hints">${hints.map(([k, v]) => `<div><span ${k === 'Space' ? 'id="sit"' : ''}>${v}</span><kbd>${k}</kbd></div>`).join('')}</div>
  <button data-do="workshop" class="primary">${ic(Hammer)} Workshop <kbd>B</kbd></button></section>
  <section id="versus" hidden><span id="rival"></span><div><i id="rival-hp"></i></div></section><div id="countdown" hidden></div>
@@ -424,10 +426,10 @@ export function makeUI(api) {
    ${w.multiplayer ? '<article><strong>Time and weather</strong>Shared across the room</article>' : choices('daytime', dayModes, 'Time of day') + choices('weather', weatherModes, 'Weather')}
    <article><strong>Look sensitivity</strong><div class="segments">${sensitivities.map((v, i) => button('sensitivity ' + v, ['Low', 'Normal', 'High'][i], 'aria-pressed="' + (v === settings.sensitivity) + '" class="' + (v === settings.sensitivity ? 'selected' : '') + '"')).join('')}</div></article>
    <article><strong>Camera shake</strong>${button('steady', settings.steady ? 'Off' : 'On', 'aria-pressed="' + !settings.steady + '"')}</article>
-   <article><strong>Display</strong><div class="segments">${w.multiplayer ? '' : '<button data-command="export">Export solo save</button>'}${button('fullscreen', ic(Maximize) + ' Fullscreen')}</div></article>
+   <article><strong>Display</strong><div class="segments">${w.multiplayer || w.drill ? '' : '<button data-command="export">Export solo save</button>'}${button('cap', settings.cap ? settings.cap + ' FPS' : 'FPS · Auto', 'title="Cycle frame limit between display rate, 60 and 30"')}${button('fullscreen', ic(Maximize) + ' Fullscreen')}</div></article>
    <article><strong>How to play</strong>${button('controls', ic(Keyboard) + ' Controls')}</article>
-   ${w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this device.</p>'}
-   ${button(w.multiplayer ? 'leave' : 'confirm', w.multiplayer ? 'Return to solo' : 'Restart expedition')}
+   ${w.drill ? '<p>Practice progress is temporary. Your solo expedition is safe.</p>' : w.multiplayer ? '<p>The expedition keeps running while settings are open.</p>' : '<p>Cycle runs a full day in 12 minutes. Auto changes the weather as you travel. Solo progress saves on this device.</p>'}
+   ${button(w.drill || w.multiplayer ? 'leave' : 'confirm', w.drill ? 'Leave range' : w.multiplayer ? 'Return to solo' : 'Restart expedition')}
    ${button('close', 'Resume', 'class="primary"')}`
     }
     if (panel === 'controls') {
@@ -537,6 +539,10 @@ export function makeUI(api) {
           : a
       api.apply()
       render()
+    } else if (op === 'cap') {
+      settings.cap = settings.cap === 0 ? 60 : settings.cap === 60 ? 30 : 0
+      api.apply()
+      render()
     } else if (op === 'fullscreen') {
       if (document.fullscreenElement) document.exitFullscreen()
       else document.documentElement.requestFullscreen().catch(() => toast('Fullscreen unavailable'))
@@ -641,13 +647,16 @@ export function makeUI(api) {
       $('rival-hp').style.width = (enemy.hp / hull(enemy)) * 100 + '%'
       $('countdown').textContent = 'Crew duel begins in ' + w.duel.countdown
     }
-    $('location').textContent = loc
-    $('conditions').textContent = describeClimate(api.state().climate)
-    $('mode').textContent = w.multiplayer
-      ? w.crew
-        ? (crew[0] === you ? 'Leader' : 'Member') + ' · ' + crew.length + ' aboard'
-        : 'Battle · ' + room
-      : p.kills + ' / ' + (w.actors.length - 1) + ' rivals'
+    $('practice-hint').hidden = !w.drill || view !== 'outside' || you.seat !== 'helm'
+    $('location').textContent = w.drill ? 'Gunnery range' : loc
+    $('conditions').textContent = w.drill ? '' : describeClimate(api.state().climate)
+    $('mode').textContent = w.drill
+      ? w.drill.hits + ' / ' + w.drill.shots + ' hits · ' + w.drill.damage + ' damage'
+      : w.multiplayer
+        ? w.crew
+          ? (crew[0] === you ? 'Leader' : 'Member') + ' · ' + crew.length + ' aboard'
+          : 'Battle · ' + room
+        : p.kills + ' / ' + (w.actors.length - 1) + ' rivals'
     const onFoot = you.seat === 'walk',
       near = onFoot ? nearby(you) : null
     hud.classList.toggle('inside', view !== 'outside')

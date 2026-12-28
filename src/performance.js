@@ -80,3 +80,24 @@ export function diagnostics(renderer) {
     },
   }
 }
+
+// Retain fractional time across a missed vsync. A 60 FPS cap on a 144 Hz
+// display must alternate intervals instead of falling to a fixed 48 FPS.
+export function cadence() {
+  let due = 0,
+    limit
+  return (now, cap) => {
+    if (!cap) {
+      limit = 0
+      return true
+    }
+    const tick = 1000 / cap
+    if (limit !== cap || now - due > tick) {
+      limit = cap
+      due = now
+    }
+    if (now + 0.6 < due) return false
+    due += tick
+    return true
+  }
+}

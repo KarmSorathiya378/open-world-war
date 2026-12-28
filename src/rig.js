@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { paints } from './dispatch.js'
 import { pennant } from './pennant.js'
 import { maps, V } from './environment.js'
-import { height, offset, ease, mix } from './land.js'
+import { height, offset, ease, mix, clamp, wrap } from './land.js'
 import { slots, deck, materials, scale, classes, guns } from './game.js'
 
 const metal = 0x384674,
@@ -901,38 +901,63 @@ export class Rig {
       )
       this.turrets[i].translateZ(recoil)
     }
+    this.body.updateWorldMatrix(true, false)
     for (const leg of this.legs) {
       const { s, f, hip, knee, pad } = leg
       const target = offset(p, scale(p) * s * (2.73 + 1.65 * lift), scale(p) * f * (2.23 + 0.84 * lift))
-      let phase = (this.phase + (s * f > 0 ? 0.5 : 0)) % 1
-      if (!leg.anchor || Math.hypot(leg.anchor.x - target.x, leg.anchor.z - target.z) > 7) {
+      const phase = (this.phase + (s * f > 0 ? 0.5 : 0)) % 1
+      const error = leg.anchor ? Math.hypot(leg.anchor.x - target.x, leg.anchor.z - target.z) : Infinity
+      if (error > 10 || lift < 1) {
         leg.anchor = V(target.x, height(target.x, target.z), target.z)
+        leg.start = null
+        leg.rest = null
+        leg.yaw = p.yaw
       }
       const foot = leg.anchor.clone()
-      if (phase < 0.49 && pace > 0.055 && lift === 1) {
+      const standing = pace < 0.055 && lift === 1
+      // When braking, finish the step from its actual mid-air position.
+      // Do not snap the ankle to the old prediction or slide a planted foot.
+      if (standing && leg.start) {
+        const from = pad.position.clone()
+        const goal = from.clone()
+        goal.y = height(goal.x, goal.z)
+        leg.rest = { from, goal, t: 0 }
+        leg.start = null
+      }
+      if (leg.rest) {
+        const r = leg.rest
+        r.t = Math.min(1, r.t + dt * 5.8)
+        foot.lerpVectors(r.from, r.goal, ease(0, 1, r.t))
+        if (r.t === 1) {
+          leg.anchor.copy(foot)
+          leg.rest = null
+          if (stomp && r.from.y - r.goal.y > 0.08) stomp(foot)
+        }
+      } else if (!standing && phase < 0.49 && lift === 1) {
         if (!leg.start) {
           leg.start = foot.clone()
           const future = offset(
-            { ...p, yaw: p.yaw + p.turn * nextStrike },
+            { x: p.x, z: p.z, yaw: p.yaw + p.turn * nextStrike },
             scale(p) * s * 4.38,
             scale(p) * f * 3.07 - p.vel * nextStrike,
           )
           leg.goal = V(future.x, height(future.x, future.z), future.z)
+          leg.startYaw = leg.yaw
+          leg.goalYaw = p.yaw + p.turn * nextStrike
+          leg.startPhase = phase
         }
-        foot.lerpVectors(leg.start, leg.goal, ease(0, 0.49, phase))
-        const arc = Math.sin((phase * Math.PI) / 0.49)
+        const t = clamp((phase - leg.startPhase) / Math.max(0.08, 0.49 - leg.startPhase))
+        const smooth = ease(0, 1, t)
+        foot.lerpVectors(leg.start, leg.goal, smooth)
+        leg.yaw = leg.startYaw + wrap(leg.goalYaw - leg.startYaw) * smooth
+        const arc = Math.sin(t * Math.PI)
         foot.y = Math.max(height(foot.x, foot.z), foot.y) + arc * (0.52 + 0.4 * pace)
-      } else {
-        if (leg.start) {
-          leg.anchor.copy(leg.goal)
-          foot.copy(leg.goal)
-          leg.start = null
-          if (stomp) stomp(foot)
-        }
-        if (pace < 0.055 || lift < 1) {
-          leg.anchor.lerp(V(target.x, height(target.x, target.z), target.z), 1 - Math.exp(-dt * 6))
-          foot.copy(leg.anchor)
-        }
+      } else if (leg.start) {
+        leg.anchor.copy(leg.goal)
+        foot.copy(leg.goal)
+        leg.yaw = leg.goalYaw
+        leg.start = null
+        if (stomp) stomp(foot)
       }
       pad.position.copy(foot)
       // Pitch each foot to the terrain and keep its ankle above the tilted pad.
@@ -942,8 +967,8 @@ export class Rig {
         height(foot.x, foot.z - 0.64) - height(foot.x, foot.z + 0.64),
       ).normalize()
       pad.quaternion.setFromUnitVectors(up, slope)
-      pad.rotateY(-p.yaw)
-      hip.position.copy(this.body.localToWorld(V(s * 2.95, -0.4, f * 2.31)))
+      pad.rotateY(-leg.yaw)
+      hip.position.set(s * 2.95, -0.4, f * 2.31).applyMatrix4(this.body.matrixWorld)
       const ankle = foot.clone().addScaledVector(slope, 0.79)
       const mid = ankle.clone().lerp(hip.position, 0.5)
       // Solve the outer knee on the plane through the socket and planted ankle.

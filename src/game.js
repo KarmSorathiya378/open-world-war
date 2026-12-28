@@ -13,7 +13,7 @@ import {
   offset,
 } from './land.js'
 
-import { clearPath, crossHull } from './aim.js'
+import { clearPath, crossHull, flightTime, openArc, obstruction } from './aim.js'
 import { paints, unlocked, dispatch, arrive } from './dispatch.js'
 import { trade, owned, gold } from './trade.js'
 import { villages } from './routes.js'
@@ -25,6 +25,7 @@ export const guns = [
     clip: 5,
     reload: 3.4,
     speed: 118,
+    gravity: 9.81,
     splash: 3.8,
     pierce: 0.32,
   },
@@ -35,6 +36,7 @@ export const guns = [
     clip: 60,
     reload: 3,
     speed: 235,
+    gravity: 9.81,
     splash: 0,
     pierce: 0,
   },
@@ -45,6 +47,7 @@ export const guns = [
     clip: 6,
     reload: 4.8,
     speed: 78,
+    gravity: 0,
     splash: 7,
     pierce: 0.15,
   },
@@ -55,6 +58,7 @@ export const guns = [
     clip: 3,
     reload: 4,
     speed: 320,
+    gravity: 9.81,
     splash: 0,
     pierce: 0.76,
   },
@@ -135,12 +139,20 @@ export function muzzle(p, slot = p.slot) {
 // broadside guns converge down the road without traversing through the cabin.
 export function firingSolution(p, slot, point) {
   const origin = muzzle(p, slot)
-  let aim = p.yaw,
+  const gun = guns[p.weapons[slot]]
+  let time = 0,
+    aim = p.yaw,
     pitch = 0,
     blockedArc = false
   if ([point.x, point.y, point.z].every(Number.isFinite)) {
     aim = heading(origin, point)
-    pitch = clamp(Math.atan2(point.y - origin.y, Math.max(0.01, distance(origin, point))), -1.25, 1.2)
+    time = flightTime(origin, point, gun.speed, gun.gravity)
+    const rise = time <= 3.6 ? 0.5 * gun.gravity * time * time : 0
+    pitch = clamp(
+      Math.atan2(point.y + rise - origin.y, Math.max(0.01, distance(origin, point))),
+      -1.25,
+      1.2,
+    )
     if (slot !== 0) {
       const beam = p.yaw + ((slot === 1 ? 1 : -1) * Math.PI) / 2
       const relative = wrap(aim - beam),
@@ -149,7 +161,7 @@ export function firingSolution(p, slot, point) {
       aim = wrap(beam + clamp(relative, -limit, limit))
     }
   }
-  return { origin, aim, pitch, blockedArc }
+  return { origin, aim, pitch, blockedArc, time }
 }
 export function actor(id, x = 0, z = 0, bot = false) {
   return {
@@ -386,7 +398,49 @@ function passable(w, p, angle, range) {
   }
   return true
 }
+// Only search when local probes have failed to make forward progress.
+// Keep the search local and bounded, even if several rivals are chasing.
+function detour(p, goal) {
+  const pending = [{ x: p.x, z: p.z, cost: 0, rank: 0 }],
+    seen = new Set([0])
+  const initial = distance(p, goal),
+    pad = 3.05 * scale(p) + 0.42
+  const free = (x, z) =>
+    Math.hypot(x, z) < radius - 1 && height(x, z) > -0.39 && !blocked({ x, z }, pad)
+  for (let n = 0; pending.length && n < 72; n++) {
+    let i = 0
+    for (let j = 1; j < pending.length; j++) if (pending[j].rank < pending[i].rank) i = j
+    const node = pending.splice(i, 1)[0]
+    if (distance(node, goal) < Math.max(14, initial - 17) && node.parent) {
+      const route = []
+      for (let a = node; a.parent; a = a.parent) route.push({ x: a.x, z: a.z })
+      return route
+    }
+    for (let dx = -6; dx <= 6; dx += 6)
+      for (let dz = -6; dz <= 6; dz += 6) {
+        const x = node.x + dx,
+          z = node.z + dz
+        const key = Math.round(x - p.x) * 512 + Math.round(z - p.z)
+        if (seen.has(key) || !free(x, z)) continue
+        if (!free(node.x + dx * 0.5, node.z + dz * 0.5)) continue
+        seen.add(key)
+        const cost = node.cost + Math.hypot(dx, dz)
+        pending.push({
+          x,
+          z,
+          cost,
+          parent: node,
+          rank: cost * 0.74 + Math.hypot(x - goal.x, z - goal.z),
+        })
+      }
+  }
+  return []
+}
 function ai(w, p, dt) {
+  if (w.drill) {
+    if (Math.abs(p.x) > 11) w.drill.direction = -Math.sign(p.x)
+    return { go: 0.92 * w.drill.direction }
+  }
   let u,
     d = Infinity
   p.warning = 0
@@ -409,6 +463,9 @@ function ai(w, p, dt) {
       charge: 0,
       side: p.id % 2 ? 1 : -1,
       retry: 0,
+      route: [],
+      best: d,
+      progress: w.time,
       back: 0,
     }
     pilots.set(p, state)
@@ -420,20 +477,34 @@ function ai(w, p, dt) {
     z: u.z + Math.cos(phase) * 4,
     y: deck(u) + 0.85 + 1.75 * Math.sin(phase * 1.5),
   }
-  const { origin, blockedArc } = firingSolution(p, p.slot, aim)
+  const { origin, blockedArc, time } = firingSolution(p, p.slot, aim)
   if (w.time >= state.probe) {
     state.probe = w.time + 0.2
     state.clear = d < 130 && clearPath(origin, aim)
+    if (d <= 46 && state.clear) {
+      state.route.length = 0
+      state.progress = w.time
+      state.best = d
+    } else if (d < state.best - 1.8) {
+      state.best = d
+      state.progress = w.time
+    } else if (w.time - state.progress > 3.5) {
+      state.route = detour(p, u)
+      state.best = d
+      state.progress = w.time
+    }
+    while (state.route.length && distance(p, state.route.at(-1)) < 2.7) state.route.pop()
     // Take one side of a stall or shoreline until the direct path opens.
     const bearing = t + (!state.clear && d < 45 ? state.side * 1.12 : 0)
-    let route = null
-    for (const delta of [0, 0.58, 1.08, 1.58, -0.58, -1.08, -1.58, 2.12, -2.12]) {
-      const test = bearing + delta * state.side
-      if (passable(w, p, test, 12)) {
-        route = test
-        break
+    let route = state.route.length ? heading(p, state.route.at(-1)) : null
+    if (route === null)
+      for (const delta of [0, 0.58, 1.08, 1.58, -0.58, -1.08, -1.58, 2.12, -2.12]) {
+        const test = bearing + delta * state.side
+        if (passable(w, p, test, 12)) {
+          route = test
+          break
+        }
       }
-    }
     if (route === null && w.time >= state.retry) {
       state.side *= -1
       state.retry = w.time + 1.9
@@ -454,7 +525,10 @@ function ai(w, p, dt) {
     Math.sin(phase * 0.83) > 0.1
   state.charge = ready ? Math.min(0.68, state.charge + dt) : 0
   p.warning = state.charge / 0.68
-  const fire = state.charge >= 0.68 && !p.delays[p.slot] && clearPath(origin, aim)
+  const fire =
+    state.charge >= 0.68 &&
+    !p.delays[p.slot] &&
+    openArc(origin, aim, time, guns[p.weapons[p.slot]].gravity)
   return {
     ...aim,
     turn: clamp(turn * 2, -1, 1),
@@ -479,7 +553,14 @@ function updateWalker(w, p, input, dt) {
     (p.boost ? 1.2 : 1) *
     (1 + 0.15 * p.drive) *
     (p.wear[4] === 100 ? 0.52 : 1)
-  const target = p.braking ? 0 : clamp(go, -1, 1) * speed
+  // Measure over a chassis-length span so small surface bumps don't affect thrust.
+  let throttle = clamp(go, -1, 1)
+  if (mobile && throttle && !p.braking) {
+    const ahead = offset(p, 0, -Math.sign(throttle) * 4)
+    const grade = (height(ahead.x, ahead.z) - height(p.x, p.z)) * 0.25
+    throttle *= clamp(1 - grade * 0.57, 0.71, 1.045)
+  }
+  const target = p.braking ? 0 : throttle * speed
   const response = p.braking ? 12 : p.vel * target < 0 ? 7 : 4
   p.vel = mobile ? mix(p.vel, target, 1 - Math.exp(-dt * response)) : 0
   if (!target && Math.abs(p.vel) < 0.02) p.vel = 0
@@ -536,6 +617,7 @@ function updateWalker(w, p, input, dt) {
         life: 3.6,
         power: powerFor(p, kind) * (p.bot ? 0.29 : 1),
       }
+      if (w.drill) w.drill.shots++
       w.shots.push(shot)
       w.events.push({ type: 'fire', slot: s, ...shot })
       p.delays[s] = g.cycle * (p.bot ? 2.3 : 1)
@@ -578,8 +660,12 @@ function impact(w, b, direct) {
     if (p !== direct && dist >= g.splash) continue
     const part = hitPart(p, b),
       hit = damage(p, part, g, b.power * (p === direct ? 1 : 0.72 * (1 - dist / g.splash)))
+    if (w.drill) {
+      w.drill.hits++
+      w.drill.damage += hit
+    }
     p.attacker = b.owner
-    if (!p.hp && source) {
+    if (!p.hp && source && !w.drill) {
       source.kills++
       source.crowns = gold(source) + 100
       reward(source, [65, 55, 12])
@@ -599,13 +685,23 @@ function impact(w, b, direct) {
   }
 }
 function advance(w, b, dt) {
+  dt = Math.min(dt, b.life)
+  if (dt <= 0) return b.life > 0
   b.life -= dt
-  // Substep fast rounds so even a low frame rate can't skip through a wall.
-  const n = Math.ceil((dt * guns[b.kind].speed) / 1.15)
-  const velocity = Math.hypot(b.vx, b.vy, b.vz)
-  const length = (velocity * dt) / n
-  const ray = { x: b.vx / (velocity || 1), y: b.vy / (velocity || 1), z: b.vz / (velocity || 1) }
+  const gravity = guns[b.kind].gravity
+  const speed = Math.hypot(b.vx, b.vy, b.vz)
+  const n = Math.max(1, Math.ceil((dt * (speed + gravity * dt)) / 1.15)),
+    h = dt / n
+  const ray = {}
   for (let i = 0; i < n; i++) {
+    const vy = b.vy - 0.5 * gravity * h
+    const velocity = Math.hypot(b.vx, vy, b.vz)
+    const length = velocity * h
+    if (!length) continue
+    ray.x = b.vx / velocity
+    ray.y = vy / velocity
+    ray.z = b.vz / velocity
+    b.vy -= gravity * h
     let first = Infinity,
       victim
     for (const p of w.actors) {
@@ -616,25 +712,39 @@ function advance(w, b, dt) {
         victim = p
       }
     }
-    if (victim) {
+    // Resolve the first surface along the shortened segment, including
+    // cover directly in front of a hull at the end of a long frame.
+    const contact = obstruction(b, ray, Math.min(length, first))
+    if (victim || contact !== Infinity) {
+      if (contact <= first) {
+        first = contact
+        victim = undefined
+      }
+
       b.x += ray.x * first
       b.y += ray.y * first
       b.z += ray.z * first
       impact(w, b, victim)
       return false
     }
-    b.x += (b.vx * dt) / n
-    b.y += (b.vy * dt) / n
-    b.z += (b.vz * dt) / n
-    if (b.y <= Math.max(0, height(b.x, b.z)) || blocked(b)) {
-      impact(w, b)
-      return false
-    }
+    b.x += b.vx * h
+    b.y += vy * h
+    b.z += b.vz * h
   }
   return b.life > 0
 }
 export function step(w, inputs, dt) {
   w.time += dt
+  if (w.drill) {
+    const target = w.actors[1]
+    if (!target.hp && w.time - w.drill.down > 1.35) {
+      delete w.drill.down
+      target.hp = 470
+      target.wear.fill(0)
+      target.attacker = 0
+    }
+  }
   for (const p of w.actors) if (p.hp) updateWalker(w, p, p.bot ? ai(w, p, dt) : inputs[p.id] || {}, dt)
   w.shots = w.shots.filter((b) => advance(w, b, dt))
+  if (w.drill && !w.actors[1].hp) w.drill.down ??= w.time
 }

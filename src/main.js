@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { clearPath, crossHull, intercept, obstruction, sightTrack } from './aim.js'
-import { bufferRatio, diagnostics, governor } from './performance.js'
+import { clearPath, crossHull, intercept, obstruction, openArc, sightTrack } from './aim.js'
+import { bufferRatio, diagnostics, governor, cadence } from './performance.js'
 import { film } from './film.js'
 import { landscape, V } from './environment.js'
 import { Rig, kit, weatherSurfaces } from './rig.js'
@@ -20,7 +20,7 @@ import {
   scale,
   hull,
 } from './game.js'
-import { expedition, slotFor, person, crewInput, doJob, nearby } from './crew.js'
+import { expedition, practice, slotFor, person, crewInput, doJob, nearby } from './crew.js'
 import { dispatchMenu } from './launch.js'
 import { Cabin } from './cabin.js'
 import { createMarkets } from './market-scene.js'
@@ -31,7 +31,7 @@ import { saveKey, settingsKey, checkpoint, restore, preferences } from './save.j
 import { payout } from './dispatch.js'
 import { paintStudio } from './studio.js'
 import { goods } from './trade.js'
-import { height, clamp, wrap, distance, radius, blocked, marketNear, markets } from './land.js'
+import { height, clamp, wrap, heading, distance, radius, blocked, marketNear, markets } from './land.js'
 import { makeUI } from './ui.js'
 import { effects } from './effects.js'
 import { MotionBuffer } from './motion.js'
@@ -70,10 +70,12 @@ const keys = new Set(),
   cursor = new T.Vector2()
 const ray = new T.Raycaster(),
   center = new T.Vector2()
+const shouldRender = cadence()
 const monitor = diagnostics(renderer),
   budget = governor()
 let factor = 1,
   lastQuality = -1,
+  lastCap,
   lastAdaptive,
   orbitGoal = 0,
   roll = 0,
@@ -91,6 +93,9 @@ let paused = false,
   pointer = null,
   drag = false,
   fire = false,
+  gyro = false,
+  previousYaw = 0,
+  shoulder = 1,
   sight = false,
   off = -0.5,
   dir = -0.5,
@@ -99,6 +104,7 @@ let paused = false,
   targetRange = 31,
   cameraReach = 1,
   cameraFloor = null,
+  zoomGoal = 43,
   sightZoom = 43,
   sightPitch = -0.075
 let last = performance.now(),
@@ -146,7 +152,7 @@ try {
 solo = w
 function save() {
   try {
-    if (!w.multiplayer && !choosing && !damaged) {
+    if (!w.multiplayer && !w.drill && !choosing && !damaged) {
       if (p.hp && w.actors.slice(1).some((a) => a.hp)) {
         localStorage.setItem(saveKey, checkpoint(w))
         hasSave = true
@@ -172,7 +178,12 @@ function resizeBuffer() {
   canvas.style.height = '100%'
 }
 function apply() {
-  if (lastQuality !== settings.quality || lastAdaptive !== settings.adaptive) {
+  if (
+    lastQuality !== settings.quality ||
+    lastAdaptive !== settings.adaptive ||
+    lastCap !== settings.cap
+  ) {
+    lastCap = settings.cap
     lastQuality = settings.quality
     lastAdaptive = settings.adaptive
     factor = 1
@@ -233,6 +244,7 @@ const menu = dispatchMenu({
   },
   command,
   start,
+  drill,
   challenge: (challenge) => send({ challenge }),
 })
 function preview(size) {
@@ -246,7 +258,7 @@ function preview(size) {
   range = targetRange = 26 + size * 5
 }
 function choose(back = false) {
-  if (!w.multiplayer && !choosing) {
+  if (!w.multiplayer && !w.drill && !choosing) {
     save()
     solo = w
   }
@@ -278,6 +290,15 @@ function start(size) {
   room = ''
   enter()
 }
+function drill(size) {
+  fx.unlock()
+  w = practice(size)
+  p = w.actors[0]
+  pilot = 1
+  room = ''
+  enter()
+  toggleSight()
+}
 function enter() {
   choosing = false
   env.prints.reset()
@@ -285,6 +306,12 @@ function enter() {
   ui.begin(p)
   clearInput()
   finishAt = 0
+  impact = hitUntil = 0
+  rigs.forEach((rig) => rig.root.removeFromParent())
+  rigs.clear()
+  cabin.reset()
+  fx.reset()
+  hurtUntil = 0
   cameraFloor = null
   cameraReach = 1
   range = targetRange = 32 + 5 * p.size
@@ -357,7 +384,7 @@ function act(a) {
   if (done) save()
 }
 function command(op, el) {
-  if (op === 'export' && !w.multiplayer && p.hp) {
+  if (op === 'export' && !w.drill && !w.multiplayer && p.hp) {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([checkpoint(w)], { type: 'application/json' }))
     a.download = 'Stonepine-expedition.json'
@@ -365,7 +392,7 @@ function command(op, el) {
     setTimeout(() => URL.revokeObjectURL(a.href), 30000)
     return
   }
-  if (op === 'dispatch') return choose(true)
+  if (op === 'dispatch') return w.drill ? reset('leave') : choose(true)
   if (op === 'leave') return reset('leave')
   if (op === 'copy') {
     const code = w.lobby?.duelCode ?? room
@@ -400,7 +427,7 @@ function reset(op) {
   pilot = 1
   room = ''
   roam = person(1, true)
-  if (op === 'restart') return start(p.size)
+  if (op === 'restart') return w.drill ? drill(p.size) : start(p.size)
   w = solo
   p = w.actors[0]
   choosing = true
@@ -528,9 +555,11 @@ function toggleSight() {
   if (me().seat === 'walk') return ui.toast('Take the helm or a gun first')
   view = 'outside'
   sight = !sight
+  gyro = me().seat.startsWith('gun')
+  previousYaw = p.yaw
   const s = slotFor(p, me())
   off = !sight || s === 0 ? 0 : ((s === 1 ? 1 : -1) * Math.PI) / 2
-  sightZoom = 43
+  sightZoom = zoomGoal = 43
   sightPitch = -0.075
   kick = chaseYaw = roll = 0
   cameraFloor = null
@@ -558,10 +587,19 @@ addEventListener('keydown', (e) => {
   fx.unlock()
   if (e.code === 'KeyT') return tradeHere()
   if (e.code === 'KeyB') return toggle('workshop')
-  if (e.code === 'KeyJ') return toggle('journal')
+  if (e.code === 'KeyJ' && !w.drill) return toggle('journal')
   if (e.code === 'KeyM') return toggle('map')
   if (paused) return
   keys.add(e.code)
+  if (e.code === 'KeyG' && w.drill) return drill(p.size)
+  if (e.code === 'KeyQ') {
+    if (sight) {
+      gyro = !gyro
+      previousYaw = p.yaw
+      ui.toast(gyro ? 'Gyro on · Hold world bearing' : 'Gyro off · Follow the helm')
+    } else if (view === 'person') shoulder *= -1
+    return
+  }
   if (e.code === 'KeyF') return walk()
   if (e.code === 'KeyV') return switchView()
   if (e.code === 'KeyE') return use()
@@ -577,6 +615,10 @@ function chooseWeapon(i) {
   if (me().seat !== 'helm') return station('gun' + i)
   if (w.crew?.some((u) => u.seat === 'gun' + i)) return ui.toast('Another gunner is using this mount')
   act(['slot', i])
+  if (sight) {
+    track(w, null, false)
+    previousYaw = p.yaw
+  }
   if (sight) off = i === 0 ? 0 : ((i === 1 ? 1 : -1) * Math.PI) / 2
 }
 addEventListener('keyup', (e) => keys.delete(e.code))
@@ -644,7 +686,7 @@ addEventListener('pointerup', (e) => {
 })
 canvas.onwheel = (e) => {
   if (choosing || paused || view !== 'outside') return
-  if (sight) sightZoom = clamp(sightZoom + e.deltaY * 0.046, 24, 55)
+  if (sight) zoomGoal = clamp(zoomGoal + e.deltaY * 0.046, 24, 55)
   else targetRange = clamp(targetRange + e.deltaY * 0.024, 16, 72)
 }
 function stallAtCursor() {
@@ -680,7 +722,19 @@ function placeCamera(dt, now) {
   }
   if (view !== 'outside' && p.hp) {
     dir = wrap(p.yaw + look)
-    cabin.show(camera, p, w.crew ?? [roam], me(), view, look, pitch, w.time, dt)
+    cabin.show(
+      camera,
+      p,
+      w.crew ?? [roam],
+      me(),
+      view,
+      look,
+      pitch,
+      w.time,
+      dt,
+      shoulder,
+      settings.steady,
+    )
     return
   }
   if (!drag && !sight && now > freeUntil && (Math.abs(p.vel) > 0.1 || p.turn))
@@ -690,10 +744,15 @@ function placeCamera(dt, now) {
   chaseYaw = follow ? chaseYaw + (-0.085 * p.turn - chaseYaw) * easing : 0
   roll = follow ? roll + (-0.012 * p.turn - roll) * easing : 0
   orbit = settings.steady ? orbitGoal : orbit + (orbitGoal - orbit) * easing
+  if (sight && gyro) off = wrap(off + previousYaw - p.yaw)
+  previousYaw = p.yaw
   dir = wrap(p.yaw + off + chaseYaw)
   const y = deck(p)
   if (sight) {
     const m = muzzle(p, slotFor(p, me()))
+    sightZoom = settings.steady
+      ? zoomGoal
+      : sightZoom + (zoomGoal - sightZoom) * (1 - Math.exp(-dt * 18))
     camera.fov = sightZoom
     camera.position.set(m.x, m.y + 0.36, m.z)
     camera.lookAt(m.x + Math.sin(dir), m.y + 0.36 + Math.tan(sightPitch), m.z - Math.cos(dir))
@@ -760,6 +819,12 @@ lead.id = 'lead'
 lead.hidden = true
 document.getElementById('hud').append(lead)
 const track = sightTrack()
+const bearingIndicator = document.createElement('div')
+bearingIndicator.id = 'incoming'
+bearingIndicator.hidden = true
+document.getElementById('hud').append(bearingIndicator)
+let hurtUntil = 0,
+  hitFrom = 0
 let hitUntil = 0
 function input() {
   fireControl.hidden = true
@@ -796,11 +861,11 @@ function input() {
   }
   const target = ray.ray.at(limit, V())
   const s = slotFor(p, me())
-  const { origin, blockedArc } = firingSolution(p, s, target)
+  const { origin, blockedArc, time: travel } = firingSolution(p, s, target)
   const occupied = me().seat === 'helm' && w.crew?.some((u) => u.seat === 'gun' + s)
   const d = target.distanceTo(origin),
-    travel = d / guns[p.weapons[s]].speed
-  const coverAtGun = victim && !clearPath(origin, target)
+    gun = guns[p.weapons[s]]
+  const coverAtGun = victim && travel <= 3.6 && !openArc(origin, target, travel, gun.gravity)
   let rangeText = Math.round(d) + ' m  ·  ' + travel.toFixed(2) + ' s'
   if (victim && !coverAtGun && !blockedArc)
     rangeText = parts[hitPart(victim, target)] + '  ·  ' + rangeText
@@ -809,12 +874,12 @@ function input() {
   const tracked = track(w, victim, sight && !occupied && !blockedArc && !coverAtGun)
   if (tracked && Math.abs(tracked.vel) > 0.35) {
     const center = { x: tracked.x, y: deck(tracked) + 1.6, z: tracked.z }
-    const guide = intercept(origin, center, tracked, guns[p.weapons[s]].speed)
+    const guide = intercept(origin, center, tracked, gun.speed, gun.gravity, true)
     if (
       guide &&
       !firingSolution(p, s, guide).blockedArc &&
-      clearPath(origin, center) &&
-      clearPath(origin, guide)
+      clearPath(eye, center) &&
+      openArc(origin, guide, guide.time, gun.gravity)
     ) {
       const v = V(guide.x, guide.y, guide.z).project(camera)
       if (Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.85 && v.z >= 0 && v.z < 1) {
@@ -844,8 +909,12 @@ function input() {
       .setAttribute('stroke-dasharray', (remaining ? 1 - remaining : 0) + ' 1')
     fireControl.hidden = false
     fireControl.className =
-      blockedArc || occupied || coverAtGun || !p.ammo[s] ? 'blocked' : victim ? 'targeted' : ''
-    fireControl.textContent = mounts[s] + '   /   ' + status
+      blockedArc || occupied || coverAtGun || travel > 3.6 || !p.ammo[s]
+        ? 'blocked'
+        : victim
+          ? 'targeted'
+          : ''
+    fireControl.textContent = (gyro && sight ? 'Gyro · ' : '') + mounts[s] + '   /   ' + status
   }
   return { ...obj, x: target.x, y: target.y, z: target.z }
 }
@@ -880,6 +949,9 @@ function handleEvents() {
       fx.fragments(ev)
       if (ev.id === p.id) {
         if (p.wear[ev.part] >= 100) ui.toast(parts[ev.part] + ' breached · Open pantry to repair')
+        const attacker = w.actors.find((a) => a.id === ev.by)
+        hitFrom = heading(p, attacker ?? ev)
+        hurtUntil = performance.now() + 1300
         ui.hurt()
         impact = 0.42
       }
@@ -887,7 +959,9 @@ function handleEvents() {
         hitUntil = performance.now() + 220
         ui.toast(
           ev.kill
-            ? 'Rival destroyed · +100 crowns · +65 timber  +55 metal  +12 gears'
+            ? w.drill
+              ? 'Target down · Resetting'
+              : 'Rival destroyed · +100 crowns · +65 timber  +55 metal  +12 gears'
             : `−${ev.hit} HP　 ${materials[ev.mat].name} · ${parts[ev.part]}`,
         )
       }
@@ -946,7 +1020,7 @@ function drawEntities(dt, time) {
   env.skyLight(renderer, settings.quality, climate)
   weatherSurfaces(climate)
   billow(time, climate.wind)
-  updateVillages(p, time)
+  updateVillages(p, time, [115, 200, 320][settings.quality] * (sight ? 55 / sightZoom : 1))
   updateSettlements(p, climate.hour, time)
   updateMarkets(p, time, climate)
   let markers = ''
@@ -972,7 +1046,18 @@ function drawEntities(dt, time) {
       if (previous) {
         next.phase = previous.phase
         previous.legs.forEach((leg, i) => {
-          for (const key of ['anchor', 'start', 'goal']) next.legs[i][key] = leg[key]
+          next.legs[i].pad.position.copy(leg.pad.position)
+          for (const key of [
+            'anchor',
+            'start',
+            'goal',
+            'rest',
+            'startPhase',
+            'yaw',
+            'startYaw',
+            'goalYaw',
+          ])
+            next.legs[i][key] = leg[key]
         })
       }
       rigs.set(a.id, next)
@@ -987,7 +1072,7 @@ function drawEntities(dt, time) {
       fx.smoke(rig.body.localToWorld(V(-1.39, 7.3, 0.57)), a.hp < 200, climate.wind)
     }
   }
-  env.contact(rigs.get(p.id))
+  env.contact(rigs.get(p.id), rigs, p)
   updateLanterns(rigs.get(p.id), climate)
   for (const mesh of boxes) if (mesh) mesh.visible = false
   for (const [i, c] of w.chests.entries()) {
@@ -1006,11 +1091,15 @@ function drawEntities(dt, time) {
 }
 
 function loop(now) {
+  if (!shouldRender(now, settings.cap)) {
+    requestAnimationFrame(loop)
+    return
+  }
   const ms = now - last
   if (!paused && !document.hidden && started) {
     monitor.update(now, ms)
     if (settings.adaptive && !choosing) {
-      const ratio = budget.sample(ms, settings.quality)
+      const ratio = budget.sample(ms, settings.cap === 30 ? 0 : settings.quality)
       if (ratio !== factor) {
         factor = ratio
         resizeBuffer()
@@ -1066,7 +1155,7 @@ function loop(now) {
     }
   }
   if (p.hp && w.multiplayer && !w.lobby) finishAt = 0
-  if (!p.hp || ((!w.multiplayer || w.lobby) && w.actors.slice(1).every((a) => !a.hp))) {
+  if (!p.hp || (!w.drill && (!w.multiplayer || w.lobby) && w.actors.slice(1).every((a) => !a.hp))) {
     if (!finishAt) finishAt = now + 1100
     if (now > finishAt && !['dead', 'won'].includes(ui.panel)) ui.open(p.hp ? 'won' : 'dead')
   }
@@ -1075,6 +1164,11 @@ function loop(now) {
   else if (!cmd.brake && !w.duel?.countdown && cmd.go && !p.vel && p.lift === 1 && me().seat === 'helm')
     ui.toast('Path blocked · Reverse and turn')
   placeCamera(0, now)
+  bearingIndicator.hidden = now >= hurtUntil
+  if (!bearingIndicator.hidden) {
+    bearingIndicator.style.transform = 'translate(-50%,-50%) rotate(' + (hitFrom - dir) + 'rad)'
+    bearingIndicator.style.opacity = clamp((hurtUntil - now) / 680)
+  }
   const markers = drawEntities(dt, w.time)
   fx.update(dt, w)
   present(p, climate, settings, sight ? 'sight' : inspecting() ? 'market' : view, dt)

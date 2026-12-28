@@ -721,3 +721,66 @@
   white-space: nowrap;
   padding-inline: 6px;
 }
+
+#dispatch .launch-tools {
+  display: flex;
+  gap: 12px;
+  margin-top: 9px;
+}
+#dispatch .launch-tools button {
+  min-height: 34px;
+  font-size: 15px;
+  padding: 4px 6px;
+  border: 1px solid #b1c9df55;
+  background: #071a3855;
+}
+#dispatch .launch-tools button[data-command='drill'] {
+  color: #9dffdf;
+  border-color: #86ffdd88;
+}
+#hud .mast #conditions:empty {
+  display: none;
+}
+#hud:has(#toast.on) #practice-hint {
+  visibility: hidden;
+}
+#practice-hint {
+  padding: 6px 11px;
+  border-radius: 4px;
+  color: #ffeabe;
+  background: #081c34ca;
+  font: 600 16px var(--display);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#incoming {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(166px, 30vh, 320px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -35deg,
+    transparent,
+    #ff512c 23deg,
+    #fff1ad 35deg,
+    #ff512c 47deg,
+    transparent 70deg
+  );
+  mask-image: radial-gradient(circle, transparent 62%, black 67%, transparent 71%);
+  filter: drop-shadow(0 0 4px #4e0c1c);
+}
+
+.settings [data-do='cap'] {
+  padding-inline: 6px;
+  white-space: nowrap;
+  min-width: 70px;
+  font-size: 14px;
+}
+.settings [data-command='export'],
+.settings [data-do='fullscreen'] {
+  padding-inline: 7px;
+}

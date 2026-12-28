@@ -81,8 +81,34 @@ export function clearPath(a, b) {
   return d < 0.1 || obstruction(a, { x: x / d, y: y / d, z: z / d }, d - 0.08) === Infinity
 }
 
+// Solve the low arc in time squared. The rationalized root keeps short
+// shots precise. A rocket's motor sustains its line of flight.
+export function flightTime(a, b, speed, gravity = 0) {
+  const y = b.y - a.y
+  const dd = (b.x - a.x) ** 2 + y * y + (b.z - a.z) ** 2
+  const k = speed * speed - gravity * y
+  const det = k * k - gravity * gravity * dd
+  return k <= 0 || !(det >= 0) ? Infinity : Math.sqrt((2 * dd) / (k + Math.sqrt(det)))
+}
+
+// The sight and the simulation sample the same low arc to check muzzle cover.
+export function openArc(a, b, time, gravity) {
+  if (!Number.isFinite(time) || time > 3.6) return false
+  if (!gravity) return clearPath(a, b)
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 1.1)
+  const q = {}
+  for (let i = 1; i < n; i++) {
+    const f = i / n
+    q.x = a.x + (b.x - a.x) * f
+    q.z = a.z + (b.z - a.z) * f
+    q.y = a.y + (b.y - a.y) * f + 0.5 * gravity * time * time * f * (1 - f)
+    if (q.y <= Math.max(0, height(q.x, q.z)) || blocked(q)) return false
+  }
+  return true
+}
+
 // This only moves the guide. Player aim and projectile direction remain independent.
-export function intercept(origin, point, actor, speed) {
+export function intercept(origin, point, actor, speed, gravity = 0, followGround = false) {
   const vx = actor.vel * Math.sin(actor.yaw),
     vz = -actor.vel * Math.cos(actor.yaw)
   const x = point.x - origin.x,
@@ -91,7 +117,20 @@ export function intercept(origin, point, actor, speed) {
   const a = speed * speed - vx * vx - vz * vz,
     b = x * vx + z * vz
   if (a <= 0) return null
-  const time = (b + Math.sqrt(b * b + a * (x * x + y * y + z * z))) / a
+  let time = (b + Math.sqrt(b * b + a * (x * x + y * y + z * z))) / a
+  if (gravity || followGround) {
+    // Iterate the moving endpoint. Aim above its future ground height on slopes.
+    const above = point.y - height(actor.x, actor.z)
+    const p = { ...point }
+    for (let i = 0; i < 5; i++) {
+      if (!Number.isFinite(time) || time > 4) return null
+      p.x = point.x + vx * time
+      p.z = point.z + vz * time
+      if (followGround) p.y = height(p.x, p.z) + above
+      time = flightTime(origin, p, speed, gravity)
+    }
+    return time <= 3.6 ? { ...p, time } : null
+  }
   if (time > 3.6) return null
   return { x: point.x + vx * time, y: point.y, z: point.z + vz * time, time }
 }

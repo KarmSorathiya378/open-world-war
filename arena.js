@@ -135,7 +135,9 @@ export function attachArena(server) {
           if (w.duel?.result) return
         }
         if (Array.isArray(m.action)) {
+          const seat = player.seat
           const done = w.lobby ? doJob(w, player, m.action) : action(w, player, m.action)
+          if (player.seat !== seat) delete room.inputs[player.id]
           const [op, id] = m.action
           if (op === 'trade') send({ receipt: done ? id : false })
           else if (
@@ -185,7 +187,10 @@ export function attachArena(server) {
         const leader = room.w.crew[0]
         if (leader) {
           leader.ready = true
-          if (!room.w.crew.some((u) => u.seat === 'helm')) doJob(room.w, leader, ['seat', 'helm'])
+          if (!room.w.crew.some((u) => u.seat === 'helm')) {
+            delete room.inputs[leader.id]
+            doJob(room.w, leader, ['seat', 'helm'])
+          }
         }
       } else room.w.actors = room.w.actors.filter((a) => a !== player)
       if (!room.clients.size) rooms.delete(code)

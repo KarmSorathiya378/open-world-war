@@ -24,7 +24,7 @@ export const paints = [
 ]
 export const payout = 120
 export const arrival = 29
-export const available = (w) => !w.duel && (!w.multiplayer || !!w.lobby)
+export const available = (w) => !w.drill && !w.duel && (!w.multiplayer || !!w.lobby)
 export const finishFor = (v) => paints.find((f) => f.biome === v.biome)
 export const unlocked = (p, f) => !f.biome || p.delivered.some((id) => villages[id].biome === f.biome)
 
