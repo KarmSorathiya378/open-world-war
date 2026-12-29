@@ -28,22 +28,24 @@ else {
       const { host, pathname } = new URL(url)
       if (
         host !== 'app' ||
-        !/^\/(index\.html|[\w-]+\.jpg|assets\/[\w.-]+\.(?:js|css|woff2))$/.test(pathname)
+        !/^\/(index\.html|[\w-]+\.(?:jpg|glb)|assets\/[\w.-]+\.(?:js|css|woff2))$/.test(pathname)
       )
         return new Response(null, { status: 404 })
       const file = await net.fetch(pathToFileURL(join(app.getAppPath(), 'dist', pathname)).href)
+      if (pathname.endsWith('.glb'))
+        return new Response(file.body, { headers: { 'content-type': 'model/gltf-binary' } })
       if (pathname !== '/index.html') return file
       const headers = new Headers(file.headers)
       headers.set(
         'Content-Security-Policy',
-        "default-src 'self'; connect-src 'self' wss: ws:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-src 'none'",
+        "default-src 'self'; connect-src 'self' wss: ws: blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-src 'none'",
       )
       return new Response(file.body, { headers })
     })
     const win = new BrowserWindow({
       icon: join(__dirname, 'crest.png'),
-      width: 1440,
-      height: 900,
+      width: process.argv.includes('--art-check') ? 1280 : 1440,
+      height: process.argv.includes('--art-check') ? 720 : 900,
       minWidth: 960,
       minHeight: 600,
       useContentSize: true,

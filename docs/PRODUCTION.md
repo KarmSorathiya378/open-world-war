@@ -2,6 +2,10 @@
 
 The starting point is v0.8.0, commit 2d9ece7. Use the [master brief and 38 work orders](PROMPTS.md) as the target. This plan separates the first playable update from public launch approval.
 
+## Stonepine visual benchmark
+
+Feature development is paused for the [single Kestrel study](STONEPINE.md). Review the playable river crossing, cabin and pilot in motion and compare [the matched screenshots](stonepine/index.html). The decision to extend this work beyond the bend belongs to the player after review. Measure again on representative desktop and laptop GPUs before choosing a performance target or broadening the art pass.
+
 ## Player journey
 
 During the first minute the player chooses a house, sees the nearest merchant, drives, turns and brakes. Their first choice is whether to spend their starting crowns or save for later. Their first expedition can focus on fighting or on carrying village cargo. Cargo grants one-time upgrades to appearance and a reason to cross the world. Defeating eight houses remains the win condition. A friend can take a gun without taking control of the house.

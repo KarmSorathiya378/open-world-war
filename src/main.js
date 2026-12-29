@@ -1,3 +1,4 @@
+import { valleyScene } from './valley.js'
 import { aloft, climbing, ring } from './deck.js'
 import * as T from 'three'
 import { clearPath, crossHull, intercept, obstruction, openArc, sightTrack } from './aim.js'
@@ -37,6 +38,9 @@ import { makeUI } from './ui.js'
 import { effects } from './effects.js'
 import { MotionBuffer } from './motion.js'
 
+// Both comparison builds enter the same disposable Kestrel expedition.
+const valley = import.meta.env.MODE === 'valley'
+const study = valley || import.meta.env.MODE === 'reference'
 const canvas = document.getElementById('world')
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(52, innerWidth / innerHeight, 0.045, 3700)
@@ -56,12 +60,12 @@ const renderer = new T.WebGLRenderer({
 renderer.shadowMap.type = T.PCFShadowMap
 renderer.toneMapping = T.ACESFilmicToneMapping
 renderer.toneMappingExposure = 0.97
-const env = landscape(scene)
-const present = film(renderer, scene, camera, env.sky)
-const updateVillages = villages(scene, env.groundMesh.userData.shade)
-const updateSettlements = settlements(scene, env.groundMesh.userData.shade)
-const updateMarkets = createMarkets(scene)
-const updateLanterns = lanterns(scene)
+const env = valley ? valleyScene(scene, renderer) : landscape(scene)
+const present = valley ? () => renderer.render(scene, camera) : film(renderer, scene, camera, env.sky)
+const updateVillages = valley ? () => {} : villages(scene, env.groundMesh.userData.shade)
+const updateSettlements = valley ? () => {} : settlements(scene, env.groundMesh.userData.shade)
+const updateMarkets = valley ? () => {} : createMarkets(scene)
+const updateLanterns = valley ? () => {} : lanterns(scene)
 const settings = preferences(null)
 let climate = climateAt(0)
 const fx = effects(scene, settings)
@@ -135,7 +139,7 @@ function state() {
   return { w, p, settings, climate, room, view, you: me(), crew: w.crew ?? [me()] }
 }
 try {
-  const savedPreferences = localStorage.getItem(settingsKey)
+  const savedPreferences = study ? '{}' : localStorage.getItem(settingsKey)
   Object.assign(settings, preferences(savedPreferences))
   if (!savedPreferences) {
     const gl = renderer.getContext()
@@ -143,8 +147,16 @@ try {
     if (debug && /llvmpipe|swiftshader|softpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)))
       settings.quality = 0
   }
+  if (study)
+    Object.assign(settings, {
+      quality: 1,
+      adaptive: false,
+      steady: true,
+      daytime: 'day',
+      weather: 'clear',
+    })
   walkingView = settings.walkView
-  const raw = localStorage.getItem(saveKey)
+  const raw = study ? null : localStorage.getItem(saveKey)
   const previous = restore(raw)
   if (previous) {
     w = previous
@@ -156,6 +168,7 @@ try {
 }
 solo = w
 function save() {
+  if (study) return
   try {
     if (!w.multiplayer && !w.drill && !choosing && !damaged) {
       if (p.hp && w.actors.slice(1).some((a) => a.hp)) {
@@ -268,6 +281,7 @@ function preview(size, roof = false) {
   range = targetRange = 26 + size * 5
 }
 function choose(back = false) {
+  if (study) return loadStudy()
   releaseLook()
   if (!w.multiplayer && !w.drill && !choosing) {
     save()
@@ -282,7 +296,18 @@ function choose(back = false) {
   preview(solo.actors[0].size)
   menu.show(hasSave, back)
 }
-choose()
+if (!study) choose()
+function loadStudy() {
+  w = expedition(0, true)
+  w.actors.length = 1
+  w.chests = []
+  p = w.actors[0]
+  enter()
+  off = 0.72
+  orbit = orbitGoal = 0.195
+  range = targetRange = 19.4
+  document.getElementById('hud').hidden = true
+}
 function start(size, roof = false) {
   if (size !== undefined && damaged) {
     if (
@@ -410,6 +435,7 @@ function act(a) {
   return done
 }
 function command(op, el) {
+  if (study && op === 'export') return ui.toast('The valley study uses a temporary expedition.')
   if (op === 'export' && !w.drill && !w.multiplayer && p.hp) {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([checkpoint(w)], { type: 'application/json' }))
@@ -442,6 +468,7 @@ function command(op, el) {
   act([a, Number(b)])
 }
 function reset(op) {
+  if (study) return loadStudy()
   releaseLook()
   if (op === 'respawn') {
     send({ respawn: true })
@@ -1140,6 +1167,7 @@ const chest = crate()
 function stepEffect(foot, actor) {
   env.prints.strike(foot, actor, w.time, climate, settings.quality)
   if (actor !== p) return
+  if (valley) return
   if (foot.y < 0) env.splash(foot, w.time)
   fx.step(foot)
 }
@@ -1194,7 +1222,7 @@ function drawEntities(dt, time) {
     const far = a !== p && distance(a, p) > threshold + (previous?.distant ? -8 : 0)
     if (!previous || far !== previous.distant) {
       previous?.root.removeFromParent()
-      const next = new Rig(scene, a !== p, a.size, far)
+      const next = new Rig(scene, a !== p, a.size, far, env.model)
       if (previous) {
         next.phase = previous.phase
         previous.legs.forEach((leg, i) => {
@@ -1309,7 +1337,10 @@ function loop(now) {
     }
   }
   if (p.hp && w.multiplayer && !w.lobby) finishAt = 0
-  if (!p.hp || (!w.drill && (!w.multiplayer || w.lobby) && w.actors.slice(1).every((a) => !a.hp))) {
+  if (
+    !p.hp ||
+    (!study && !w.drill && (!w.multiplayer || w.lobby) && w.actors.slice(1).every((a) => !a.hp))
+  ) {
     if (!finishAt) finishAt = now + 1100
     if (now > finishAt && !['dead', 'won'].includes(ui.panel)) ui.open(p.hp ? 'won' : 'dead')
   }
@@ -1336,8 +1367,9 @@ function loop(now) {
   }
   requestAnimationFrame(loop)
 }
+if (study) loadStudy()
 T.DefaultLoadingManager.onLoad = () => {
-  if (!started) {
+  if (!started && (!valley || env.ready)) {
     last = performance.now()
     requestAnimationFrame(loop)
   }

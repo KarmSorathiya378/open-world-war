@@ -2,6 +2,10 @@
 
 Take the wheel of a walking lodge in Stonepine Valley. Stock the pantry, reinforce vulnerable walls, fit three weapons and take on eight rival houses. Pilot alone, share the deck with up to three friends or challenge another crew to a house duel.
 
+## Stonepine Valley art review
+
+On the visual-overhaul branch, use `npm run valley` for a temporary, solo Kestrel expedition. The [review notes and matched captures](docs/STONEPINE.md) cover controls, the Blender project, and performance. The ordinary game is still available with `npm start`.
+
 ## Version 0.14 · How to test the desktop build
 
 1. Extract the whole x64 ZIP. Run **OpenWorldWar.exe** on Windows or **./OpenWorldWar** on Linux. Pick **Solo → Kestrel → Roof gunner → Gunnery range**. This is a separate practice world. Your expedition save stays intact.

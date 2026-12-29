@@ -1,3 +1,4 @@
+import { pathfinder } from './valley-assets.js'
 import * as T from 'three'
 import { mechanic } from './mechanic.js'
 import { Rig } from './rig.js'
@@ -79,10 +80,10 @@ export function pilotStudio(renderer) {
         if (model) {
           model.body.removeFromParent()
           model.mesh.skeleton.dispose()
-          model.mesh.geometry.dispose()
+          if (!model.mixer) model.mesh.geometry.dispose()
         }
         current = id
-        model = mechanic(id)
+        model = import.meta.env?.MODE === 'valley' ? pathfinder() : mechanic(id)
         model.chest.rotation.y = 0.075
         model.head.rotation.y = -0.28
         for (const { arm, elbow, wrist, fingers, s, leg, knee, sole } of model.limbs) {

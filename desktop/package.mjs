@@ -34,7 +34,7 @@ try {
     platform,
     tmpdir: work,
     arch: 'x64',
-    out: resolve('release'),
+    out: resolve(process.env.DESKTOP_OUT || 'release'),
     overwrite: true,
     asar: true,
     prune: false,

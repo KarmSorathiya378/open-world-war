@@ -830,9 +830,10 @@ function link(node, start, end) {
   node.quaternion.setFromUnitVectors(up, end.clone().sub(start).normalize())
 }
 export class Rig {
-  constructor(scene, enemy, size = 0, distant = false) {
+  constructor(scene, enemy, size = 0, distant = false, model) {
     this.distant = distant
-    this.part = (key, build) => prefab((distant ? 'distant:' : '') + key, build)
+    this.part = (key, build) => model?.(key) ?? prefab((distant ? 'distant:' : '') + key, build)
+    this.breech = model?.('breech')
     this.root = group(scene)
     this.body = group(this.root)
     this.enemy = enemy
@@ -949,6 +950,7 @@ export class Rig {
         this.turrets[i]?.removeFromParent()
         const gun = this.part(key, (g) => weapon(g, id))
         gun.name = key
+        if (i === 2 && this.breech) gun.add(this.breech)
         const [x, z, y] = slots[i]
         gun.position.set(x, y + 0.15, z)
         gun.userData.rotor = gun.getObjectByName('rotor')

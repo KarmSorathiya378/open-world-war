@@ -10,6 +10,10 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "dev": "vite",
+    "valley": "vite build --mode valley && electron .",
+    "build:valley": "vite build --mode valley",
+    "build:reference": "vite build --mode reference",
+    "test:valley": "node test/valley.mjs",
     "build": "vite build",
     "start": "npm run build && electron .",
     "server": "node server.js",

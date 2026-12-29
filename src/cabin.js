@@ -1,3 +1,4 @@
+import { artObject, pathfinder } from './valley-assets.js'
 import { mechanic, armLength, legLength } from './mechanic.js'
 import { advance, stepTarget, runnerHeight } from './stride.js'
 import { aloft, climbing, climbHeight, hatch, roofY, crownZ } from './deck.js'
@@ -80,115 +81,119 @@ function wheelhouse(g, size) {
     { box, cyl, ball } = k,
     a = 2.18 * size,
     b = 2.31 * size
-  const plank = maps.wood.clone()
-  plank.repeat.set(1.25, 2.2)
-  const grain = maps.oakNormal.clone()
-  grain.repeat.copy(plank.repeat)
-  const floor = new T.Mesh(
-    new T.BoxGeometry(2 * a, 0.13, 2 * b),
-    new T.MeshStandardMaterial({ map: plank, normalMap: grain, roughness: 0.77, color: 0xb99478 }),
-  )
-  floor.position.y = -0.065
-  floor.receiveShadow = true
-  g.add(floor)
-  const span = hatch.halfX * size,
-    front = (hatch.z - hatch.halfZ) * size,
-    back = (hatch.z + hatch.halfZ) * size
-  for (let i = 0; i < 16; i++) {
-    const x = ((i - 7.5) * a) / 8,
-      tone = i % 2 ? 0x74432c : 0x653a28
-    const board = (lo, hi) =>
-      box(tone, x, 3.05, (lo + hi) / 2, a / 8 - 0.009, 0.15, hi - lo, 0, 0, 0, 'wood')
-    if (Math.abs(x) < span) {
-      board(-b, front)
-      board(back, b)
-    } else board(-b, b)
-  }
-  for (const side of [-1, 1]) {
-    box(oak, side * (span + 0.055), 3.57, hatch.z * size, 0.11, 1.33, back - front)
-    box(walnut, 0, 3.57, hatch.z * size + side * (hatch.halfZ * size + 0.04), span * 2, 1.33, 0.08)
-    box(brass, side * span, 2.955, hatch.z * size, 0.074, 0.11, back - front + 0.14)
-    box(brass, 0, 2.955, hatch.z * size + side * hatch.halfZ * size, span * 2, 0.11, 0.075)
-  }
-  for (const s of [-1, 1]) {
-    for (const f of [-1, 1]) {
-      box(walnut, a * s, 1.54, b * f, 0.18, 3.1, 0.19)
-      box(oak, (a - 0.37) * s, 2.64, b * f, 0.14, 1.12, 0.22, 0, 0, -0.79 * s)
-      for (const y of [0.22, 2.72]) box(brass, a * s, y, b * f, 0.21, 0.08, 0.24)
+  const crafted = import.meta.env?.MODE === 'valley'
+  if (crafted) g.add(artObject('Wheelhouse'))
+  else {
+    const plank = maps.wood.clone()
+    plank.repeat.set(1.25, 2.2)
+    const grain = maps.oakNormal.clone()
+    grain.repeat.copy(plank.repeat)
+    const floor = new T.Mesh(
+      new T.BoxGeometry(2 * a, 0.13, 2 * b),
+      new T.MeshStandardMaterial({ map: plank, normalMap: grain, roughness: 0.77, color: 0xb99478 }),
+    )
+    floor.position.y = -0.065
+    floor.receiveShadow = true
+    g.add(floor)
+    const span = hatch.halfX * size,
+      front = (hatch.z - hatch.halfZ) * size,
+      back = (hatch.z + hatch.halfZ) * size
+    for (let i = 0; i < 16; i++) {
+      const x = ((i - 7.5) * a) / 8,
+        tone = i % 2 ? 0x74432c : 0x653a28
+      const board = (lo, hi) =>
+        box(tone, x, 3.05, (lo + hi) / 2, a / 8 - 0.009, 0.15, hi - lo, 0, 0, 0, 'wood')
+      if (Math.abs(x) < span) {
+        board(-b, front)
+        board(back, b)
+      } else board(-b, b)
     }
-    // Side walls with working windows and exposed frames
-    for (const h of [0.44, 2.81]) {
-      box(oak, s * a, h, 0, 0.11, h < 1 ? 0.88 : 0.64, b * 2)
-      box(oak, 0, h, s * b, a * 2, h < 1 ? 0.88 : 0.64, 0.11)
-    }
-    for (const h of [0.12, 0.83, 2.46, 2.94]) {
-      box(walnut, s * a, h, 0, 0.19, 0.14, b * 2)
-      box(walnut, 0, h, s * b, a * 2, 0.14, 0.19)
-      box(brass, 0, h + 0.065, s * b, a * 2, 0.02, 0.22)
-      box(brass, s * a, h + 0.065, 0, 0.22, 0.02, b * 2)
-    }
-    for (const dx of [-0.75, -0.38, 0.38, 0.75]) box(walnut, a * dx, 1.64, b * s, 0.085, 1.64, 0.14)
-    for (const dz of [-0.7, 0, 0.7]) {
-      box(walnut, a * s, 1.55, b * dz, 0.16, 3, 0.15)
-      if (dz <= 0) box(walnut, 0, 2.92, b * dz, a * 2, 0.19, 0.15)
-    }
-    // Hang lamps from the ceiling.
-    for (const f of [-1, 1]) {
-      const x = s * (a - 0.55),
-        z = f * (b - 0.43)
-      cyl(iron, x, 2.69, z, 0.04, 0.76)
-      cyl(0xffca69, x, 2.29, z, 0.19, 0.33, 'y', 'glow')
-      for (const h of [2.08, 2.48]) cyl(brass, x, h, z, 0.32, 0.08)
-      for (const dx of [-0.103, 0.103]) cyl(iron, x + dx, 2.3, z, 0.017, 0.42)
-    }
-    // Port and starboard gunner consoles
-    const x = (a - 0.31) * s,
-      z = -0.73 * size
-    box(iron, x, 0.48, z, 0.62, 0.96, 1.34)
-    box(brass, x, 0.98, z, 0.68, 0.06, 1.38)
-    box(iron, x, 1.03, z, 0.6, 0.09, 1.29)
     for (const side of [-1, 1]) {
-      cyl(brass, x, 1.17, z + side * 0.135, 0.072, 0.28)
-      ball(0x772d1f, x, 1.33, z + side * 0.135, 0.14)
+      box(oak, side * (span + 0.055), 3.57, hatch.z * size, 0.11, 1.33, back - front)
+      box(walnut, 0, 3.57, hatch.z * size + side * (hatch.halfZ * size + 0.04), span * 2, 1.33, 0.08)
+      box(brass, side * span, 2.955, hatch.z * size, 0.074, 0.11, back - front + 0.14)
+      box(brass, 0, 2.955, hatch.z * size + side * hatch.halfZ * size, span * 2, 0.11, 0.075)
     }
-    for (let j = 0; j < 4; j++)
-      cyl(j === 0 ? 0x86efb1 : gold, x, 1.1, z - 0.52 + 0.08 * j, 0.049, 0.05, 'y', 'glow')
-    for (let j = 0; j < 5; j++) cyl(iron, x + s * 0.22, 1.34, z + 0.23 + 0.064 * j, 0.053, 0.6)
-    // Bulkhead in front of the storage end of the cabin.
-    box(walnut, 1.19 * s * size, 2.58, 0.6 * size, 0.16, 1.16, 0.15)
-    box(brass, 1.19 * s * size, 2.01, 0.6 * size, 0.18, 0.065, 0.18)
-    box(walnut, s * (a - 0.51), 1.49, b - 0.08, 1.12, 2.1, 0.17)
-    for (const y of [0.45, 1.06, 1.67, 2.28]) box(oak, s * (a - 0.52), y, b - 0.42, 1.23, 0.078, 0.78)
-  }
-  // A raised oak walkway. Set the grip strips and brass screws into the planks.
-  box(iron, 0, 0.034, 0, 2.08, 0.068, b * 1.46)
-  for (let i = -4; i <= 4; i++) {
-    const tone = [0x734a30, 0x614333, 0x6f503b][(i + 4) % 3]
-    box(tone, i * 0.217, 0.068, 0, 0.212, 0.026, b * 1.45, 0, 0, 0, 'wood')
+    for (const s of [-1, 1]) {
+      for (const f of [-1, 1]) {
+        box(walnut, a * s, 1.54, b * f, 0.18, 3.1, 0.19)
+        box(oak, (a - 0.37) * s, 2.64, b * f, 0.14, 1.12, 0.22, 0, 0, -0.79 * s)
+        for (const y of [0.22, 2.72]) box(brass, a * s, y, b * f, 0.21, 0.08, 0.24)
+      }
+      // Side walls with working windows and exposed frames
+      for (const h of [0.44, 2.81]) {
+        box(oak, s * a, h, 0, 0.11, h < 1 ? 0.88 : 0.64, b * 2)
+        box(oak, 0, h, s * b, a * 2, h < 1 ? 0.88 : 0.64, 0.11)
+      }
+      for (const h of [0.12, 0.83, 2.46, 2.94]) {
+        box(walnut, s * a, h, 0, 0.19, 0.14, b * 2)
+        box(walnut, 0, h, s * b, a * 2, 0.14, 0.19)
+        box(brass, 0, h + 0.065, s * b, a * 2, 0.02, 0.22)
+        box(brass, s * a, h + 0.065, 0, 0.22, 0.02, b * 2)
+      }
+      for (const dx of [-0.75, -0.38, 0.38, 0.75]) box(walnut, a * dx, 1.64, b * s, 0.085, 1.64, 0.14)
+      for (const dz of [-0.7, 0, 0.7]) {
+        box(walnut, a * s, 1.55, b * dz, 0.16, 3, 0.15)
+        if (dz <= 0) box(walnut, 0, 2.92, b * dz, a * 2, 0.19, 0.15)
+      }
+      // Hang lamps from the ceiling.
+      for (const f of [-1, 1]) {
+        const x = s * (a - 0.55),
+          z = f * (b - 0.43)
+        cyl(iron, x, 2.69, z, 0.04, 0.76)
+        cyl(0xffca69, x, 2.29, z, 0.19, 0.33, 'y', 'glow')
+        for (const h of [2.08, 2.48]) cyl(brass, x, h, z, 0.32, 0.08)
+        for (const dx of [-0.103, 0.103]) cyl(iron, x + dx, 2.3, z, 0.017, 0.42)
+      }
+      // Port and starboard gunner consoles
+      const x = (a - 0.31) * s,
+        z = -0.73 * size
+      box(iron, x, 0.48, z, 0.62, 0.96, 1.34)
+      box(brass, x, 0.98, z, 0.68, 0.06, 1.38)
+      box(iron, x, 1.03, z, 0.6, 0.09, 1.29)
+      for (const side of [-1, 1]) {
+        cyl(brass, x, 1.17, z + side * 0.135, 0.072, 0.28)
+        ball(0x772d1f, x, 1.33, z + side * 0.135, 0.14)
+      }
+      for (let j = 0; j < 4; j++)
+        cyl(j === 0 ? 0x86efb1 : gold, x, 1.1, z - 0.52 + 0.08 * j, 0.049, 0.05, 'y', 'glow')
+      for (let j = 0; j < 5; j++) cyl(iron, x + s * 0.22, 1.34, z + 0.23 + 0.064 * j, 0.053, 0.6)
+      // Bulkhead in front of the storage end of the cabin.
+      box(walnut, 1.19 * s * size, 2.58, 0.6 * size, 0.16, 1.16, 0.15)
+      box(brass, 1.19 * s * size, 2.01, 0.6 * size, 0.18, 0.065, 0.18)
+      box(walnut, s * (a - 0.51), 1.49, b - 0.08, 1.12, 2.1, 0.17)
+      for (const y of [0.45, 1.06, 1.67, 2.28]) box(oak, s * (a - 0.52), y, b - 0.42, 1.23, 0.078, 0.78)
+    }
+    // A raised oak walkway. Set the grip strips and brass screws into the planks.
+    box(iron, 0, 0.034, 0, 2.08, 0.068, b * 1.46)
+    for (let i = -4; i <= 4; i++) {
+      const tone = [0x734a30, 0x614333, 0x6f503b][(i + 4) % 3]
+      box(tone, i * 0.217, 0.068, 0, 0.212, 0.026, b * 1.45, 0, 0, 0, 'wood')
+      for (const side of [-1, 1]) {
+        const z = side * b * 0.634
+        box(iron, i * 0.217, 0.081, z, 0.205, 0.004, 0.045, 0, 0, 0, 'alloy')
+        cyl(brass, i * 0.217, 0.084, z, 0.022, 0.007)
+      }
+    }
     for (const side of [-1, 1]) {
-      const z = side * b * 0.634
-      box(iron, i * 0.217, 0.081, z, 0.205, 0.004, 0.045, 0, 0, 0, 'alloy')
-      cyl(brass, i * 0.217, 0.084, z, 0.022, 0.007)
-    }
-  }
-  for (const side of [-1, 1]) {
-    box(brass, 1.008 * side, 0.068, 0, 0.059, 0.024, b * 1.46)
-    for (let j = -6; j <= 6; j++) cyl(iron, side * 1.007, 0.081, j * b * 0.108, 0.025, 0.006)
-    for (const sign of [-1, 1]) {
-      for (let i = -2; i <= 2; i++)
-        box(
-          iron,
-          side * 0.608,
-          0.083,
-          sign * (b * 0.393 + i * 0.052),
-          0.53,
-          0.005,
-          0.029,
-          0,
-          0,
-          0,
-          'rubber',
-        )
+      box(brass, 1.008 * side, 0.068, 0, 0.059, 0.024, b * 1.46)
+      for (let j = -6; j <= 6; j++) cyl(iron, side * 1.007, 0.081, j * b * 0.108, 0.025, 0.006)
+      for (const sign of [-1, 1]) {
+        for (let i = -2; i <= 2; i++)
+          box(
+            iron,
+            side * 0.608,
+            0.083,
+            sign * (b * 0.393 + i * 0.052),
+            0.53,
+            0.005,
+            0.029,
+            0,
+            0,
+            0,
+            'rubber',
+          )
+      }
     }
   }
   // The aft ladder, skylight and roof lid share the same clear opening.
@@ -216,82 +221,87 @@ function wheelhouse(g, size) {
       box(gold, side * 0.115, 2.46, rungZ - 0.095, 0.31, 0.074, 0.046, 0, 0, -side * 0.68)
     rungs.finish(ladderFrame)
   }
-  for (const s of [-1, 1]) {
-    const x = s * (a - 0.45),
-      z = 1.39 * size
-    cyl(s > 0 ? oak : iron, x, 0.56, z, 0.84, 1.12)
-    for (const h of [0.12, 0.36, 0.9, 1.09]) cyl(brass, x, h, z, 0.89, 0.05)
-    cyl(walnut, x, 1.12, z, 0.81, 0.06)
-  }
-  for (let i = 0; i < 9; i++) {
-    const x = ((i % 3) - 1) * 0.2,
-      z = (Math.floor(i / 3) - 1) * 0.2
-    ball(i % 3 ? 0xbb3821 : 0x97b141, a - 0.45 + x, 1.22, 1.39 * size + z, 0.195, 0.17, 0.18)
-    cyl(brass, -a + 0.45 + x, 1.34, 1.39 * size + z, 0.139, 0.39)
-    ball(iron, -a + 0.45 + x, 1.55, 1.39 * size + z, 0.133, 0.18, 0.133)
-  }
-  for (let i = 0; i < 15; i++) {
-    const x = a - 0.13 - (i % 5) * 0.21,
-      y = 0.67 + 0.61 * Math.floor(i / 5)
-    cyl(i % 2 ? 0x2c6351 : 0x985232, x, y, b - 0.41, 0.16, 0.34)
-    cyl(gold, x, y + 0.195, b - 0.41, 0.084, 0.09)
-    cyl(ivory, x, y + 0.014, b - 0.41, 0.165, 0.09)
-    ball(iron, -x, y - 0.03, b - 0.41, 0.19)
-  }
-  // Riveted dashboard and gauges
   const wz = -1.55 * size
-  // The aft stores are separated by an open oak bulkhead with a cargo hatch.
-  box(oak, 0, 2.82, 0.62 * size, 2 * a, 0.39, 0.19)
-  for (const s of [-1, 1]) {
-    box(walnut, s * (a - 0.49), 1.22, 0.62 * size, 0.97, 2.46, 0.17)
-    box(brass, s * (a - 0.98), 1.22, 0.62 * size, 0.052, 2.46, 0.2)
-    box(oak, s * (a - 1.2), 2.48, 0.62 * size, 0.2, 0.87, 0.18, 0, 0, -s * 0.79)
-    for (const y of [0.29, 0.41, 2.02, 2.28]) box(brass, s * (a - 0.49), y, 0.62 * size, 1, 0.048, 0.19)
-  }
-  box(brass, 0, 2.62, 0.62 * size, a * 2, 0.052, 0.21)
-  box(walnut, 0, 0.43, wz - 0.38, 2.66, 0.78, 0.68)
-  box(0x34443f, 0, 0.68, wz - 0.29, 2.59, 0.62, 0.58, 0, 0, 0, 'alloy')
-  box(walnut, 0, 0.362, wz + 0.012, 2.64, 0.039, 0.055)
-  for (const s of [-1, 1]) {
-    const x = s * 0.865
-    box(iron, x, 0.684, wz + 0.008, 0.739, 0.479, 0.036)
-    box(0x74432c, x, 0.684, wz + 0.031, 0.71, 0.445, 0.033, 0, 0, 0, 'wood')
-    for (const d of [-1, 1]) {
-      box(walnut, x + d * 0.32, 0.685, wz + 0.053, 0.041, 0.45, 0.023)
-      box(walnut, x, 0.687 + d * 0.199, wz + 0.053, 0.68, 0.042, 0.022)
-      for (const y of [0.518, 0.854]) cyl(brass, x + d * 0.317, y, wz + 0.07, 0.021, 0.021, 'z')
+  if (!crafted) {
+    for (const s of [-1, 1]) {
+      const x = s * (a - 0.45),
+        z = 1.39 * size
+      cyl(s > 0 ? oak : iron, x, 0.56, z, 0.84, 1.12)
+      for (const h of [0.12, 0.36, 0.9, 1.09]) cyl(brass, x, h, z, 0.89, 0.05)
+      cyl(walnut, x, 1.12, z, 0.81, 0.06)
     }
-    for (let j = -2; j <= 2; j++)
-      box(iron, x, 0.686 + j * 0.052, wz + 0.052, 0.449, 0.021, 0.019, 0.23, 0, 0)
-    for (const y of [0.18, 0.398, 0.62, 0.85]) {
-      box(0x553d29, s * (a - 0.635), y, -0.73 * size, 0.029, 0.186, 1.14, 0, 0, 0, 'wood')
-      box(iron, s * (a - 0.655), y, -0.73 * size, 0.01, 0.025, 0.245)
-      cyl(brass, s * (a - 0.675), y, -0.73 * size, 0.051, 0.043, 'x')
+    for (let i = 0; i < 9; i++) {
+      const x = ((i % 3) - 1) * 0.2,
+        z = (Math.floor(i / 3) - 1) * 0.2
+      ball(i % 3 ? 0xbb3821 : 0x97b141, a - 0.45 + x, 1.22, 1.39 * size + z, 0.195, 0.17, 0.18)
+      cyl(brass, -a + 0.45 + x, 1.34, 1.39 * size + z, 0.139, 0.39)
+      ball(iron, -a + 0.45 + x, 1.55, 1.39 * size + z, 0.133, 0.18, 0.133)
     }
+    for (let i = 0; i < 15; i++) {
+      const x = a - 0.13 - (i % 5) * 0.21,
+        y = 0.67 + 0.61 * Math.floor(i / 5)
+      cyl(i % 2 ? 0x2c6351 : 0x985232, x, y, b - 0.41, 0.16, 0.34)
+      cyl(gold, x, y + 0.195, b - 0.41, 0.084, 0.09)
+      cyl(ivory, x, y + 0.014, b - 0.41, 0.165, 0.09)
+      ball(iron, -x, y - 0.03, b - 0.41, 0.19)
+    }
+    // Riveted dashboard and gauges
+    // The aft stores are separated by an open oak bulkhead with a cargo hatch.
+    box(oak, 0, 2.82, 0.62 * size, 2 * a, 0.39, 0.19)
+    for (const s of [-1, 1]) {
+      box(walnut, s * (a - 0.49), 1.22, 0.62 * size, 0.97, 2.46, 0.17)
+      box(brass, s * (a - 0.98), 1.22, 0.62 * size, 0.052, 2.46, 0.2)
+      box(oak, s * (a - 1.2), 2.48, 0.62 * size, 0.2, 0.87, 0.18, 0, 0, -s * 0.79)
+      for (const y of [0.29, 0.41, 2.02, 2.28])
+        box(brass, s * (a - 0.49), y, 0.62 * size, 1, 0.048, 0.19)
+    }
+    box(brass, 0, 2.62, 0.62 * size, a * 2, 0.052, 0.21)
+    box(walnut, 0, 0.43, wz - 0.38, 2.66, 0.78, 0.68)
+    box(0x34443f, 0, 0.68, wz - 0.29, 2.59, 0.62, 0.58, 0, 0, 0, 'alloy')
+    box(walnut, 0, 0.362, wz + 0.012, 2.64, 0.039, 0.055)
+    for (const s of [-1, 1]) {
+      const x = s * 0.865
+      box(iron, x, 0.684, wz + 0.008, 0.739, 0.479, 0.036)
+      box(0x74432c, x, 0.684, wz + 0.031, 0.71, 0.445, 0.033, 0, 0, 0, 'wood')
+      for (const d of [-1, 1]) {
+        box(walnut, x + d * 0.32, 0.685, wz + 0.053, 0.041, 0.45, 0.023)
+        box(walnut, x, 0.687 + d * 0.199, wz + 0.053, 0.68, 0.042, 0.022)
+        for (const y of [0.518, 0.854]) cyl(brass, x + d * 0.317, y, wz + 0.07, 0.021, 0.021, 'z')
+      }
+      for (let j = -2; j <= 2; j++)
+        box(iron, x, 0.686 + j * 0.052, wz + 0.052, 0.449, 0.021, 0.019, 0.23, 0, 0)
+      for (const y of [0.18, 0.398, 0.62, 0.85]) {
+        box(0x553d29, s * (a - 0.635), y, -0.73 * size, 0.029, 0.186, 1.14, 0, 0, 0, 'wood')
+        box(iron, s * (a - 0.655), y, -0.73 * size, 0.01, 0.025, 0.245)
+        cyl(brass, s * (a - 0.675), y, -0.73 * size, 0.051, 0.043, 'x')
+      }
+    }
+    box(iron, 0, 0.666, wz + 0.015, 0.76, 0.486, 0.042)
+    for (const s of [-1, 1])
+      for (const y of [0.492, 0.88]) cyl(brass, 0.317 * s, y, wz + 0.043, 0.028, 0.015, 'z')
+    for (let j = -4; j <= 4; j++) box(0x121a1b, 0, 0.668 + 0.034 * j, wz + 0.039, 0.496, 0.017, 0.012)
+    box(oak, 0, 1.02, wz - 0.28, 2.79, 0.125, 0.78)
   }
-  box(iron, 0, 0.666, wz + 0.015, 0.76, 0.486, 0.042)
-  for (const s of [-1, 1])
-    for (const y of [0.492, 0.88]) cyl(brass, 0.317 * s, y, wz + 0.043, 0.028, 0.015, 'z')
-  for (let j = -4; j <= 4; j++) box(0x121a1b, 0, 0.668 + 0.034 * j, wz + 0.039, 0.496, 0.017, 0.012)
-  box(oak, 0, 1.02, wz - 0.28, 2.79, 0.125, 0.78)
   const needles = []
   for (const s of [-1, 1]) {
     for (const x of [0.69, 1.035]) {
-      cyl(iron, s * x, 1.226, wz - 0.14, 0.332, 0.22, 'z')
-      cyl(brass, s * x, 1.226, wz - 0.012, 0.3, 0.08, 'z')
-      cyl(iron, s * x, 1.226, wz + 0.039, 0.268, 0.033, 'z')
-      gauge(g, s * x, wz, needles.length)
-      for (let i = 0; i < 12; i++) {
-        cyl(
-          gold,
-          s * x + 0.142 * Math.sin(i * 0.524),
-          1.226 + 0.142 * Math.cos(i * 0.524),
-          wz + 0.03,
-          0.008,
-          0.008,
-          'z',
-        )
+      if (!crafted) {
+        cyl(iron, s * x, 1.226, wz - 0.14, 0.332, 0.22, 'z')
+        cyl(brass, s * x, 1.226, wz - 0.012, 0.3, 0.08, 'z')
+        cyl(iron, s * x, 1.226, wz + 0.039, 0.268, 0.033, 'z')
+        for (let i = 0; i < 12; i++) {
+          cyl(
+            gold,
+            s * x + 0.142 * Math.sin(i * 0.524),
+            1.226 + 0.142 * Math.cos(i * 0.524),
+            wz + 0.03,
+            0.008,
+            0.008,
+            'z',
+          )
+        }
       }
+      gauge(g, s * x, wz, needles.length)
       const needle = group(g, x * s, 1.226, wz + 0.075),
         dial = kit()
       dial.box(0x7b251c, 0, 0.035, 0, 0.012, 0.109, 0.014)
@@ -300,69 +310,75 @@ function wheelhouse(g, size) {
       needles.push(needle)
     }
   }
-  cyl(iron, 0, 1.13, wz, 0.31, 0.46, 'z')
-  k.finish(g)
+  if (!crafted) cyl(iron, 0, 1.13, wz, 0.31, 0.46, 'z')
+  if (!crafted) k.finish(g)
   const wheel = group(g, 0, 1.13, wz + 0.18)
-  hoop(wheel, 0, 0, 0, 0.408, 0.043, oak)
-  hoop(wheel, 0, 0, 0.031, 0.407, 0.013, brass)
-  const parts = kit()
-  for (let i = 0; i < 8; i++) {
-    const r = (i * Math.PI) / 4
-    parts.box(0x844b26, 0.29 * Math.sin(r), 0.29 * Math.cos(r), 0, 0.043, 0.54, 0.051, 0, 0, -r)
-    for (const radius of [0.164, 0.318, 0.481, 0.514]) {
-      parts.box(brass, radius * Math.sin(r), radius * Math.cos(r), 0, 0.051, 0.014, 0.059, 0, 0, -r)
+  if (crafted) wheel.add(artObject('Helm'))
+  else {
+    hoop(wheel, 0, 0, 0, 0.408, 0.043, oak)
+    hoop(wheel, 0, 0, 0.031, 0.407, 0.013, brass)
+    const parts = kit()
+    for (let i = 0; i < 8; i++) {
+      const r = (i * Math.PI) / 4
+      parts.box(0x844b26, 0.29 * Math.sin(r), 0.29 * Math.cos(r), 0, 0.043, 0.54, 0.051, 0, 0, -r)
+      for (const radius of [0.164, 0.318, 0.481, 0.514]) {
+        parts.box(brass, radius * Math.sin(r), radius * Math.cos(r), 0, 0.051, 0.014, 0.059, 0, 0, -r)
+      }
+      parts.ball(gold, 0.388 * Math.sin(r), 0.388 * Math.cos(r), 0.022, 0.062)
+      parts.ball(oak, 0.555 * Math.sin(r), 0.555 * Math.cos(r), 0, 0.073)
     }
-    parts.ball(gold, 0.388 * Math.sin(r), 0.388 * Math.cos(r), 0.022, 0.062)
-    parts.ball(oak, 0.555 * Math.sin(r), 0.555 * Math.cos(r), 0, 0.073)
+    parts.cyl(brass, 0, 0, 0, 0.232, 0.14, 'z')
+    parts.cyl(walnut, 0, 0, 0.083, 0.17, 0.06, 'z')
+    parts.cyl(gold, 0, 0, 0.127, 0.093, 0.05, 'z')
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4
+      parts.box(
+        brass,
+        0.053 * Math.sin(a),
+        0.053 * Math.cos(a),
+        0.12,
+        0.014,
+        i % 2 ? 0.032 : 0.057,
+        0.011,
+        0,
+        0,
+        -a,
+      )
+      parts.cyl(iron, 0.101 * Math.sin(a), 0.101 * Math.cos(a), 0.073, 0.014, 0.012, 'z')
+    }
+    parts.cyl(iron, 0, 0, 0.154, 0.048, 0.009, 'z')
+    parts.box(brass, 0, 0, 0.161, 0.022, 0.022, 0.008, 0, 0, 0.785)
+    parts.finish(wheel)
   }
-  parts.cyl(brass, 0, 0, 0, 0.232, 0.14, 'z')
-  parts.cyl(walnut, 0, 0, 0.083, 0.17, 0.06, 'z')
-  parts.cyl(gold, 0, 0, 0.127, 0.093, 0.05, 'z')
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4
-    parts.box(
-      brass,
-      0.053 * Math.sin(a),
-      0.053 * Math.cos(a),
-      0.12,
-      0.014,
-      i % 2 ? 0.032 : 0.057,
-      0.011,
-      0,
-      0,
-      -a,
-    )
-    parts.cyl(iron, 0.101 * Math.sin(a), 0.101 * Math.cos(a), 0.073, 0.014, 0.012, 'z')
-  }
-  parts.cyl(iron, 0, 0, 0.154, 0.048, 0.009, 'z')
-  parts.box(brass, 0, 0, 0.161, 0.022, 0.022, 0.008, 0, 0, 0.785)
-  parts.finish(wheel)
   // Leather gloves sit on the wheel grips in first-person view.
-  const hands = group(wheel),
-    h = kit()
-  for (const s of [-1, 1]) {
-    const x = s * 0.415
-    h.ball(0x482c1c, x, 0.022, 0.046, 0.148, 0.189, 0.15)
-    for (let i = 0; i < 4; i++)
-      h.ball(0x72432b, x + 0.025 * s, 0.099 - 0.037 * i, -0.009, 0.111, 0.043, 0.105)
-    h.ball(0x784932, x - 0.054 * s, 0.058, 0.089, 0.063, 0.129, 0.062)
-    h.cyl(0x452817, x, -0.055, 0.121, 0.132, 0.16, 'z', 'base')
-    h.cyl(brass, x, -0.055, 0.196, 0.155, 0.028, 'z')
-    for (let j = 0; j < 4; j++) {
-      h.ball(0x563121, x + 0.049 * s, 0.073 - j * 0.032, 0.041, 0.086, 0.043, 0.101)
-      h.ball(0x92664b, x + 0.071 * s, 0.073 - j * 0.032, 0.068, 0.039, 0.013, 0.061)
+  const hands = group(wheel)
+  if (crafted) hands.add(artObject('Gauntlets'))
+  else {
+    const h = kit()
+    for (const s of [-1, 1]) {
+      const x = s * 0.415
+      h.ball(0x482c1c, x, 0.022, 0.046, 0.148, 0.189, 0.15)
+      for (let i = 0; i < 4; i++)
+        h.ball(0x72432b, x + 0.025 * s, 0.099 - 0.037 * i, -0.009, 0.111, 0.043, 0.105)
+      h.ball(0x784932, x - 0.054 * s, 0.058, 0.089, 0.063, 0.129, 0.062)
+      h.cyl(0x452817, x, -0.055, 0.121, 0.132, 0.16, 'z', 'base')
+      h.cyl(brass, x, -0.055, 0.196, 0.155, 0.028, 'z')
+      for (let j = 0; j < 4; j++) {
+        h.ball(0x563121, x + 0.049 * s, 0.073 - j * 0.032, 0.041, 0.086, 0.043, 0.101)
+        h.ball(0x92664b, x + 0.071 * s, 0.073 - j * 0.032, 0.068, 0.039, 0.013, 0.061)
+      }
+      // Build the sleeve with a bent elbow and raised leather seams.
+      h.ball(0x354f47, x, -0.104, 0.273, 0.205, 0.201, 0.237)
+      h.ball(0x243633, x + 0.029 * s, -0.184, 0.39, 0.219, 0.265, 0.287)
+      h.cyl(0x37241b, x, -0.091, 0.233, 0.211, 0.055, 'z')
+      h.cyl(brass, x, -0.094, 0.253, 0.217, 0.014, 'z')
+      h.cyl(brass, x, -0.083, 0.203, 0.21, 0.012, 'z')
+      for (const side of [-1, 1]) h.ball(gold, x + 0.073 * side, -0.021, 0.234, 0.018)
+      for (let j = 0; j < 3; j++)
+        h.ball(0x3e574e, x + 0.013 * s, -0.117 - 0.022 * j, 0.306 + 0.034 * j, 0.227, 0.217, 0.096)
     }
-    // Build the sleeve with a bent elbow and raised leather seams.
-    h.ball(0x354f47, x, -0.104, 0.273, 0.205, 0.201, 0.237)
-    h.ball(0x243633, x + 0.029 * s, -0.184, 0.39, 0.219, 0.265, 0.287)
-    h.cyl(0x37241b, x, -0.091, 0.233, 0.211, 0.055, 'z')
-    h.cyl(brass, x, -0.094, 0.253, 0.217, 0.014, 'z')
-    h.cyl(brass, x, -0.083, 0.203, 0.21, 0.012, 'z')
-    for (const side of [-1, 1]) h.ball(gold, x + 0.073 * side, -0.021, 0.234, 0.018)
-    for (let j = 0; j < 3; j++)
-      h.ball(0x3e574e, x + 0.013 * s, -0.117 - 0.022 * j, 0.306 + 0.034 * j, 0.227, 0.217, 0.096)
+    h.finish(hands)
   }
-  h.finish(hands)
   wheel.userData.hands = hands
   wheel.userData.ladder = ladderFrame
   wheel.userData.needles = needles
@@ -403,7 +419,7 @@ export function reach(upper, hinge, target, pole, length) {
     .premultiply(inverse.copy(upper.quaternion).invert())
 }
 function pilot(parent, id) {
-  const m = mechanic(id)
+  const m = import.meta.env?.MODE === 'valley' ? pathfinder() : mechanic(id)
   parent.add(m.body)
   m.shadow = new T.Mesh(new T.PlaneGeometry(0.81, 0.64), footShadow)
   m.shadow.rotation.x = -Math.PI / 2
@@ -526,7 +542,7 @@ export class Cabin {
       model.shadow.geometry.dispose()
       model.mesh.skeleton.dispose()
       model.body.removeFromParent()
-      model.body.traverse((part) => part.geometry?.dispose())
+      if (!model.mixer) model.body.traverse((part) => part.geometry?.dispose())
       this.people.delete(id)
     }
     for (const u of people) {
@@ -592,22 +608,33 @@ export class Cabin {
       model.body.rotation.set(0, -face, 0)
       model.shadow.position.set(pilotX, floor + 0.012, pilotZ)
       model.shadow.visible = model.body.visible && !climbingNow && air < 0.28
+      // The Blender Lookout action fades as the player takes control of a pose.
+      const idle =
+        model.mixer && u.seat === 'walk' && !climbingNow
+          ? (1 - stride) * (1 - duck) * clamp(1 - air * 3)
+          : 0
+      if (model.mixer) model.mixer.setTime(time)
+      const glance = idle * model.head.rotation.y
+      const nod = idle * model.head.rotation.x
+      const settle = idle * model.chest.rotation.z
+      const fabric = idle * model.scarf.rotation.y
       const shoulderTurn = -model.twist + 0.115 * support - 0.015 * model.rate
       model.chest.rotation.set(
         -model.load - lurch * 0.55 + recoil * 0.045 - duck * 0.29 - landing * 0.108 + breathe * 0.61,
         shoulderTurn,
-        -0.032 * support - model.lean * 0.58,
+        settle - 0.032 * support - model.lean * 0.58,
         'YXZ',
       )
       model.head.rotation.set(
-        model.load * 0.62 + duck * 0.19 + recoil * 0.074 - breathe,
+        nod + model.load * 0.62 + duck * 0.19 + recoil * 0.074 - breathe,
         clamp(-Math.sin(gaze - face) * 0.58 - shoulderTurn * 0.44, -0.67, 0.67) +
+          glance +
           0.019 * Math.sin(time * 1.74 + u.id),
         model.lean * 0.35,
       )
       model.scarf.rotation.set(
         -0.08 - model.flutter - 0.046 * Math.sin(time * 5) - 0.05 * support,
-        -0.033 * Math.sin(cycle),
+        fabric - 0.033 * Math.sin(cycle),
         -0.04 + 0.075 * Math.sin(time * 3.3),
       )
       const toChest = inverseChest.copy(model.chest.quaternion).invert()
@@ -725,8 +752,11 @@ export class Cabin {
       end.y += 0.053
       const allowed = boomFraction(pivot, end, sz, roof)
       this.boom = dampBoom(this.boom ?? 1, allowed, dt)
-      if (this.boom < (this.close ? 0.46 : 0.36)) this.close = true
-      else this.close = false
+      // The feather and pack fill a compressed shoulder view at the aft bulkhead.
+      // Keep a return margin to prevent toggling at the edge of the ladder zone.
+      const nearWall = import.meta.env?.MODE === 'valley' && !roof
+      const minReach = nearWall ? 0.64 : 0.36
+      this.close = this.boom < minReach + (this.close ? 0.1 : 0)
       if (!this.close) eye = pivot.lerp(end, this.boom)
       else self.body.visible = self.shadow.visible = false
     }

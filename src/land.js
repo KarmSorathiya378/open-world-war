@@ -1,4 +1,6 @@
+import { surfaceHeight, valleyVolumes } from './bend.js'
 import { plots, villages, trailAt } from './routes.js'
+const artStudy = import.meta.env?.MODE === 'valley'
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const mix = (a, b, t) => a + t * (b - a)
 export function ease(a, b, x) {
@@ -58,6 +60,7 @@ export function biomeAt(x, z) {
 export const lake = (x, z) =>
   Math.hypot((x + 112 + 16 * Math.cos(z / 37)) / 1.05, (z + 58) * 0.67) - 86 + noise(x / 22, z / 25) * 9
 export function height(x, z) {
+  if (artStudy) return surfaceHeight(x, z, noise, ease)
   const d = Math.hypot(x, z),
     shore = Math.min(
       lake(x, z),
@@ -159,6 +162,7 @@ export const markets = [
   ['Reedhaven', -170, 176, 0],
 ].map(([name, x, z, angle]) => ({ name, x, z, angle, y: height(x, z) }))
 export function marketNear(p) {
+  if (artStudy) return undefined
   return markets.find((m) => distance(m, p) <= 24)
 }
 // Shared by the renderer, server-side projectile checks and camera.
@@ -181,6 +185,8 @@ for (const [x, z] of millSites) {
   }
 }
 for (const v of villages) buildings.push(...plots(v))
+
+if (artStudy) buildings.splice(0, buildings.length, ...valleyVolumes(height))
 
 // Insert each cylinder in every cell touched by its padded bounds. Preserve
 // world order where two collision volumes overlap.

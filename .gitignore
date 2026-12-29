@@ -6,3 +6,6 @@ dist/
 playwright-report/
 test-results/
 release/
+art/valley/*.blend[0-9]*
+art/valley/pattern.json
+art/valley/__pycache__/
